@@ -1,0 +1,32 @@
+# cargo-deny configuration — the dependency-graph half of the kernel purity
+# gates (the lint half is crates/hymn-kernel/clippy.toml; the CI half is
+# .github/workflows/kernel-purity.yml). Run: cargo deny check bans
+#
+# Principle: format crates, async runtimes, transport/RPC, and storage engines
+# are ADAPTER concerns (hymn-render, hymn-store, hymn-ingest, hymn-web), never
+# kernel concerns. They must not appear in hymn-kernel's default graph.
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+
+deny = [
+    # Concrete serialization FORMATS (the `serde` trait itself is fine):
+    { name = "serde_yaml" },      # also: archived upstream — codec crate chosen in EPIC-04
+    { name = "serde_yaml_bw" },
+    # Async runtimes:
+    { name = "tokio" },
+    { name = "async-std" },
+    # Transport / RPC / HTTP:
+    { name = "reqwest" },
+    { name = "hyper" },
+    { name = "tonic" },
+    { name = "axum" },
+    # Storage engines:
+    { name = "rusqlite" },
+    { name = "sqlx" },
+]
+
+# When adapter crates (hymn-render, hymn-store, …) join the workspace and
+# legitimately need some of these, scope the bans to hymn-kernel via
+# `wrappers` / skip-tree entries per EPIC-06/08 — never by deleting the ban.

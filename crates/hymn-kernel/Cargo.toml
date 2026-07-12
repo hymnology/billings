@@ -1,0 +1,22 @@
+[package]
+name = "hymn-kernel"
+description = "Pure domain kernel for hymns and choral music: texts, tunes, arrangements, pairings, hymnals"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# INVARIANT (see docs/EPIC-00): the kernel is PURE BY DEFAULT.
+# A bare `cargo add hymn-kernel` yields types and total functions only —
+# no I/O, no format crates, no runtimes. Convenience is opt-in:
+default = []
+# Future opt-in features (added by their EPICs, never to `default`):
+#   serde           — EPIC-04: derive Serialize/Deserialize on domain types
+#   codec-yaml      — EPIC-04: YAML text<->types codec (opaque CodecError)
+#   import-musicxml — EPIC-07: pure MusicXML -> tune/arrangement mapping
+#   full            — umbrella for examples/tests
+
+[dependencies]
+# (empty — and the pure default graph must stay free of banned crates;
+#  enforced by ../../deny.toml and .github/workflows/kernel-purity.yml)
