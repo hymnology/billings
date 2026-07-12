@@ -146,7 +146,7 @@ charter's intent (`lib.rs:20-22`). The enforcement machinery is real:
 | ~~Skills untracked (global gitignore)~~ | ~~High~~ → **Resolved** | Fixed at `958991c`; `.claude/skills/**` (incl. the purity script) now tracked and not ignored. |
 | CI never actually runs | Medium | Every green is local. A regression could land unseen until first push (Phase 1a). |
 | `deny-bans.toml` vs `deny.toml` drift | Low | Comment-only; could mislead someone editing the bans. |
-| License placeholder (`MIT OR Apache-2.0`) undecided | Low | Flagged as Phase 1b; distinct from corpus provenance (EPIC-07). |
+| ~~License placeholder (`MIT OR Apache-2.0`) undecided~~ | ~~Low~~ → **Resolved** | Phase 1b done: dual `MIT OR Apache-2.0` files landed (matching pkcore), replacing prior GPL-v3 `LICENSE`. Distinct from corpus provenance (EPIC-07). |
 | Corpus provenance unspecified | Medium (deferred) | PDFs already in-tree (`docs/pdfs/**`) before the public-domain policy exists (Phase 2b / EPIC-07). |
 
 ## Recommended next steps
@@ -162,8 +162,9 @@ Priority-ordered, cheapest high-value first:
    and the workflow (and the skill assets, if you want them consistent).
 4. **Phase 2a** — fill the christmassongbook.net section from the 2004-01-02
    Wayback snapshot; it's the narrative that justifies the constraint.
-5. **Phase 1b / 2b** — settle the code license and draft the corpus-provenance
-   policy before EPIC-07 ingests the staged PDFs.
+5. **Phase 2b** — draft the corpus-provenance policy before EPIC-07 ingests the
+   staged PDFs. *(Phase 1b done: relicensed to dual `MIT OR Apache-2.0` matching
+   pkcore, replacing the prior GPL-v3 `LICENSE`.)*
 
 ## Relationship to EPIC-00 / other work
 

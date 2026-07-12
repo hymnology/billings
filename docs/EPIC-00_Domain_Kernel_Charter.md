@@ -125,9 +125,10 @@ must make a previously passing test fail.
 ### Phase 1 — Repo activation (owner: Christoph)
 
 - [ ] **1a.** Push to GitHub; confirm the `kernel-purity` workflow runs green.
-- [ ] **1b.** Decide the license pair (placeholder `MIT OR Apache-2.0` in
-      `Cargo.toml:13`) — note the *code* license is separate from corpus
-      provenance (EPIC-07).
+- [x] **1b.** License pair decided: dual `MIT OR Apache-2.0` (matching pkcore),
+      with `LICENSE-APACHE` + `LICENSE-MIT` (`Copyright (c) 2026 folkengine`) and
+      a README `## License` section replacing the prior GPL-v3 `LICENSE`. The
+      *code* license stays separate from corpus provenance (EPIC-07).
 - [ ] **1c.** `cargo deny check bans` in CI (needs `cargo-deny` installed;
       already wired in the workflow's `lints` job).
 
