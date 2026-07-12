@@ -26,5 +26,5 @@ disallowed-methods = [
 ]
 
 # Note: ban runtime/transport crates (tokio, reqwest, tonic) via cargo-deny
-# `[bans]` (see deny-bans.toml) rather than here — that keeps them out of the
+# `[bans]` (see deny.toml) rather than here — that keeps them out of the
 # dependency graph entirely, which is stronger than a per-call lint.

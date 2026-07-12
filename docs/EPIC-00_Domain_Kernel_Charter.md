@@ -7,15 +7,47 @@ website from the late 1990s. This EPIC plants the seed: it names the domain,
 commits the project to the kernel constraint, and lands the workspace scaffold
 with the constraint already machine-enforced.
 
-The heritage matters because it *is* the argument. christmassongbook.net
-presented Christmas carols with in-browser playback via the proprietary
-Beatnik plugin. The plugin died with the NPAPI plugin era; the site's musical
-content — public-domain carols, arranged and paired with texts — was coupled
-to its renderer and rotted with it. Hymn is the same repertoire ambition with
-the coupling inverted: **the domain is pure and permanent; every renderer is a
-disposable adapter.** (Details of the original site to be filled in from the
-Wayback Machine — the 2004-01-02 snapshot — which was unreachable from the
-authoring environment; see Work Item 2c.)
+The heritage matters because it *is* the argument. **christmassongbook.net** —
+"An Online Christmas Songbook: Hymns &amp; Carols to Sing and Play," edited by
+Christopher R. Baker, &copy;1999–2003 under CC BY 1.0 — delivered each carol two
+ways: a pre-rendered **sheet-music GIF** and a **MIDI file**, with in-browser
+playback wired through an `<EMBED SRC="/midi/…mid" AUTOSTART=TRUE>` tag that the
+proprietary **Beatnik** plugin sonified. When Beatnik died with the NPAPI plugin
+era the playback died with it — but the deeper loss is that the music only ever
+existed as *presentation artifacts*: a GIF you cannot transpose and a MIDI you
+cannot re-voice. The domain — text, tune, arrangement — was never captured as
+data, so it could not outlive its renderer. Hymn inverts exactly this: **the
+domain is pure and permanent; every renderer (LilyPond → PDF/SVG/MIDI,
+EPIC-05/06) is a disposable adapter.** The recovered detail is below.
+
+### Heritage detail — the christmassongbook.net snapshot
+
+Recovered from the Wayback Machine capture `20040102032257`
+(`web.archive.org/web/20040102032257/http://christmassongbook.net/`, and the
+per-song page `s3502c.asp`):
+
+- **Shape.** A single alphabetical Table of Contents of some ninety carols, each
+  carol a server-rendered ASP/Perl page named `s<NNNN><letter>.asp`. The numeric
+  stem is a **tune id** and the trailing letter an **arrangement** of it — Silent
+  Night is `s3502c` (tune `3502` = STILLE NACHT, arrangement `c` = Reinecke's
+  harmonization), with the bare-tune MIDI at `/midi/s3502.mid` and the harmonized
+  one at `/midi/s3502c.mid`. That id scheme *is* the *text ⋈ tune @ arrangement*
+  triple the kernel now models (EPIC-01–03).
+- **The many-to-many was already visible.** "While Shepherds Watched Their
+  Flocks" listed four tunes — **BETHLEHEM** (a fuging tune by *William Billings*,
+  the crate's namesake), **CHRISTMAS** (arr. Lowell Mason after Handel),
+  **SERAPH** (Fink, arr. Sullivan), **SHERBURNE** (Daniel Read); "Good Christian
+  Men, Rejoice" carried two Holst harmonizations; "Joy to the World" three tunes.
+  Tune names ran in small-caps — exactly the metrical-index convention (ROADMAP,
+  EPIC-12).
+- **Delivery & credits.** Each page paired a sheet-music GIF (`/images/s3502c.gif`)
+  with an auto-playing MIDI `<EMBED>`, a downloadable MIDI link, and where
+  relevant a `…_deutsch.asp` translation page and composer biographies. Credits
+  already split **Text** (Joseph Mohr, 1818; tr. John Freeman Young) from
+  **Music** (STILLE NACHT, Gruber 1818, harm. Carl H. Reinecke) — the kernel's
+  text/tune split, latent in 1999 markup.
+- **License.** Baker's site was CC BY 1.0; the underlying texts and tunes are
+  public domain. Provenance rules for Hymn's own corpus are the policy below.
 
 This EPIC does **not** implement any domain type. `hymn-kernel` ships empty on
 purpose (`crates/hymn-kernel/src/lib.rs:32-39` — module list is commented
@@ -36,7 +68,7 @@ As of the initial scaffold commit, 2026-07-12:
 | CI purity workflow (`.github/workflows/kernel-purity.yml`) | **Complete** (both jobs green on GitHub — run `29210243700`, 2026-07-12) |
 | Governing skills committed (`.claude/skills/domain-kernel/`, `.claude/skills/epic/`) | **Complete** |
 | Charter (this document) + `docs/ROADMAP.md` + EPIC series 00–12 | **Complete** |
-| Corpus licensing policy (public-domain provenance rules) | Planned (deepened in EPIC-07) |
+| Corpus licensing policy (public-domain provenance rules) | **Complete** (policy stated below; schema/enforcement deepened in EPIC-04/07) |
 
 ---
 
@@ -68,6 +100,37 @@ The kernel constraint, stated as the invariants this repo enforces:
   tenor line with its lyrics) out of the full arrangement (EPIC-02/03).
 - **Narrow boundary**: the kernel surface stays small enough to state as a
   WIT world (EPIC-10).
+
+---
+
+## Corpus provenance policy
+
+Hymn's corpus is **verified public domain or explicitly dedicated** — never
+"probably fine." The rules:
+
+- **Public domain by publication date.** A US work enters the public domain 95
+  years after publication; as of 2026 that wall stands at **works published in
+  1930 or earlier**, and it advances every 1 January. The staged scans
+  (`docs/pdfs/**` — shape-note and round-note hymnals dated 1884–1928) all sit
+  behind the wall. Material newer than the wall stays out until it clears, or
+  arrives with an explicit dedication.
+- **Explicit dedication.** Original content authored for Hymn (new engravings,
+  new harmonizations, editorial text) is released under the project's own terms.
+  The pre-existing christmassongbook.net material was CC BY 1.0 and is
+  **re-derived from public-domain sources rather than re-imported**, so the
+  corpus's provenance stays uniformly PD instead of carrying an attribution
+  obligation.
+- **Per-item provenance is data, not folklore.** Every corpus entry carries a
+  `source:` block — publication title, year, editor/engraver, and where the scan
+  came from (IMSLP, the Gardner-Webb shape-note collection, etc.) — sufficient to
+  re-verify PD status independently. The block is part of the YAML schema
+  (EPIC-04) and travels with the entry through ingestion (EPIC-07).
+- **Code license is orthogonal.** `MIT OR Apache-2.0` governs the *kernel and
+  adapters*; it says nothing about a given carol's copyright. The two are tracked
+  separately and must never be conflated.
+
+This is the *policy*; the enforcing schema and ingestion checks are EPIC-04 and
+EPIC-07's job.
 
 ---
 
@@ -136,11 +199,14 @@ must make a previously passing test fail.
 
 ### Phase 2 — Charter enrichment
 
-- [ ] **2a.** Fill in the christmassongbook.net section from the Wayback
-      snapshot (song list, how Beatnik was embedded, index structure).
-- [ ] **2b.** Record the corpus licensing policy: what counts as verified
-      public domain (pre-1929 US publication, or explicit dedication), and
-      where provenance lives (per-file `source:` blocks, EPIC-04 schema).
+- [x] **2a.** christmassongbook.net section filled from the Wayback capture
+      `20040102032257` (+ `s3502c.asp`): index shape, the `s<NNNN><letter>.asp`
+      tune/arrangement id scheme, the many-to-many tune listings, and the
+      `<EMBED>`+GIF/MIDI Beatnik delivery — see Context › Heritage detail.
+- [x] **2b.** Corpus licensing policy recorded — see `## Corpus provenance
+      policy`: 95-year publication wall (1930-or-earlier as of 2026), explicit
+      dedication, per-item `source:` blocks (EPIC-04 schema), code license kept
+      orthogonal.
 - [ ] **2c.** Optional: adapt `DOMAIN_KERNEL_CHARTER.md` from the skill assets
       into a standalone positioning doc if Hymn is written up publicly.
 

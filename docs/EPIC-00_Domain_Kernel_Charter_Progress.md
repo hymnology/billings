@@ -18,12 +18,13 @@ scaffold plus a *machine-enforced* purity constraint. Judged on that, the EPIC
 has essentially landed: the workspace, the empty pure kernel, and all three
 purity gates (clippy lints, `cargo-deny` bans, CI workflow) exist and pass
 locally *and in CI*. `cargo tree` on the default graph is a single node — purity
-is structural, not aspirational. **Phase 0 and Phase 1 are now complete**: the
+is structural, not aspirational. **Phases 0–2 are now essentially complete**: the
 repo is pushed, the `kernel-purity` workflow (both `purity` and `lints`/deny-bans
-jobs) runs green on every push, and the license is settled (dual
-`MIT OR Apache-2.0`). What remains is **Phase 2 (charter enrichment — the Wayback
-heritage section and the corpus-licensing policy)**, explicitly narrative tasks
-the EPIC flags as open.
+jobs) runs green on every push, the license is settled (dual `MIT OR Apache-2.0`),
+and the two narrative gaps are filled from the real Wayback capture — the
+christmassongbook.net heritage detail (`20040102032257`) and the corpus-provenance
+policy. All that remains is the *optional* 2c public positioning doc and a
+cosmetic `deny-bans.toml → deny.toml` comment fix.
 
 A prior honesty defect has since been fixed: at `2ce215f` the skills were on
 disk but untracked (`.claude/` was ignored by the user's global gitignore), so
@@ -33,12 +34,12 @@ purity script `.claude/skills/domain-kernel/scripts/check_purity.py` — are
 committed (16 tracked files; `git check-ignore` → not ignored). That Status row
 is now accurate and a fresh clone / CI runner will have the enforcement tooling.
 
-**Status:** Phases 0–1 complete & verified (locally + CI); Phase 2 (enrichment)
-open as designed.
-**Overall grade:** A — the seed is planted, the fence is electrified, and CI
-proves it green on every push. The only open work is narrative: the
-christmassongbook.net heritage section and the corpus-provenance policy. One
-minor data bug remains (the `Cargo.toml` `repository` URL is wrong).
+**Status:** Phases 0–2 complete & verified (locally + CI); only the *optional*
+2c positioning doc is open.
+**Overall grade:** A — the seed is planted, the fence is electrified, CI proves
+it green on every push, and the founding argument is now grounded in the recovered
+site rather than a placeholder. Remaining: one cosmetic comment fix and the
+optional public write-up. Ready for EPIC-01.
 
 ---
 
@@ -140,9 +141,12 @@ charter's intent (`lib.rs:20-22`). The enforcement machinery is real:
 - **Stale filename in comments.** `clippy.toml:29` and
   `.github/workflows/kernel-purity.yml:5` both reference `deny-bans.toml`; the
   actual file is `deny.toml`. Harmless but a reader-confuser.
-- **Heritage section is a placeholder.** `EPIC-00:16-18` openly defers the
-  christmassongbook.net details to Work Item 2c/2a — the *argument* for the whole
-  project is currently a TODO.
+- **~~Heritage section is a placeholder.~~** *(Resolved.)* Filled from the
+  Wayback capture `20040102032257` (+ `s3502c.asp`): index shape, the
+  tune/arrangement id scheme, the many-to-many tune listings, and the Beatnik
+  `<EMBED>`/GIF/MIDI delivery. The recovery also *sharpened* the argument — the
+  music survived only as un-transposable GIFs and un-revoiceable MIDI, so the
+  domain was never data. See Context › Heritage detail.
 - **No behavioral test yet, by design.** There is nothing to fail the Gold
   Standard against — correct for a charter, but worth stating: the "test" of this
   EPIC is the purity workflow, not domain assertions (`EPIC-00:146-150`).
@@ -156,21 +160,20 @@ charter's intent (`lib.rs:20-22`). The enforcement machinery is real:
 | ~~Wrong `repository` URL in `Cargo.toml`~~ | ~~Low~~ → **Resolved** | Corrected to `github.com/hymnology/billings` at `Cargo.toml:14`. |
 | `deny-bans.toml` vs `deny.toml` drift | Low | Comment-only; could mislead someone editing the bans. |
 | ~~License placeholder (`MIT OR Apache-2.0`) undecided~~ | ~~Low~~ → **Resolved** | Phase 1b done: dual `MIT OR Apache-2.0` files landed (matching pkcore), replacing prior GPL-v3 `LICENSE`. Distinct from corpus provenance (EPIC-07). |
-| Corpus provenance unspecified | Medium (deferred) | PDFs already in-tree (`docs/pdfs/**`) before the public-domain policy exists (Phase 2b / EPIC-07). |
+| ~~Corpus provenance unspecified~~ | ~~Medium~~ → **Resolved (policy)** | Policy now stated (`## Corpus provenance policy`): 95-year wall, `source:` blocks, code-license orthogonality. Staged PDFs (1884–1928) are behind the wall. Enforcement still deferred to EPIC-04/07. |
 
 ## Recommended next steps
 
-Priority-ordered, cheapest high-value first. *(Phase 0 and Phase 1 — push, CI,
-license — are done.)*
+Priority-ordered, cheapest high-value first. *(Phases 0–2 — scaffold, push, CI,
+license, heritage, provenance policy — are done.)*
 
-1. **Two-character comment fix** — `deny-bans.toml` → `deny.toml` in `clippy.toml`
+1. **Start EPIC-01** — the gates are green and the domain model is now grounded
+   in the recovered site, so the first domain type (Hymn Text) can be driven out
+   test-first against a proven kernel boundary. This is the real next move.
+2. **Two-character comment fix** — `deny-bans.toml` → `deny.toml` in `clippy.toml`
    and the workflow (and the skill assets, if you want them consistent).
-2. **Phase 2a** — fill the christmassongbook.net section from the 2004-01-02
-   Wayback snapshot; it's the narrative that justifies the constraint.
-3. **Phase 2b** — draft the corpus-provenance policy before EPIC-07 ingests the
-   staged PDFs.
-4. **Start EPIC-01** — Phase 0/1 gates are green, so the first domain type
-   (Hymn Text) can now be driven out test-first against a proven kernel boundary.
+3. **Phase 2c (optional)** — adapt `DOMAIN_KERNEL_CHARTER.md` into a standalone
+   positioning doc only if/when Hymn is written up publicly.
 
 ## Relationship to EPIC-00 / other work
 

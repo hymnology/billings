@@ -2,7 +2,7 @@
 # existing workflow). This is the *testable definition* of a domain kernel: the
 # pure build compiles, and no banned crate is in its dependency tree.
 #
-# Adjust BANNED to match deny-bans.toml. For separate repos that each host a
+# Adjust BANNED to match deny.toml. For separate repos that each host a
 # kernel, lift this into the org's `.github` repo as a reusable workflow and call
 # it with `uses:` from each kernel.
 
