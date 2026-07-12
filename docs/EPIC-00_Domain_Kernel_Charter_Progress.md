@@ -1,0 +1,177 @@
+# EPIC-00 Domain Kernel Charter — Progress Report & Quality Evaluation
+
+**Date:** 2026-07-12
+**Evaluated at:** `main` @ `958991c` ("Added .claude folder"); working tree has
+one uncommitted change (`M README.md`). Initial pass was made at `2ce215f`
+("important initial EPICS") and revised after the skills were committed.
+**Note:** All checks below were run locally against the current tree. CI has
+**not** run yet — the repo is not confirmed pushed to GitHub, so every
+"green" here is a local green, not a CI green.
+
+---
+
+## Executive summary
+
+EPIC-00 is a **charter**, so its deliverable is not domain code — it is the
+scaffold plus a *machine-enforced* purity constraint. Judged on that, the EPIC
+has essentially landed: the workspace, the empty pure kernel, and all three
+purity gates (clippy lints, `cargo-deny` bans, CI workflow) exist and pass
+locally. `cargo tree` on the default graph is a single node — purity is
+structural, not aspirational. Phase 0 is done and verified. What remains is
+**Phase 1 (repo activation — push, license decision, CI proof)** and **Phase 2
+(charter enrichment — the Wayback heritage section and the corpus-licensing
+policy)**, both explicitly owner/narrative tasks the EPIC already flags as open.
+
+A prior honesty defect has since been fixed: at `2ce215f` the skills were on
+disk but untracked (`.claude/` was ignored by the user's global gitignore), so
+the Status row *"Governing skills committed … Complete"* was false. As of commit
+`958991c` the `domain-kernel` and `epic` skills — including the CI-referenced
+purity script `.claude/skills/domain-kernel/scripts/check_purity.py` — are
+committed (16 tracked files; `git check-ignore` → not ignored). That Status row
+is now accurate and a fresh clone / CI runner will have the enforcement tooling.
+
+**Status:** Phase 0 complete & locally verified; Phases 1–2 open as designed.
+**Overall grade:** A− — the seed is planted and the fence is electrified; the CI
+row still reports "Complete" before any run, and one enrichment section (the
+christmassongbook.net heritage) is still a placeholder.
+
+---
+
+## Timeline & activity
+
+| Period | Activity |
+|---|---|
+| 2026-07 (pre-scaffold) | Corpus staging — shape-note/round-note hymnal PDFs, LilyPond spikes (`docs/spike/`), a deliberately-failing test hymn (commits `18921cc`, `5baf799`, `2cbc4fb`). |
+| 2026-07-12 | Scaffold + EPIC series landed (`2ce215f`): workspace, empty `hymn-kernel`, three purity gates, `docs/EPIC-00…12`, `docs/ROADMAP.md`. |
+
+The commit history is coarse (`git log --oneline`: `2ce215f "important initial
+EPICS"`, `3d80782 "moved out old work"`, …) — the entire scaffold arrived in one
+squash-style commit, so per-file authorship of the gates isn't separable from
+history.
+
+## Size & shape
+
+Greenfield; nothing to diff against a base branch. The tracked kernel surface is
+tiny and matches the charter's "ships empty on purpose":
+
+- `crates/hymn-kernel/src/lib.rs` — doc-spine only; every `pub mod` is commented
+  out (`lib.rs:44-51`). `#![forbid(unsafe_code)]` + `#![warn(missing_docs)]`
+  present (`lib.rs:41-42`).
+- Default dependency graph: **one crate**. `cargo tree` → `hymn-kernel v0.0.1`
+  and nothing else.
+- The bulk of the repo by bytes is the corpus (`docs/pdfs/…`) and spikes
+  (`docs/spike/…`), which are staged inputs for later EPICs, not kernel code.
+
+## Verification results
+
+Every command from the charter's `## Verification` block, run 2026-07-12 on
+`2ce215f`:
+
+| Check | Result |
+|---|---|
+| `cargo check --no-default-features --lib` | ✅ clean (0.47s) |
+| `cargo check --no-default-features --lib --tests` (CI-exact) | ✅ clean |
+| `cargo clippy --all-targets -- -D warnings` | ✅ clean, zero warnings |
+| `cargo tree` (default graph is I/O-free) | ✅ single node, zero deps |
+| Banned-tree assertion (CI grep over `cargo tree`) | ✅ `clean` |
+| `cargo deny check bans` | ✅ `bans ok` (`cargo-deny 0.19.0` installed) |
+| `python3 .claude/skills/domain-kernel/scripts/check_purity.py crates/hymn-kernel` | ✅ "No purity violations detected." (script now tracked as of `958991c`) |
+| CI workflow (`kernel-purity.yml`) actually executed | ❌ not run — no confirmed push to GitHub |
+
+All three exit criteria in the charter are **met locally**; criterion 3 ("CI runs
+the purity workflow on every push once the repo is on GitHub") is **pending
+Phase 1a**.
+
+## What works today
+
+A consumer running `cargo add hymn-kernel` today gets a compiling, zero-I/O,
+zero-dependency crate that exports documentation and nothing else — exactly the
+charter's intent (`lib.rs:20-22`). The enforcement machinery is real:
+
+- **Lint gate** — `crates/hymn-kernel/clippy.toml:8-33` bans `Path`/`PathBuf`,
+  `fs::File`, `TcpStream`/`TcpListener`, `Command`, `fs::{read,write,…}`,
+  `env::{var,vars}`, and `SystemTime::now`. Crate-scoped, so future adapter
+  crates lint clean without blanket allows (charter's "one non-obvious choice",
+  `EPIC-00:89-97`).
+- **Dependency gate** — `deny.toml:11-28` denies `serde_yaml{,_bw}`, `tokio`,
+  `async-std`, `reqwest`, `hyper`, `tonic`, `axum`, `rusqlite`, `sqlx`;
+  `wildcards = "deny"`. Verified passing.
+- **CI gate** — `.github/workflows/kernel-purity.yml` has both a `purity` job
+  (build + banned-tree grep) and a `lints` job (clippy + `cargo-deny-action`).
+  File landed and internally consistent; awaiting first run.
+- **Feature policy** — `crates/hymn-kernel/Cargo.toml:11` `default = []` with the
+  opt-in roadmap documented inline.
+
+## Quality evaluation
+
+**Strengths**
+
+- Purity is **structural, not promised**: the default graph is a single node, so
+  there is physically no banned crate to leak. Three independent gates
+  (lint/graph/CI) plus a fourth cross-check (the purity script) all agree.
+- The scaffold is faithful to its own charter — `lib.rs` ships empty with the
+  module map commented per EPIC, matching `EPIC-00:20-22` exactly. No
+  aspirational domain code snuck in.
+- Gate placement is deliberate and correct: crate-local `clippy.toml`, root
+  `deny.toml`, with the rationale written down (`EPIC-00:89-97`) — this will pay
+  off the moment `hymn-render`/`hymn-store` (whose job *is* `fs`/`Command`) join.
+- The methodology binding is genuine: `docs/ROADMAP.md` and the EPIC series
+  encode the kata framing and numbering policy the charter claims.
+
+**Weaknesses**
+
+- **~~Status row overstates skill availability.~~** *(Resolved at `958991c`.)* At
+  `2ce215f`, `~/.gitignore_global:76` ignored `.claude/` so the skills — and the
+  purity script the charter's `## Reuse` section (`EPIC-00:164-171`) cites — were
+  untracked. The user committed `.claude/` ("Added .claude folder"); 16 skill
+  files are now tracked and the row (`EPIC-00:37`) is accurate.
+- **CI row is optimistic.** `EPIC-00:36` reads "**Complete** (file landed; first
+  run pending push)". The file is complete; the *gate* is not proven until a run
+  goes green. Fine as written, but it's the difference between "have a smoke
+  detector" and "tested the smoke detector."
+- **Stale filename in comments.** `clippy.toml:29` and
+  `.github/workflows/kernel-purity.yml:5` both reference `deny-bans.toml`; the
+  actual file is `deny.toml`. Harmless but a reader-confuser.
+- **Heritage section is a placeholder.** `EPIC-00:16-18` openly defers the
+  christmassongbook.net details to Work Item 2c/2a — the *argument* for the whole
+  project is currently a TODO.
+- **No behavioral test yet, by design.** There is nothing to fail the Gold
+  Standard against — correct for a charter, but worth stating: the "test" of this
+  EPIC is the purity workflow, not domain assertions (`EPIC-00:146-150`).
+
+## Risk register
+
+| Risk | Severity | Note |
+|---|---|---|
+| ~~Skills untracked (global gitignore)~~ | ~~High~~ → **Resolved** | Fixed at `958991c`; `.claude/skills/**` (incl. the purity script) now tracked and not ignored. |
+| CI never actually runs | Medium | Every green is local. A regression could land unseen until first push (Phase 1a). |
+| `deny-bans.toml` vs `deny.toml` drift | Low | Comment-only; could mislead someone editing the bans. |
+| License placeholder (`MIT OR Apache-2.0`) undecided | Low | Flagged as Phase 1b; distinct from corpus provenance (EPIC-07). |
+| Corpus provenance unspecified | Medium (deferred) | PDFs already in-tree (`docs/pdfs/**`) before the public-domain policy exists (Phase 2b / EPIC-07). |
+
+## Recommended next steps
+
+Priority-ordered, cheapest high-value first:
+
+1. **Soften the CI Status row** in `EPIC-00_Domain_Kernel_Charter.md:36` from
+   "Complete" to "file landed; unrun" until Phase 1a proves it. *(The skills row,
+   `EPIC-00:37`, is now accurate — no change needed after `958991c`.)*
+2. **Do Phase 1a** — push and confirm `kernel-purity` goes green. This converts
+   every local green above into a real CI green and closes exit criterion 3.
+3. **Two-character comment fix** — `deny-bans.toml` → `deny.toml` in `clippy.toml`
+   and the workflow (and the skill assets, if you want them consistent).
+4. **Phase 2a** — fill the christmassongbook.net section from the 2004-01-02
+   Wayback snapshot; it's the narrative that justifies the constraint.
+5. **Phase 1b / 2b** — settle the code license and draft the corpus-provenance
+   policy before EPIC-07 ingests the staged PDFs.
+
+## Relationship to EPIC-00 / other work
+
+This report evaluates [EPIC-00](EPIC-00_Domain_Kernel_Charter.md), which **blocks
+every downstream EPIC** (`EPIC-00:180`). Its Phase 0 gates are the precondition
+for EPIC-01 (Hymn Text) onward: the first domain type added under
+`crates/hymn-kernel/src/` will be the first real test of whether these lints and
+bans hold under pressure. With the skills now committed (`958991c`), the
+`domain-kernel` skill — cited as the reusable enforcement asset for *every*
+kernel EPIC (`EPIC-00:164-169`) — travels with the repo, so downstream work is
+unblocked; Phase 1a (CI proof) is the remaining precondition worth clearing.

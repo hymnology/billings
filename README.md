@@ -12,7 +12,8 @@ database indexing, and custom hymnals on the web.
 ## Heritage
 
 This project descends from **[christmassongbook.net](https://web.archive.org/web/20040102032257/http://christmassongbook.net/)** (late 1990s), which
-presented Christmas carols with in-browser playback via the Beatnik plugin.
+presented Christmas carols with in-browser playback via the
+[Beatnik plugin](https://en.wikipedia.org/wiki/Beatnik_(company)).
 Beatnik is dead; the carols are not. The founding constraint of Hymn is that
 the domain must outlive every delivery mechanism it is ever presented
 through — which is exactly what a pure kernel with a narrow boundary buys.
@@ -40,6 +41,24 @@ cargo check --no-default-features --lib   # the pure kernel compiles
 cargo clippy --all-targets -- -D warnings # purity lints hold
 cargo deny check bans                     # no banned crate in the graph
 ```
+
+## License
+
+Licensed under either of
+
+* Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or
+  <http://www.apache.org/licenses/LICENSE-2.0>)
+* MIT license ([LICENSE-MIT](LICENSE-MIT) or
+  <http://opensource.org/licenses/MIT>)
+
+at your option.
+
+### Contribution
+
+Unless you explicitly state otherwise, any contribution intentionally
+submitted for inclusion in the work by you, as defined in the Apache-2.0
+license, shall be dual licensed as above, without any additional terms or
+conditions.
 
 ## Resources
 
