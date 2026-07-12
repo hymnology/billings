@@ -8,7 +8,7 @@ members = ["crates/hymn-kernel"]
 #   crates/hymn-component  — EPIC-10: WASM component guest (WIT boundary)
 
 [workspace.package]
-edition = "2021"
+edition = "2024"
 version = "0.0.1"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/folkengine/hymn"
+repository = "https://github.com/hymnology/billings"

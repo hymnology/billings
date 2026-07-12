@@ -33,7 +33,7 @@ As of the initial scaffold commit, 2026-07-12:
 | Pure-by-default feature policy (`crates/hymn-kernel/Cargo.toml:13`, `default = []`) | **Complete** |
 | Kernel-scoped clippy purity lints (`crates/hymn-kernel/clippy.toml`) | **Complete** |
 | cargo-deny bans on format/runtime/transport/storage crates (`deny.toml:13-28`) | **Complete** |
-| CI purity workflow (`.github/workflows/kernel-purity.yml`) | **Complete** (file landed; first run pending push to GitHub) |
+| CI purity workflow (`.github/workflows/kernel-purity.yml`) | **Complete** (both jobs green on GitHub — run `29210243700`, 2026-07-12) |
 | Governing skills committed (`.claude/skills/domain-kernel/`, `.claude/skills/epic/`) | **Complete** |
 | Charter (this document) + `docs/ROADMAP.md` + EPIC series 00–12 | **Complete** |
 | Corpus licensing policy (public-domain provenance rules) | Planned (deepened in EPIC-07) |
@@ -124,13 +124,15 @@ must make a previously passing test fail.
 
 ### Phase 1 — Repo activation (owner: Christoph)
 
-- [ ] **1a.** Push to GitHub; confirm the `kernel-purity` workflow runs green.
+- [x] **1a.** Pushed to GitHub (`origin` = `github.com/hymnology/billings`); the
+      `kernel-purity` workflow runs green (run `29210243700`, both jobs success,
+      2026-07-12).
 - [x] **1b.** License pair decided: dual `MIT OR Apache-2.0` (matching pkcore),
       with `LICENSE-APACHE` + `LICENSE-MIT` (`Copyright (c) 2026 folkengine`) and
       a README `## License` section replacing the prior GPL-v3 `LICENSE`. The
       *code* license stays separate from corpus provenance (EPIC-07).
-- [ ] **1c.** `cargo deny check bans` in CI (needs `cargo-deny` installed;
-      already wired in the workflow's `lints` job).
+- [x] **1c.** `cargo deny check bans` runs in CI — the workflow's `lints` job
+      ("Kernel lints (clippy + deny bans)") passed in run `29210243700`.
 
 ### Phase 2 — Charter enrichment
 
