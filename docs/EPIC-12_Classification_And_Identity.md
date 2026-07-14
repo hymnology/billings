@@ -63,15 +63,15 @@ identity codes hanging off each side.
 
 | Component | Status |
 |---|---|
-| `classify` module scaffold | Planned |
-| `TextTexture` / `TuneTexture` + equivalence theorem | Planned |
-| `DegreeIncipit` (HTI-style) | Planned |
-| `Contour` (Parsons) | Planned |
-| `TextKey` (normalized incipit) | Planned |
-| `HymnClass` compound code + display grammar | Planned |
-| Candidate matching (ingestion dedup) | Planned |
-| Corpus register policy (numbers at promotion) | Planned |
-| Downstream ripples (07/08/09 hooks) | Planned |
+| `classify` module scaffold | **Done** |
+| `TextTexture` / `TuneTexture` + equivalence theorem | **Done** (`fits` delegates to `hymn::compat`) |
+| `DegreeIncipit` (HTI-style) | **Done** (transposition-invariant, tested) |
+| `Contour` (Parsons) | **Done** |
+| `TextKey` (normalized incipit) | **Done** (curated diacritic fold, not full NFKD) |
+| `HymnClass` compound code + display grammar | **Done** (Display + `FromStr` round-trip) |
+| Candidate matching (ingestion dedup) | **Done** (`match_tune`, 3 tiers) |
+| Corpus register policy (numbers at promotion) | Deferred → EPIC-07 promotion (kernel mints none) |
+| Downstream ripples (07/08/09 hooks) | Tracked (Phase 4) — land in those crates |
 
 ---
 
@@ -236,42 +236,57 @@ whether 12a (real similarity/tune-family work) is warranted.
 
 ### Phase 0 — Scaffold
 
-- [ ] **0a.** Uncomment `pub mod classify` (`src/lib.rs:39`); submodules.
+- [x] **0a.** Uncommented `pub mod classify` (`src/lib.rs`); submodules
+      `texture` / `identity` / `code` / `matching`.
 
 ### Phase 1 — Texture & the theorem
 
-- [ ] **1a.** `TextTexture::of` / `TuneTexture::of` / `fits` delegating to
-      `hymn::compat`. Tests: fixture matrix reproduces EPIC-03's results.
-- [ ] **1b.** Property test `texture_fit_iff_pair_ok` over generated
-      meter/capacity pairs. The `#[ignore]`d stress-mismatch counterexample
-      documenting the v2 boundary.
+- [x] **1a.** `TextTexture::of` / `TuneTexture::of` / `fits` delegating to
+      `hymn::compat::meter_fit`. Test `texture_fit_matches_pair_over_the_fixture_matrix`.
+- [x] **1b.** Property test `texture_fit_iff_meter_fit` over generated
+      meter/refrain/capacity (guards against a forked rule table). The
+      `#[ignore]`d `stress_mismatch_is_a_known_v2_gap` documents the v2 boundary
+      (fails on purpose when forced).
 
 ### Phase 2 — Identity codes
 
-- [ ] **2a.** `DegreeIncipit::of` (keynote, degrees, octave marks, melisma
-      skip, 15-cap). Tests: AZMON in D == AZMON in E♭ (transposition
-      invariance, via EPIC-02 `transpose`); melisma skipped; display form.
-- [ ] **2b.** `Contour::of`. Tests: known Parsons strings for two fixtures;
-      repeat-note handling.
-- [ ] **2c.** `TextKey::of` folding pipeline, rule-by-rule tests
-      ("O for a Thousand" == "Oh, for a thousand"; article fold; diacritics).
+- [x] **2a.** `DegreeIncipit::of` (keynote = final, degrees + octave marks,
+      melisma skip, 15-cap). Tests: transposition invariance (up a 2nd, down a
+      3rd — via EPIC-02 `transpose`); melisma skipped; display round-trip.
+- [x] **2b.** `Contour::of`. Tests: rise/fall/repeat string; round-trip.
+- [x] **2c.** `TextKey::of` folding, rule-by-rule (`O`/`Oh` + punctuation;
+      leading-article drop; diacritic fold; language + URL-safe form).
 
 ### Phase 3 — Compound & display
 
-- [ ] **3a.** `HymnClass`/`HymnIdentity`/accessors; display + URL-safe
-      grammars with `FromStr` round-trip. Golden: the worked example above.
+- [x] **3a.** `HymnClass` / `HymnIdentity` + `Hymn::class()` / `identity()`;
+      Display + `FromStr` round-trips (incl. the `+refrain` grammar). Golden:
+      `CM ⋈ 8.6.8.6` and the swappable-texts worked example.
 
-### Phase 4 — Downstream ripples (tracked here, landed in their crates)
+### Phase 4 — Downstream ripples (tracked here; land in their crates)
 
-- [ ] **4a.** EPIC-08 ripple: `textures`, `incipits` columns + queries
-      `texts_fitting(tune)`, `tunes_fitting(text)`, `find_by_incipit`.
-- [ ] **4b.** EPIC-07 ripple: `match_tune` wired into the review queue
-      ("probably AZMON (IncipitPrefix 12)"); `CorpusNumber` allocation at
-      promotion, recorded in provenance.
-- [ ] **4c.** EPIC-09 ripple: optional melodic-incipit index (some hymnals
-      print one) added to `Indices` behind plan opt-in.
+- [ ] **4a.** EPIC-08 ripple: `textures`, `incipits` columns + fit queries.
+- [ ] **4b.** EPIC-07 ripple: `match_tune` in the review queue; `CorpusNumber`
+      allocation at promotion, recorded in provenance.
+- [ ] **4c.** EPIC-09 ripple: optional melodic-incipit index behind plan opt-in.
 
 ---
+
+## Notes on the implementation (vs. the Design sketch)
+
+- **`TextTexture`** stores the canonical `Meter` (which already encodes
+  base-lines + `doubled`, alias-blind) plus `refrain`, rather than a
+  `MeterSignature` + separate `doubled` field — `MeterSignature`'s internals are
+  private, and `Meter` is the round-trippable, hashable canonical form.
+- **`TextKey` folding** uses a **curated Latin diacritic table**, not full
+  Unicode NFKD — the kernel takes no dependency, and the table covers the
+  English/German/Latin repertoire (unlisted marks fall through). Documented in
+  the rustdoc; a proper NFKD pass is a future opt-in if the corpus needs it.
+- **`CorpusNumber`** is *not yet defined* — per the EPIC it is allocated (an
+  act) at EPIC-07 promotion, not computed by the kernel; the type + validity
+  rules land with that promotion step rather than pre-emptively here.
+- **`fits`** exposes a companion `fit_kind` returning the classified `MeterFit`
+  (`Exact` / `TuneDoubled`); `fits` collapses it to a bool.
 
 ## Test Plan
 

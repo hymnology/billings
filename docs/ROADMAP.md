@@ -54,7 +54,7 @@ Sub-letters (`NNa`) mark children/tangents of a base EPIC.
 | [09](EPIC-09_Hymnal_Composition.md) | Hymnal Composition & Indices | hymn-kernel | pure kernel | Planned |
 | [10](EPIC-10_WIT_Boundary.md) | WIT Boundary & WASM Component | hymn-component | boundary | Planned |
 | [11](EPIC-11_Web_Hymnal_Delivery.md) | Web Hymnal Delivery (the songbook reborn) | hymn-web | adapter | 🔒 Gated (design only) |
-| [12](EPIC-12_Classification_And_Identity.md) | Classification & Identity (textures, incipits) | hymn-kernel | pure kernel | Planned |
+| [12](EPIC-12_Classification_And_Identity.md) | Classification & Identity (textures, incipits) | hymn-kernel | pure kernel | **Done** (kernel; 07/08/09 ripples pending) |
 | [66](EPIC-66_Kernel_Error_Traits.md) | *Sidequest:* kernel error types impl `std::error::Error` | hymn-kernel | pure kernel | **Done** |
 
 ## Dependency spine
