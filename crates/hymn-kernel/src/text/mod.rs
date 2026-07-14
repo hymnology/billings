@@ -16,65 +16,30 @@ use core::str::FromStr;
 
 use meter::Meter;
 
-/// A human-meaningful, validated slug identifying a [`HymnText`],
-/// e.g. `while-shepherds-watched`.
-///
-/// The slug grammar is deliberately narrow so ids are stable, URL-safe, and
-/// unambiguous across the corpus:
-///
-/// - non-empty,
-/// - only lowercase ASCII letters, ASCII digits, and `-`,
-/// - must begin with a lowercase letter (so no leading digit and no leading `-`),
-/// - must not end with `-`, and no two `-` in a row.
-#[derive(Clone, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
-pub struct TextId(String);
+// Provenance vocabulary lives in `common`; re-exported here so EPIC-01's public
+// paths (`hymn_kernel::text::Rights`, etc.) keep working.
+pub use crate::common::{Credit, CreditRole, PdBasis, Rights, SourceRef, YearRange};
+use crate::common::{Slug, SlugError};
 
-/// Why a candidate string is not a valid [`TextId`] slug.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum TextIdError {
-    /// The slug was empty.
-    Empty,
-    /// The first character was not a lowercase ASCII letter.
-    LeadingChar(char),
-    /// The slug ended with `-`.
-    TrailingHyphen,
-    /// Two `-` appeared in a row.
-    DoubleHyphen,
-    /// A character outside `[a-z0-9-]` appeared.
-    InvalidChar(char),
-}
+/// A human-meaningful, validated slug identifying a [`HymnText`],
+/// e.g. `while-shepherds-watched`. See [`Slug`](crate::common::Slug) for the
+/// grammar.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
+pub struct TextId(Slug);
+
+/// Why a candidate string is not a valid [`TextId`] slug. Alias of
+/// [`SlugError`](crate::common::SlugError).
+pub type TextIdError = SlugError;
 
 impl TextId {
     /// Validate `s` as a slug and construct a [`TextId`].
     pub fn new(s: &str) -> Result<Self, TextIdError> {
-        let mut chars = s.chars();
-        match chars.next() {
-            None => return Err(TextIdError::Empty),
-            Some(first) if !first.is_ascii_lowercase() => {
-                return Err(TextIdError::LeadingChar(first));
-            }
-            Some(_) => {}
-        }
-
-        let mut prev_hyphen = false;
-        for c in chars {
-            match c {
-                'a'..='z' | '0'..='9' => prev_hyphen = false,
-                '-' if prev_hyphen => return Err(TextIdError::DoubleHyphen),
-                '-' => prev_hyphen = true,
-                other => return Err(TextIdError::InvalidChar(other)),
-            }
-        }
-        if prev_hyphen {
-            return Err(TextIdError::TrailingHyphen);
-        }
-
-        Ok(TextId(s.to_owned()))
+        Ok(TextId(Slug::new(s)?))
     }
 
     /// The slug as a string slice.
     pub fn as_str(&self) -> &str {
-        &self.0
+        self.0.as_str()
     }
 }
 
@@ -87,7 +52,7 @@ impl FromStr for TextId {
 
 impl fmt::Display for TextId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(self.0.as_str())
     }
 }
 
@@ -196,66 +161,6 @@ impl fmt::Display for Language {
     }
 }
 
-/// A span of years for a person (birth–death) or a work. `end` open when a
-/// person is living or the end is unknown.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct YearRange {
-    /// The opening year (e.g. birth). Negative for BCE.
-    pub start: i16,
-    /// The closing year (e.g. death), if known.
-    pub end: Option<i16>,
-}
-
-impl fmt::Display for YearRange {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.end {
-            Some(end) => write!(f, "{}\u{2013}{}", self.start, end),
-            None => write!(f, "{}\u{2013}", self.start),
-        }
-    }
-}
-
-/// The role a person played in bringing a text into being.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum CreditRole {
-    /// Wrote the original text.
-    Author,
-    /// Rendered the text into another language.
-    Translator,
-    /// Cast prose (often scripture) into metrical verse.
-    Versifier,
-}
-
-impl fmt::Display for CreditRole {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            CreditRole::Author => "author",
-            CreditRole::Translator => "translator",
-            CreditRole::Versifier => "versifier",
-        })
-    }
-}
-
-/// One attributed person, with an optional lifespan and their role.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Credit {
-    /// The person's name as it appears in the corpus.
-    pub name: String,
-    /// Their lifespan, when known.
-    pub years: Option<YearRange>,
-    /// What they contributed.
-    pub role: CreditRole,
-}
-
-impl fmt::Display for Credit {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match &self.years {
-            Some(years) => write!(f, "{} ({})", self.name, years),
-            None => f.write_str(&self.name),
-        }
-    }
-}
-
 /// Everyone credited on a text. A single role-tagged list rather than parallel
 /// vecs, so a versifier (common in hymnody) has a home alongside authors and
 /// translators.
@@ -285,62 +190,6 @@ impl TextAttribution {
     pub fn versifiers(&self) -> impl Iterator<Item = &Credit> {
         self.by_role(CreditRole::Versifier)
     }
-}
-
-/// Why a text is in the public domain.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum PdBasis {
-    /// First published before the given year (behind the corpus wall).
-    PublishedBefore(i16),
-    /// Explicitly dedicated to the public domain by the rights holder.
-    Dedicated,
-    /// Some other stated basis.
-    Other(String),
-}
-
-impl fmt::Display for PdBasis {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            PdBasis::PublishedBefore(year) => write!(f, "published before {year}"),
-            PdBasis::Dedicated => f.write_str("dedicated to the public domain"),
-            PdBasis::Other(reason) => f.write_str(reason),
-        }
-    }
-}
-
-/// The rights state of a text: public domain (with a basis) or copyrighted.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum Rights {
-    /// In the public domain, for a stated reason.
-    PublicDomain {
-        /// Why it is public domain.
-        basis: PdBasis,
-    },
-    /// Under copyright, held by someone.
-    Copyrighted {
-        /// The rights holder.
-        holder: String,
-    },
-}
-
-impl fmt::Display for Rights {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Rights::PublicDomain { basis } => write!(f, "Public Domain ({basis})"),
-            Rights::Copyrighted { holder } => write!(f, "\u{00a9} {holder}"),
-        }
-    }
-}
-
-/// Where a text was found: a collection, an optional year, an optional locator.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct SourceRef {
-    /// The hymnal or collection name.
-    pub collection: String,
-    /// Publication year, if known.
-    pub year: Option<i16>,
-    /// A page number or entry locator within the collection.
-    pub page: Option<String>,
 }
 
 /// A subject tag, newtyped.
