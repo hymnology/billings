@@ -26,9 +26,9 @@ pub enum ScanViolation {
         /// Zero-based line index within the stanza.
         line: usize,
         /// Syllables the meter requires at this line.
-        expected: u8,
+        expected: usize,
         /// Syllables the line actually has.
-        found: u8,
+        found: usize,
     },
     /// A stanza has no lines at all.
     EmptyStanza {
@@ -64,7 +64,8 @@ pub fn scan(text: &HymnText) -> Vec<ScanViolation> {
         }
         for (l, line) in stanza.lines.iter().enumerate() {
             let Some(&want) = expected.get(l) else { break };
-            let found = u8::try_from(line.syllable_count()).unwrap_or(u8::MAX);
+            let want = usize::from(want);
+            let found = line.syllable_count();
             if found != want {
                 violations.push(ScanViolation::Syllables {
                     stanza: s,
@@ -136,5 +137,19 @@ mod tests {
     #[test]
     fn while_shepherds_watched_scans_clean() {
         assert_eq!(scan(&fixtures::while_shepherds_watched()), vec![]);
+    }
+
+    #[test]
+    fn syllable_count_above_255_reported_exactly() {
+        // A pathological line with more syllables than a u8 can hold must report
+        // its *true* count, not a value clamped to 255.
+        let mut ag = fixtures::amazing_grace();
+        ag.stanzas[0].lines[0].syllables = (0..256).map(|_| Syllable::word("la")).collect();
+        assert!(scan(&ag).contains(&ScanViolation::Syllables {
+            stanza: 0,
+            line: 0,
+            expected: 8,
+            found: 256,
+        }));
     }
 }

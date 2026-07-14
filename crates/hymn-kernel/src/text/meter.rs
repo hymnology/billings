@@ -262,6 +262,13 @@ mod tests {
     }
 
     #[test]
+    fn accepts_min_and_max_line_counts() {
+        // The inclusive 1..=20 boundary edges themselves must parse.
+        assert!("1.1.1.1".parse::<Meter>().is_ok());
+        assert!("20.20.20.20".parse::<Meter>().is_ok());
+    }
+
+    #[test]
     fn rejects_zero_and_empty() {
         assert_eq!("".parse::<Meter>(), Err(MeterParseError::Empty));
         assert!(matches!(

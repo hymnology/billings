@@ -345,7 +345,10 @@ pub struct SourceRef {
 
 /// A subject tag, newtyped.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Topic(pub String);
+pub struct Topic(
+    /// The tag text.
+    pub String,
+);
 
 impl fmt::Display for Topic {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -456,6 +459,27 @@ mod tests {
     fn rejects_spaces_and_underscores() {
         assert_eq!(TextId::new("a b"), Err(TextIdError::InvalidChar(' ')));
         assert_eq!(TextId::new("a_b"), Err(TextIdError::InvalidChar('_')));
+    }
+
+    #[test]
+    fn accepts_very_long_slug() {
+        // The grammar has no length cap by design; a pathologically long but
+        // otherwise valid slug is accepted.
+        let long = "a".repeat(1000);
+        assert!(TextId::new(&long).is_ok());
+    }
+
+    #[test]
+    fn rejects_multibyte_leading_char() {
+        // A multi-byte codepoint as the first char fails the leading-char rule,
+        // reported as the whole `char` (not a byte).
+        assert_eq!(TextId::new("élan"), Err(TextIdError::LeadingChar('é')));
+    }
+
+    #[test]
+    fn rejects_multibyte_interior_char() {
+        // ...and an interior multi-byte codepoint is an InvalidChar, not a panic.
+        assert_eq!(TextId::new("café"), Err(TextIdError::InvalidChar('é')));
     }
 
     #[test]
