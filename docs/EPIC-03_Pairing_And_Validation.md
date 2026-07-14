@@ -22,12 +22,12 @@ EPIC-08), which pairings are *canonical for a book* (EPIC-09), and rendering
 
 | Component | Status |
 |---|---|
-| `Hymn` aggregate + ids | Planned |
-| Meter compatibility rules | Planned |
-| `pair()` constructor | Planned |
-| Alignment (syllable→note, melisma) | Planned |
-| `validate()` violation taxonomy | Planned |
-| Part projection with lyrics | Planned |
+| `Hymn` aggregate + ids | **Done** |
+| Meter compatibility rules | **Done** (Exact/Doubled/Refrain/Irregular) |
+| `pair()` constructor | **Done** |
+| Alignment (syllable→note, melisma) | **Done** (+ per-stanza overrides) |
+| `validate()` violation taxonomy | **Done** (all 5 variants) |
+| Part projection with lyrics | **Done** |
 
 ---
 
@@ -146,32 +146,52 @@ impl Hymn { pub fn part(&self, voice: Voice) -> Option<PartView<'_>>; }
 
 ### Phase 0 — Scaffold
 
-- [ ] **0a.** Uncomment `pub mod hymn` (`src/lib.rs:35`); `HymnId`.
+- [x] **0a.** Uncomment `pub mod hymn` (`src/lib.rs`); `HymnId`.
 
 ### Phase 1 — Compatibility
 
-- [ ] **1a.** Rule functions over `(Meter, Vec<u8>)` with the four v1 rules,
-      each with pass/fail tests named for the rule
-      (`doubled_text_over_single_tune_ok`, `refrain_missing_rejected`, …).
+- [x] **1a.** Rule functions over `(Meter, refrain, capacity)` with the four v1
+      rules (`hymn::compat::meter_fit`), each with pass/fail tests named for the
+      rule (`doubled_text_over_single_tune_ok`, `refrain_missing_rejected`,
+      `irregular_needs_force`, `doubled_inverse_not_assumed`, …).
 
 ### Phase 2 — Alignment
 
-- [ ] **2a.** `align()` mechanical path. Tests: exact CM fit; melisma span
-      >1 note; `UnalignableStanza` on syllable surplus/deficit.
-- [ ] **2b.** Per-stanza overrides. Test: override consumed, mechanical
-      fallback elsewhere.
+- [x] **2a.** `align()` mechanical path. Tests: exact CM fit; melisma span
+      >1 note; syllable surplus/deficit → `SyllableCountMismatch`.
+- [x] **2b.** Per-stanza overrides (`align_with_overrides`). Test: override
+      consumed, mechanical fallback elsewhere.
 
 ### Phase 3 — The aggregate
 
-- [ ] **3a.** `pair()` + `Hymn` + `PairError`. Tests:
+- [x] **3a.** `pair()` + `Hymn` (private fields) + `PairError`. Tests:
       `amazing_grace_to_azmon_pairs` (CM⋈CM),
       `while_shepherds_to_azmon_pairs` (the many-texts-one-tune case),
+      `full_two_by_two_matrix_all_pair`, `arrangement_not_of_tune_is_error`,
       `mismatch_is_error_not_panic`, `force_records_reason`.
-- [ ] **3b.** `validate()` full taxonomy; every variant mutation-tested.
-- [ ] **3c.** `part()` composing EPIC-02 projection + alignment. Test:
-      alto part of the AZMON fixture carries stanza-1 syllables exactly.
+- [x] **3b.** `validate()` full taxonomy; every variant mutation-tested
+      (`Text`, `Arrangement`, `Alignment`, `ForcedPairing`, `RightsIncoherent`).
+- [x] **3c.** `part()` composing EPIC-02 projection + alignment. Test:
+      `alto_part_carries_stanza_one_syllables_exactly`.
 
 ---
+
+## Notes on the implementation (vs. the Design sketch)
+
+- `pair()` takes an explicit `id: HymnId` first argument — a hymn is an
+  addressable corpus entity, so its identity is supplied, not derived.
+- `meter_fit(meter, refrain, capacity)` carries the refrain counts explicitly
+  (the sketch's `(Meter, Vec<u8>)`); the refrain rule is defined over the
+  text's *own* refrain line-counts rather than a tune-side refrain flag, so no
+  new EPIC-02 modeling was needed.
+- `PairingPolicy::Force` bypasses **both** the meter gate and an alignment
+  failure (storing an empty `Alignment`); the problem is then *surfaced* by
+  `validate`, matching the "forced, not hidden" philosophy.
+- `RightsIncoherent` (v1) flags a **mixed** public-domain / copyrighted triple
+  for human review — the common legitimate case (a copyrighted harmonization of
+  a PD tune) is surfaced, not rejected.
+- `ArrangementNotOfTune` additionally records the arrangement's actual
+  `arrangement_tune` alongside the supplied `tune`, for a clearer diagnostic.
 
 ## Test Plan
 

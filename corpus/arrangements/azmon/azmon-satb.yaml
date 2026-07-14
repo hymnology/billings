@@ -1,0 +1,238 @@
+id: azmon-satb
+tune: azmon
+key: G major
+time: 4/4
+voices:
+  soprano:
+  - - pitch: D5
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: D5
+      dur: '4'
+    - pitch: C5
+      dur: '4'
+    - pitch: B4
+      dur: '2'
+  - - pitch: A4
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: C5
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: G4
+      dur: '2'
+  - - pitch: B4
+      dur: '4'
+    - pitch: D5
+      dur: '4'
+    - pitch: D5
+      dur: '4'
+    - pitch: C5
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: G4
+      dur: '2'
+  - - pitch: A4
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: D5
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: G4
+      dur: '2'
+  alto:
+  - - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: D4
+      dur: '2'
+  - - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: D4
+      dur: '2'
+  - - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: D4
+      dur: '2'
+  - - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: G4
+      dur: '2'
+  tenor:
+  - - pitch: B3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: G3
+      dur: '2'
+  - - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: B3
+      dur: '2'
+  - - pitch: G3
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: B3
+      dur: '2'
+  - - pitch: A3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: B3
+      dur: '2'
+  bass:
+  - - pitch: G3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: G2
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: A2
+      dur: '4'
+    - pitch: D3
+      dur: '2'
+  - - pitch: D3
+      dur: '4'
+    - pitch: G2
+      dur: '4'
+    - pitch: A2
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: G2
+      dur: '2'
+  - - pitch: G3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: A2
+      dur: '4'
+    - pitch: B2
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: G2
+      dur: '4'
+    - pitch: D3
+      dur: '2'
+  - - pitch: D3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: A2
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: G2
+      dur: '2'
+arranger:
+- name: Lowell Mason
+  years: 1792-1872
+rights:
+  public-domain: pre-1928

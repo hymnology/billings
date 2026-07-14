@@ -132,6 +132,22 @@ pub fn azmon_satb() -> Arrangement {
     }
 }
 
+/// A unison (single-voice) setting of WINCHESTER OLD — the minimum arrangement
+/// needed to pair the tune and to exercise the many-tunes matrix in EPIC-03.
+pub fn winchester_old_unison() -> Arrangement {
+    Arrangement {
+        id: ArrangementId::new("winchester-old-unison").unwrap(),
+        tune: TuneId::new("winchester-old").unwrap(),
+        key: g_major(),
+        time: TimeSig { beats: 4, unit: 4 },
+        voices: Voicing::new().with(Voice::Soprano, melody(&WINCHESTER_OLD_SOPRANO)),
+        arranger: vec![],
+        rights: Rights::PublicDomain {
+            basis: PdBasis::PublishedBefore(1928),
+        },
+    }
+}
+
 // --- Note tables (8.6.8.6 per voice; a representative G-major setting) -------
 
 const AZMON_SOPRANO: [&[N]; 4] = [

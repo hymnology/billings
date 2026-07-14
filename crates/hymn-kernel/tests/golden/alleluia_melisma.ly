@@ -1,0 +1,31 @@
+\version "2.24.0"
+#(set-default-paper-size "a4")
+
+\header {
+  title = "Alleluia"
+  poet = "John Newton (1725–1807)"
+  meter = "ALLELUIA  4"
+  tagline = ##f
+}
+
+global = {
+  \key c \major
+  \time 4/4
+}
+
+soprano = {
+    c'4 d'4 e'4 g'4( f'4)
+}
+
+verseA = \lyricmode { Al -- le -- lu -- ia __ }
+
+\score {
+  \new ChoirStaff <<
+    \new Staff <<
+      \global
+      \new Voice = "soprano" { \soprano }
+    >>
+    \new Lyrics \lyricsto "soprano" \verseA
+  >>
+  \layout { }
+}

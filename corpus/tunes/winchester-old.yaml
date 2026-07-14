@@ -1,0 +1,64 @@
+id: winchester-old
+name: WINCHESTER OLD
+melody:
+- - pitch: D4
+    dur: '4'
+  - pitch: D4
+    dur: '4'
+  - pitch: G4
+    dur: '4'
+  - pitch: G4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: G4
+    dur: '2'
+- - pitch: B4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: G4
+    dur: '4'
+  - pitch: E4
+    dur: '4'
+  - pitch: D4
+    dur: '4'
+  - pitch: D4
+    dur: '2'
+- - pitch: D4
+    dur: '4'
+  - pitch: G4
+    dur: '4'
+  - pitch: G4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: C5
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: A4
+    dur: '2'
+- - pitch: G4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: G4
+    dur: '4'
+  - pitch: G4
+    dur: '2'
+origin:
+- collection: The Whole Booke of Psalmes (Este)
+  year: 1592
+rights:
+  public-domain: pre-1928

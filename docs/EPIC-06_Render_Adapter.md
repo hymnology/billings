@@ -23,13 +23,13 @@ audio synthesis beyond LilyPond's own MIDI (EPIC-11 decides web playback).
 
 | Component | Status |
 |---|---|
-| Crate scaffold + workspace membership | Planned |
-| Binary discovery & version check | Planned |
-| Single-render API (source → artifacts) | Planned |
-| Output formats: PDF, SVG, PNG, MIDI | Planned |
-| Content-hash caching | Planned |
-| Error taxonomy (compile failures surfaced usefully) | Planned |
-| Integration test suite (gated on lilypond presence) | Planned |
+| Crate scaffold + workspace membership | **Done** |
+| Binary discovery & version check | **Done** (floor, not exact — 2.26 renders 2.24 source) |
+| Single-render API (source → artifacts) | **Done** |
+| Output formats: PDF, SVG, PNG, MIDI | **Done** (one lilypond run per vector backend) |
+| Content-hash caching | **Done** (FNV-1a key; cache gives byte-stable repeats) |
+| Error taxonomy (compile failures surfaced usefully) | **Done** (located `Diagnostic`s) |
+| Integration test suite (gated on lilypond presence) | **Done** (skip-loudly; verified on real 2.26.0) |
 
 ---
 
@@ -123,35 +123,40 @@ stay in `raw_stderr`. Never swallow output.
 
 ### Phase 0 — Scaffold
 
-- [ ] **0a.** Crate, workspace membership (`Cargo.toml:3` members list),
-      CI: install lilypond in a new `render-integration` job (separate from
-      `kernel-purity` — the kernel jobs must not grow a lilypond dep).
+- [x] **0a.** Crate + workspace membership; CI `render-integration` job installs
+      lilypond and is **separate** from the kernel jobs (which stay
+      lilypond-free — verified: kernel graph has no `hymn-render`).
 
 ### Phase 1 — Discovery & single render
 
-- [ ] **1a.** `discover()`/`at()`/version parse. Tests: version-string
-      parsing (pure, always runs); discovery (integration, skipped without
-      binary — skip *loudly* with a named reason).
-- [ ] **1b.** `render()` PDF-only happy path against an EPIC-05 golden.
-      Integration test: artifact exists, non-empty, hash stable across two
-      runs.
+- [x] **1a.** `discover()`/`at()`/`LilyVersionFound::parse`. Pure version-parse
+      tests always run; discovery-backed integration tests skip *loudly*
+      (`SKIP (lilypond unavailable): …`) when the binary is absent.
+- [x] **1b.** `render()` PDF happy path. Integration test: artifact exists,
+      non-empty, well-formed hash. *(Byte-stability across uncached runs is not
+      achievable — LilyPond/cairo embeds a random PDF `/ID`; stability is
+      provided by the cache, and source determinism is EPIC-05's, tested there.)*
 
 ### Phase 2 — Formats, cache, failures
 
-- [ ] **2a.** SVG/PNG/MIDI collection; `Formats` bitflags. Integration:
-      midi golden (from the `opts.midi` variant) yields a `.midi` artifact.
-- [ ] **2b.** Content-hash cache (key: blake3-or-similar of source + options
-      + version — pick a small hasher crate; it enters *this* crate's graph
-      only). Test: second render is a cache hit (mtime untouched).
-- [ ] **2c.** `Compile` diagnostics from a deliberately broken source. Test:
-      line/col extracted; raw stderr preserved.
+- [x] **2a.** SVG/PNG/MIDI collection; `Formats` bitflags. Vector backends are
+      mutually exclusive, so one lilypond run per vector format; MIDI comes from
+      the `\midi` block. Integration: the `midi` variant yields a `.midi` artifact.
+- [x] **2b.** Content-hash cache. Key = **FNV-1a** (vendored, zero-dep — kept the
+      adapter dependency-free rather than adding blake3) over source + formats +
+      dpi + version. Test `second_render_is_a_cache_hit`: `from_cache == true`,
+      identical hash, no lilypond run.
+- [x] **2c.** `Compile` diagnostics from a deliberately broken source
+      (`LilySource::from_raw`). Test: an `error` diagnostic with a line is
+      extracted; `raw_stderr` preserved.
 
 ### Phase 3 — Corpus proof
 
-- [ ] **3a.** `examples/render_corpus.rs`: engrave + render every seed-corpus
-      hymn (EPIC-04) to PDF+SVG+MIDI. CI (render-integration job) runs it —
-      **this closes EPIC-05's "goldens actually compile" exit criterion**;
-      flip that row in EPIC-05's Status table when green.
+- [x] **3a.** `examples/render_corpus.rs`: engrave + render every seed-corpus
+      hymn to PDF+SVG+MIDI; the CI `render-integration` job runs it.
+      **This closes EPIC-05's "goldens actually compile" criterion** — verified
+      locally on LilyPond 2.26.0: all six EPIC-05 goldens compile, and the
+      corpus hymn renders to PDF+SVG+MIDI. EPIC-05's Status row is flipped.
 
 ---
 

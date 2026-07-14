@@ -1,0 +1,24 @@
+id: amazing-grace
+incipit: Amazing grace how sweet the sound
+title: Amazing Grace
+language: en
+meter: CM
+stanzas:
+- - A-maz-ing grace how sweet the sound
+  - That saved a wretch like me
+  - I once was lost but now am found
+  - Was blind but now I see
+attribution:
+  authors:
+  - name: John Newton
+    years: 1725-1807
+origin:
+- collection: Olney Hymns
+  year: 1779
+topics:
+- Grace
+scripture:
+- book: 1 Chronicles
+  verses: 17:16-17
+rights:
+  public-domain: pre-1928

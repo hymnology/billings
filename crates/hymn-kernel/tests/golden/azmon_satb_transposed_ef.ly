@@ -1,0 +1,64 @@
+\version "2.24.0"
+#(set-default-paper-size "a4")
+
+\header {
+  title = "Amazing Grace"
+  poet = "John Newton (1725–1807)"
+  composer = "Carl G. Gläser (1784–1829)"
+  arranger = "arr. Lowell Mason (1792–1872)"
+  meter = "AZMON  CM"
+  tagline = ##f
+}
+
+global = {
+  \key ees \major
+  \time 4/4
+}
+
+soprano = {
+    bes'4 g'4 f'4 ees'4 g'4 bes'4 aes'4 g'2
+    f'4 g'4 aes'4 f'4 f'4 ees'2
+    g'4 bes'4 bes'4 aes'4 g'4 f'4 g'4 ees'2
+    f'4 g'4 f'4 bes'4 bes4 ees'2
+}
+
+alto = {
+    bes4 bes4 bes4 bes4 bes4 bes4 c'4 bes2
+    bes4 bes4 c'4 d'4 d'4 bes2
+    bes4 bes4 ees'4 ees'4 ees'4 d'4 ees'4 bes2
+    bes4 bes4 bes4 bes4 d'4 ees'2
+}
+
+tenor = {
+    g4 ees4 f4 g4 bes4 g4 f4 ees2
+    bes4 bes4 aes4 aes4 bes4 g2
+    ees4 g4 g4 f4 ees4 bes4 bes4 g2
+    f4 ees4 f4 bes4 bes4 g2
+}
+
+bass = {
+    ees4 bes,4 bes,4 ees,4 ees4 bes,4 f,4 bes,2
+    bes,4 ees,4 f,4 bes,4 bes,4 ees,2
+    ees4 ees4 bes,4 f,4 g,4 bes,4 ees,4 bes,2
+    bes,4 bes,4 bes,4 f,4 bes,4 ees,2
+}
+
+verseA = \lyricmode { A -- maz -- ing grace how sweet the sound That saved a wretch like me I once was lost but now am found Was blind but now I see }
+
+\score {
+  \new ChoirStaff <<
+    \new Staff <<
+      \global
+      \new Voice = "soprano" { \voiceOne \soprano }
+      \new Voice = "alto" { \voiceTwo \alto }
+    >>
+    \new Lyrics \lyricsto "soprano" \verseA
+    \new Staff <<
+      \global
+      \clef bass
+      \new Voice = "tenor" { \voiceOne \tenor }
+      \new Voice = "bass" { \voiceTwo \bass }
+    >>
+  >>
+  \layout { }
+}

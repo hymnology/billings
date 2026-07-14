@@ -27,13 +27,13 @@ MusicXML (EPIC-07).
 
 | Component | Status |
 |---|---|
-| Format-crate decision (serde_yaml is archived) | Planned |
-| `serde` feature: derives on all aggregates | Planned |
-| `codec-yaml` feature: from_str/to_string per aggregate | Planned |
-| Opaque `CodecError` | Planned |
-| Corpus schema doc (`docs/SCHEMA.md`) + on-disk conventions | Planned |
-| `full` umbrella feature + CI ripple | Planned |
-| Round-trip property tests | Planned |
+| Format-crate decision (serde_yaml is archived) | **Done** (`serde_yaml_ng`) |
+| `serde` feature: derives on schema structs | **Done** (on `codec::form::*`, not domain types) |
+| `codec-yaml` feature: from_str/to_string per aggregate | **Done** (8 functions) |
+| Opaque `CodecError` | **Done** (boxed seam, `location()`) |
+| Corpus schema doc (`docs/SCHEMA.md`) + on-disk conventions | **Done** |
+| `full` umbrella feature + CI ripple | **Done** |
+| Round-trip property tests | **Done** (unit + proptest + `include_str!` corpus) |
 
 ---
 
@@ -88,6 +88,24 @@ serde = { version = "1", features = ["derive"], optional = true }
 signal, YAML 1.2 correctness, error spans (line/col for authoring
 diagnostics). The chosen crate joins `deny.toml`'s ban list *for the default
 graph* the same way — banned by name, permitted only via the feature.
+
+> **0a decision (corrigendum).** Chosen: **`serde_yaml_ng` v0.10`**. It is the
+> maintained drop-in successor to the archived `serde_yaml` — same serde data
+> model, so the `codec::form` schema structs derive `Serialize`/`Deserialize`
+> directly, and its `Error::location()` gives the `(line, col)` spans
+> `CodecError::location()` surfaces for authoring diagnostics. `serde_norway`
+> was a close second (equivalent serde fit); the `saphyr` route was declined
+> for this EPIC because hand-walking YAML nodes into forms is materially more
+> code for no round-trip benefit. `serde_yaml_ng` is added to `deny.toml` and
+> the CI `BANNED` list so it can never enter the pure default graph — it is
+> reachable only through the `codec-yaml` feature.
+>
+> **Note on the `serde` feature.** Per the Design (*Authoring-format
+> intermediates*), serde derives live on `codec::form::*` **only**; the domain
+> aggregates stay serde-free. The `serde` feature is therefore the dependency
+> toggle `codec-yaml` builds on, not a set of derives on domain types — the
+> Status-table phrase "derives on all aggregates" is realized as "derives on
+> the schema structs that mirror the aggregates."
 
 ### The seam
 
@@ -150,38 +168,37 @@ stanzas:
 
 ### Phase 0 — Decisions & gating
 
-- [ ] **0a.** Choose the YAML crate (criteria above); record the decision in
-      this section as a one-paragraph corrigendum-style note; update
-      `deny.toml`.
-- [ ] **0b.** Feature topology + `full`; **CI ripple**: `kernel-purity.yml`
-      keeps the no-default-features job, `lints` job gains
-      `cargo test --features full` (empty-default means plain `cargo test`
-      no longer exercises the codec — this step is mandatory, not cosmetic).
+- [x] **0a.** Chose `serde_yaml_ng` (corrigendum note above); `deny.toml` gains
+      the ban (default-graph only).
+- [x] **0b.** Feature topology (`serde`/`codec-yaml`/`full`) + optional deps;
+      **CI ripple**: `kernel-purity.yml` keeps the no-default job, adds
+      `serde_yaml_ng` to `BANNED`, and the `lints` job now runs
+      `cargo test --features full` and `clippy --features full`.
 
 ### Phase 1 — Forms & derives
 
-- [ ] **1a.** `codec::form` schema structs for text/tune/arrangement/pairing;
-      `TryFrom` both directions with span-carrying errors for authoring
-      tokens (`"F#4"`, `"4."`, meter strings — reuse EPIC-01/02 `FromStr`s).
-- [ ] **1b.** Deny-unknown-fields + `x-` escape. Test: typo `incipt:` fails
-      with a location.
+- [x] **1a.** `codec::form` schema structs for text/tune/arrangement/pairing +
+      the `codec::tokens` scalar grammar (`"F#4"`, `"4."`, keys, time sigs —
+      reusing EPIC-01/02 `FromStr`s); conversions both directions.
+- [x] **1b.** Deny-unknown-fields + `x-` escape. Test
+      `unknown_field_is_rejected_with_a_location` (typo `incipt:`),
+      `x_prefixed_extension_fields_are_ignored`,
+      `unknown_field_alongside_extension_still_rejected`.
 
 ### Phase 2 — Codec functions
 
-- [ ] **2a.** The eight `yaml::*` functions + `CodecError`. Tests: fixture
-      values → YAML → values, `assert_eq!` semantic identity, all four
-      aggregates.
-- [ ] **2b.** Property round-trip over generated aggregates (proptest,
-      dev-only).
+- [x] **2a.** The eight `yaml::*` functions + opaque `CodecError`. Round-trip
+      semantic-identity tests for all four aggregates.
+- [x] **2b.** Property round-trip over generated tunes
+      (`tune_yaml_round_trip_is_identity`, proptest, dev-only).
 
 ### Phase 3 — Schema documentation & seed corpus
 
-- [ ] **3a.** `docs/SCHEMA.md`: full grammar, every field, authoring
-      conventions, three complete worked examples.
-- [ ] **3b.** Seed `corpus/` with the EPIC-01/02/03 fixtures as real YAML
-      files; add a `tests/corpus_roundtrip.rs` (feature = full) that
-      `include_str!`s them — files enter tests via the compiler, keeping the
-      kernel path-free.
+- [x] **3a.** `docs/SCHEMA.md`: full grammar, every field, authoring
+      conventions, worked text/tune/arrangement/pairing examples.
+- [x] **3b.** Seeded `corpus/` with the EPIC-01/02/03 fixtures as real YAML;
+      `tests/corpus_roundtrip.rs` (feature = full) `include_str!`s them and
+      realizes the pairing into a validated `Hymn` — path-free.
 
 ---
 

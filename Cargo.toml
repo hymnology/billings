@@ -1,8 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["crates/hymn-kernel"]
+members = ["crates/hymn-kernel", "crates/hymn-render"]
 # Reserved future members (see docs/ROADMAP.md):
-#   crates/hymn-render     — EPIC-06: LilyPond process adapter (pdf/svg/midi)
 #   crates/hymn-ingest     — EPIC-07: hymnal scanning/OMR ingestion pipeline
 #   crates/hymn-store      — EPIC-08: persistence adapter (SQLite first)
 #   crates/hymn-component  — EPIC-10: WASM component guest (WIT boundary)

@@ -1,0 +1,198 @@
+# Corpus Schema — the YAML authoring contract
+
+This is the human authoring contract for the `corpus/`. Every file is **one
+aggregate**, hand-authored and git-diffable; the `hymn-kernel` codec
+(`--features codec-yaml`) parses and emits exactly this grammar. You can author
+a new hymn without reading any Rust — this document is sufficient.
+
+The codec is a pure seam: it takes a `&str` and returns a value (or a
+`String`), never touching the filesystem. Loading files from disk is an
+adapter's job (EPIC-07/08).
+
+## Conventions (all files)
+
+- **Keys are `kebab-case`** (`public-domain`, not `publicDomain`).
+- **Unknown keys are errors** — this catches typos in hand-authored files. The
+  parse fails with a line/column location.
+- **Extension escape hatch:** any key beginning with `x-` is ignored by the
+  codec (e.g. `x-source-scan: pXX`). Use it for data the schema does not model.
+- **Scalar grammar** (shared by every file):
+  | Kind | Token | Examples |
+  |---|---|---|
+  | Pitch | scientific notation | `C4` (middle C), `F#4`, `Bb3`, `G5`, `C-1` |
+  | Pitch class (keys) | letter + accidentals | `G`, `F#`, `Eb` |
+  | Duration | note value + dots, or a fraction | `1` whole, `2` half, `4` quarter, `8` eighth, `4.` dotted quarter, `3/8` |
+  | Time signature | `beats/unit` | `4/4`, `6/8`, `3/4` |
+  | Key | `<tonic> [major\|minor]` | `G major`, `Eb minor`, `G` (major implied) |
+  | Meter | display form | `CM`, `LM`, `8.7.8.7`, `8.6.8.6.D` |
+  | Years | `start-end`, open end allowed | `1725-1807`, `1954-` |
+  | Rights | one of two keys | `{ public-domain: pre-1928 }`, `{ public-domain: dedicated }`, `{ copyright: "Hope Publishing" }` |
+
+Pitch spelling is **preserved, never normalized**: `G#4` and `Ab4` are distinct
+(the kernel transposes by spelled interval, not semitone).
+
+## Corpus layout
+
+```
+corpus/
+  texts/<slug>.yaml
+  tunes/<slug>.yaml
+  arrangements/<tune-slug>/<slug>.yaml
+  pairings/<slug>.yaml
+```
+
+Ids are validated slugs: lowercase ASCII letters, digits, and single interior
+hyphens; must start with a letter (`while-shepherds-watched`, `psalm-23`).
+
+---
+
+## `texts/<slug>.yaml` — a HymnText
+
+A line is written as **one string**: spaces separate words, `-` marks
+syllable breaks *within* a word (the unit tune alignment consumes). `stanzas`
+is a list of stanzas, each a list of line-strings.
+
+```yaml
+id: amazing-grace
+incipit: Amazing grace how sweet the sound
+title: Amazing Grace          # optional; omit if same as the incipit
+language: en
+meter: CM
+stanzas:
+- - A-maz-ing grace how sweet the sound      # `-` = syllable break
+  - That saved a wretch like me
+  - I once was lost but now am found
+  - Was blind but now I see
+attribution:                  # optional; role-grouped
+  authors:
+  - name: John Newton
+    years: 1725-1807
+origin:                       # optional
+- collection: Olney Hymns
+  year: 1779
+topics: [Grace]               # optional
+scripture:                    # optional
+- book: 1 Chronicles
+  verses: 17:16-17
+rights:
+  public-domain: pre-1928
+```
+
+Optional fields (omit when empty): `title`, `refrain` (a list of line-strings,
+like one stanza), `attribution`, `origin`, `topics`, `scripture`. The
+`attribution` roles are `authors`, `translators`, `versifiers`, `composers`,
+`arrangers`, each a list of `{ name, years? }`.
+
+The declared `meter` must match the line syllable counts, or the kernel's
+`scan` reports it (`CM` = 8.6.8.6).
+
+---
+
+## `tunes/<slug>.yaml` — a Tune
+
+The `melody` is the canonical (soprano) line: a list of **phrases**, each a list
+of **events**. A note is `{ pitch, dur }` with optional `tie`, `slur`,
+`fermata`; a rest is `{ rest: <dur> }`.
+
+```yaml
+id: azmon
+name: AZMON                    # displayed in small caps by convention
+melody:
+- - { pitch: D5, dur: '4' }    # phrase 1 (8 notes = the "8" of 8.6.8.6)
+  - { pitch: B4, dur: '4' }
+  - { pitch: A4, dur: '4' }
+  - { pitch: G4, dur: '4' }
+  - { pitch: B4, dur: '4' }
+  - { pitch: D5, dur: '4' }
+  - { pitch: C5, dur: '4' }
+  - { pitch: B4, dur: '2' }
+- - { pitch: A4, dur: '4' }    # phrase 2 (6 notes)
+  # …
+composer:                      # optional; list of { name, years? }
+- name: Carl G. Gläser
+  years: 1784-1829
+origin:
+- collection: Modern Psalmist
+  year: 1839
+rights:
+  public-domain: pre-1928
+```
+
+Event fields:
+
+| Field | Meaning | Default |
+|---|---|---|
+| `pitch` | a note's pitch (scientific) | — (present ⇒ note) |
+| `rest` | a rest's duration | — (present ⇒ rest) |
+| `dur` | a note's duration | required on notes |
+| `tie` | tied into the next note (same pitch, one syllable) | `false` |
+| `slur` | `start` / `continue` — a melisma (one syllable over several notes) | `none` |
+| `fermata` | a pause over the note | `false` |
+
+The number of **syllable-bearing** notes per phrase (notes minus slur/tie
+continuations) is the tune's *lyric capacity* — it must match a text's meter for
+the two to pair.
+
+---
+
+## `arrangements/<tune-slug>/<slug>.yaml` — an Arrangement
+
+One harmonized setting of a tune. `voices` maps `soprano`/`alto`/`tenor`/`bass`
+to a melody each (same event grammar); any subset is allowed (a unison setting
+is just `soprano`). All present voices must agree on phrase count and total
+duration.
+
+```yaml
+id: azmon-satb
+tune: azmon                    # the tune this sets, by id
+key: G major
+time: 4/4
+voices:
+  soprano:
+  - - { pitch: D5, dur: '4' }
+    # … (the tune)
+  alto:
+  - - { pitch: D4, dur: '4' }
+    # …
+  tenor:
+  - - { pitch: B3, dur: '4' }
+    # …
+  bass:
+  - - { pitch: G3, dur: '4' }
+    # …
+arranger:                      # optional; list of { name, years? }
+- name: Lowell Mason
+  years: 1792-1872
+rights:
+  public-domain: pre-1928
+```
+
+---
+
+## `pairings/<slug>.yaml` — a PairingRecord
+
+The corpus form of *text ⋈ tune @ arrangement*: just the id-triple and a
+policy. An adapter loads the three referenced aggregates and calls the kernel's
+`pair()` to realize a `Hymn`.
+
+```yaml
+id: amazing-grace-azmon
+text: amazing-grace
+tune: azmon
+arrangement: azmon-satb
+policy: strict                 # or: { force: { reason: "irregular carol, sung thus by custom" } }
+```
+
+`policy` defaults to `strict` if omitted. `strict` requires the text's meter to
+fit the tune's capacity; `force` builds anyway and records why (surfaced by the
+kernel's `validate`, never hidden).
+
+---
+
+## Round-trip guarantee
+
+Parse-then-emit is **semantic identity**: `from_str` then `to_string` then
+`from_str` yields an equal value for every aggregate (unit- and
+property-tested). The emitted form is the canonical form — the files under
+`corpus/` are exactly what the codec emits, so `to_string` output is a valid
+starting point for hand-authoring a new entry.

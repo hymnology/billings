@@ -1,0 +1,290 @@
+//! Syllable-to-note alignment: which notes each syllable of each stanza
+//! occupies. A melisma (a slurred/tied group) is one syllable over several
+//! notes, so a syllable maps to a *range* of notes, not a single one.
+//!
+//! The mechanical path consumes a line's syllables in order against a phrase's
+//! syllable-bearing note groups; per-stanza overrides let the corpus author a
+//! different split for stanzas that need one.
+
+use core::ops::Range;
+
+use crate::text::HymnText;
+use crate::tune::melody::{Event, Melody, Phrase, SlurFlag};
+
+/// A reference to one authored syllable, by position in the text.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct SyllableRef {
+    /// Zero-based stanza index.
+    pub stanza: usize,
+    /// Zero-based line index within the stanza.
+    pub line: usize,
+    /// Zero-based syllable index within the line.
+    pub index: usize,
+}
+
+/// One syllable and the half-open range of note indices it is sung on. The
+/// range spans more than one note for a melisma.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct SyllableSpan {
+    /// Which syllable.
+    pub syllable: SyllableRef,
+    /// The note indices (within the phrase, rests excluded) it occupies.
+    pub notes: Range<u16>,
+}
+
+/// The alignment of one stanza's lines against the tune's phrases.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct StanzaAlignment {
+    /// One entry per sung line, each holding that line's syllable spans.
+    pub phrases: Vec<Vec<SyllableSpan>>,
+}
+
+/// The alignment of a whole text against a tune.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct Alignment {
+    /// One entry per stanza.
+    pub stanzas: Vec<StanzaAlignment>,
+}
+
+/// Why a stanza cannot be aligned to a melody.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum AlignError {
+    /// The tune has no phrases to align against.
+    NoPhrases,
+    /// The stanza's line count is not a whole multiple of the phrase count, so
+    /// lines cannot be laid over the (possibly repeated) tune.
+    PhraseCountMismatch {
+        /// Lines in the stanza.
+        lines: usize,
+        /// Phrases in the tune.
+        phrases: usize,
+    },
+    /// A line has a different number of syllables than its phrase has
+    /// syllable-bearing note groups.
+    SyllableCountMismatch {
+        /// Zero-based line index within the stanza.
+        line: usize,
+        /// Syllables the line has.
+        syllables: usize,
+        /// Syllable-bearing note groups the phrase offers.
+        notes: usize,
+    },
+}
+
+/// The note ranges each syllable-bearing group in a phrase occupies. Length
+/// equals the phrase's `lyric_capacity`; a melisma group spans several notes.
+fn note_groups(phrase: &Phrase) -> Vec<Range<u16>> {
+    let mut groups: Vec<Range<u16>> = Vec::new();
+    let mut note_idx: u16 = 0;
+    let mut prev_tie = false;
+    let mut start: Option<u16> = None;
+    for ev in &phrase.events {
+        match ev {
+            Event::Rest { .. } => prev_tie = false,
+            Event::Note { tie, slur, .. } => {
+                let continuation = prev_tie || matches!(slur, SlurFlag::Continue);
+                if !continuation {
+                    if let Some(s) = start {
+                        groups.push(s..note_idx);
+                    }
+                    start = Some(note_idx);
+                }
+                note_idx = note_idx.saturating_add(1);
+                prev_tie = *tie;
+            }
+        }
+    }
+    if let Some(s) = start {
+        groups.push(s..note_idx);
+    }
+    groups
+}
+
+/// Align one stanza (index `s`) against a melody's phrases, mechanically.
+fn align_stanza(
+    s: usize,
+    stanza: &crate::text::Stanza,
+    melody: &Melody,
+) -> Result<StanzaAlignment, AlignError> {
+    let phrase_count = melody.phrases.len();
+    if phrase_count == 0 {
+        return Err(AlignError::NoPhrases);
+    }
+    if !stanza.lines.len().is_multiple_of(phrase_count) {
+        return Err(AlignError::PhraseCountMismatch {
+            lines: stanza.lines.len(),
+            phrases: phrase_count,
+        });
+    }
+
+    let mut phrases = Vec::with_capacity(stanza.lines.len());
+    for (li, line) in stanza.lines.iter().enumerate() {
+        let groups = note_groups(&melody.phrases[li % phrase_count]);
+        if line.syllable_count() != groups.len() {
+            return Err(AlignError::SyllableCountMismatch {
+                line: li,
+                syllables: line.syllable_count(),
+                notes: groups.len(),
+            });
+        }
+        let spans = groups
+            .into_iter()
+            .enumerate()
+            .map(|(i, notes)| SyllableSpan {
+                syllable: SyllableRef {
+                    stanza: s,
+                    line: li,
+                    index: i,
+                },
+                notes,
+            })
+            .collect();
+        phrases.push(spans);
+    }
+    Ok(StanzaAlignment { phrases })
+}
+
+/// Mechanically align every stanza of `text` against `melody`. The first stanza
+/// that cannot be aligned is reported (with its index), and never a panic.
+pub fn align(text: &HymnText, melody: &Melody) -> Result<Alignment, (usize, AlignError)> {
+    align_with_overrides(text, melody, &[])
+}
+
+/// Like [`align`], but stanzas whose index appears in `overrides` take the
+/// supplied [`StanzaAlignment`] verbatim; every other stanza is aligned
+/// mechanically.
+pub fn align_with_overrides(
+    text: &HymnText,
+    melody: &Melody,
+    overrides: &[(usize, StanzaAlignment)],
+) -> Result<Alignment, (usize, AlignError)> {
+    let mut stanzas = Vec::with_capacity(text.stanzas.len());
+    for (s, stanza) in text.stanzas.iter().enumerate() {
+        if let Some((_, override_alignment)) = overrides.iter().find(|(idx, _)| *idx == s) {
+            stanzas.push(override_alignment.clone());
+        } else {
+            stanzas.push(align_stanza(s, stanza, melody).map_err(|e| (s, e))?);
+        }
+    }
+    Ok(Alignment { stanzas })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::text::fixtures as text_fixtures;
+    use crate::tune::fixtures as tune_fixtures;
+    use crate::tune::melody::{Phrase, SlurFlag};
+
+    #[test]
+    fn exact_cm_fit_maps_every_syllable_to_one_note() {
+        let ag = text_fixtures::amazing_grace();
+        let azmon = tune_fixtures::azmon();
+        let alignment = align(&ag, &azmon.melody).unwrap();
+
+        assert_eq!(alignment.stanzas.len(), 1);
+        let stanza0 = &alignment.stanzas[0];
+        // Four lines, matching the four phrases.
+        assert_eq!(stanza0.phrases.len(), 4);
+        // Line 0 (8 syllables) -> 8 single-note spans.
+        assert_eq!(stanza0.phrases[0].len(), 8);
+        for (i, span) in stanza0.phrases[0].iter().enumerate() {
+            assert_eq!(span.notes, i as u16..i as u16 + 1);
+        }
+    }
+
+    #[test]
+    fn melisma_span_covers_more_than_one_note() {
+        use crate::tune::melody::{Event, Melody};
+        use crate::tune::pitch::{Pitch, Step};
+        // A single-line, single-phrase text/tune where the phrase's one syllable
+        // is a two-note melisma.
+        let note = |step, slur| Event::Note {
+            pitch: Pitch {
+                step,
+                alter: 0,
+                octave: 4,
+            },
+            dur: crate::tune::duration::Dur::quarter(),
+            tie: false,
+            slur,
+            fermata: false,
+        };
+        let melody = Melody::new(vec![Phrase::new(vec![
+            note(Step::C, SlurFlag::Start),
+            note(Step::D, SlurFlag::Continue),
+        ])]);
+
+        // One-syllable, one-line text.
+        let mut text = text_fixtures::amazing_grace();
+        text.meter = "1".parse().unwrap();
+        text.stanzas = vec![crate::text::Stanza {
+            lines: vec![crate::text::Line {
+                syllables: vec![crate::text::Syllable::word("A")],
+            }],
+        }];
+
+        let alignment = align(&text, &melody).unwrap();
+        let span = &alignment.stanzas[0].phrases[0][0];
+        assert_eq!(span.notes, 0..2, "melisma covers both notes");
+    }
+
+    #[test]
+    fn syllable_surplus_is_unalignable() {
+        let mut ag = text_fixtures::amazing_grace();
+        // Add a ninth syllable to line 0 (AZMON phrase 0 has 8).
+        ag.stanzas[0].lines[0]
+            .syllables
+            .push(crate::text::Syllable::word("extra"));
+        let azmon = tune_fixtures::azmon();
+        assert_eq!(
+            align(&ag, &azmon.melody),
+            Err((
+                0,
+                AlignError::SyllableCountMismatch {
+                    line: 0,
+                    syllables: 9,
+                    notes: 8,
+                }
+            ))
+        );
+    }
+
+    #[test]
+    fn syllable_deficit_is_unalignable() {
+        let mut ag = text_fixtures::amazing_grace();
+        ag.stanzas[0].lines[0].syllables.pop(); // 7 where AZMON wants 8
+        let azmon = tune_fixtures::azmon();
+        assert!(matches!(
+            align(&ag, &azmon.melody),
+            Err((0, AlignError::SyllableCountMismatch { line: 0, .. }))
+        ));
+    }
+
+    #[test]
+    fn override_is_consumed_and_mechanical_elsewhere() {
+        // Two-stanza text; stanza 0 overridden, stanza 1 aligned mechanically.
+        let mut ag = text_fixtures::amazing_grace();
+        ag.stanzas.push(ag.stanzas[0].clone());
+        let azmon = tune_fixtures::azmon();
+
+        // A distinctive override the mechanical path would never produce.
+        let sentinel = StanzaAlignment {
+            phrases: vec![vec![SyllableSpan {
+                syllable: SyllableRef {
+                    stanza: 0,
+                    line: 0,
+                    index: 0,
+                },
+                notes: 0..99,
+            }]],
+        };
+        let alignment =
+            align_with_overrides(&ag, &azmon.melody, &[(0, sentinel.clone())]).unwrap();
+
+        assert_eq!(alignment.stanzas[0], sentinel, "override taken verbatim");
+        // Stanza 1 got the real mechanical alignment (four full phrases).
+        assert_eq!(alignment.stanzas[1].phrases.len(), 4);
+        assert_eq!(alignment.stanzas[1].phrases[0].len(), 8);
+    }
+}

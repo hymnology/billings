@@ -1,0 +1,24 @@
+id: while-shepherds-watched
+incipit: While shepherds watched their flocks by night
+language: en
+meter: CM
+stanzas:
+- - While shep-herds watched their flocks by night
+  - All seat-ed on the ground
+  - The an-gel of the Lord came down
+  - And glo-ry shone a-round
+attribution:
+  authors:
+  - name: Nahum Tate
+    years: 1652-1715
+origin:
+- collection: A Supplement to the New Version
+  year: 1700
+topics:
+- Christmas
+- Nativity
+scripture:
+- book: Luke
+  verses: 2:8-14
+rights:
+  public-domain: pre-1928

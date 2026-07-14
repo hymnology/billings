@@ -1,0 +1,67 @@
+id: azmon
+name: AZMON
+melody:
+- - pitch: D5
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: G4
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: D5
+    dur: '4'
+  - pitch: C5
+    dur: '4'
+  - pitch: B4
+    dur: '2'
+- - pitch: A4
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: C5
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: G4
+    dur: '2'
+- - pitch: B4
+    dur: '4'
+  - pitch: D5
+    dur: '4'
+  - pitch: D5
+    dur: '4'
+  - pitch: C5
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: G4
+    dur: '2'
+- - pitch: A4
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: D5
+    dur: '4'
+  - pitch: D4
+    dur: '4'
+  - pitch: G4
+    dur: '2'
+composer:
+- name: Carl G. Gläser
+  years: 1784-1829
+origin:
+- collection: Modern Psalmist
+  year: 1839
+rights:
+  public-domain: pre-1928

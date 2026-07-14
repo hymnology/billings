@@ -33,8 +33,11 @@
 pub mod common; //       shared vocabulary: Slug, Credit, SourceRef, Rights
 pub mod text; //         EPIC-01: HymnText, Meter, Stanza, attribution
 pub mod tune; //         EPIC-02: Tune, Arrangement, notation, transposition
-// pub mod hymn;        // EPIC-03: pairing (text ⋈ tune @ arrangement), validation
-// pub mod codec;       // EPIC-04: YAML (feature-gated, opaque errors)
+pub mod hymn; //         EPIC-03: pairing (text ⋈ tune @ arrangement), validation
+pub mod engrave; //      EPIC-05: pure Hymn -> LilyPond source
+
+#[cfg(feature = "codec-yaml")]
+pub mod codec; //        EPIC-04: YAML codec (feature-gated, opaque errors)
 // pub mod engrave;     // EPIC-05: pure Hymn -> LilyPond source
 // pub mod hymnal;      // EPIC-09: composition, numbering plans, indices
 // pub mod classify;    // EPIC-12: textures, incipit/contour identity, matching
