@@ -10,7 +10,19 @@ use core::str::FromStr;
 use crate::common::{Slug, SlugError};
 
 pub mod duration;
+pub mod melody;
 pub mod pitch;
+
+#[cfg(test)]
+pub mod fixtures;
+
+use duration::{Dur, Key, TimeSig};
+use melody::Melody;
+use pitch::Interval;
+
+// Provenance vocabulary lives in `common`; re-exported here so tune's public
+// paths (`hymn_kernel::tune::Rights`, etc.) mirror EPIC-01's `text` module.
+pub use crate::common::{Credit, CreditRole, PdBasis, Rights, SourceRef, YearRange};
 
 /// A validated slug identifying a [`Tune`], e.g. `winchester-old`.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
@@ -71,6 +83,225 @@ impl fmt::Display for TuneName {
     }
 }
 
+// ---------------------------------------------------------------------------
+// The Tune aggregate (Phase 3a): a named melodic identity.
+// ---------------------------------------------------------------------------
+
+/// The **Tune** aggregate: a named melodic identity (NICAEA, AZMON) with its own
+/// composer/source lineage, independent of any text or harmonization. The
+/// melody is the canonical (usually soprano) line.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Tune {
+    /// Stable slug identity.
+    pub id: TuneId,
+    /// The traditional name (small caps by convention).
+    pub name: TuneName,
+    /// The canonical melody line.
+    pub melody: Melody,
+    /// Who composed it (may be multiple, or empty for anonymous/traditional).
+    pub composer: Vec<Credit>,
+    /// Where the tune was found.
+    pub origin: Vec<SourceRef>,
+    /// Rights state.
+    pub rights: Rights,
+}
+
+impl Tune {
+    /// Syllable-bearing note count per phrase — the tune's lyric capacity,
+    /// the shape EPIC-03 compares against a text's `stanza_counts` to check
+    /// meter compatibility.
+    pub fn lyric_capacity(&self) -> Vec<u8> {
+        self.melody.lyric_capacity()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The Arrangement aggregate (Phase 3b): one harmonized setting of a tune.
+// ---------------------------------------------------------------------------
+
+/// One SATB voice. Declaration order is score order (top to bottom), so the
+/// derived `Ord` sorts a voicing into Soprano→Alto→Tenor→Bass.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
+pub enum Voice {
+    /// The top line (usually the tune).
+    Soprano,
+    /// The second line.
+    Alto,
+    /// The third line.
+    Tenor,
+    /// The bottom line.
+    Bass,
+}
+
+impl fmt::Display for Voice {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Voice::Soprano => "soprano",
+            Voice::Alto => "alto",
+            Voice::Tenor => "tenor",
+            Voice::Bass => "bass",
+        })
+    }
+}
+
+/// A set of voices, each a [`Melody`]. Modeled as an ordered map (not four hard
+/// fields) so unison and two-part settings are equally representable. Voices are
+/// kept in score order.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct Voicing {
+    voices: Vec<(Voice, Melody)>,
+}
+
+impl Voicing {
+    /// An empty voicing.
+    pub fn new() -> Voicing {
+        Voicing { voices: Vec::new() }
+    }
+
+    /// Set a voice's melody (replacing any existing one for that voice) and
+    /// return the voicing, keeping voices in score order. Builder-style.
+    pub fn with(mut self, voice: Voice, melody: Melody) -> Voicing {
+        match self.voices.iter_mut().find(|(v, _)| *v == voice) {
+            Some(slot) => slot.1 = melody,
+            None => self.voices.push((voice, melody)),
+        }
+        self.voices.sort_by_key(|(v, _)| *v);
+        self
+    }
+
+    /// The melody for a voice, if present.
+    pub fn get(&self, voice: Voice) -> Option<&Melody> {
+        self.voices
+            .iter()
+            .find(|(v, _)| *v == voice)
+            .map(|(_, m)| m)
+    }
+
+    /// The voices and their melodies, in score order.
+    pub fn iter(&self) -> impl Iterator<Item = (Voice, &Melody)> {
+        self.voices.iter().map(|(v, m)| (*v, m))
+    }
+
+    /// How many voices the setting has.
+    pub fn len(&self) -> usize {
+        self.voices.len()
+    }
+
+    /// Whether the voicing has no voices.
+    pub fn is_empty(&self) -> bool {
+        self.voices.is_empty()
+    }
+}
+
+/// A way an [`Arrangement`] is not well-formed. A homophonic SATB setting is
+/// note-against-note, so every voice must agree on phrase count and total
+/// duration; a voicing must also be non-empty.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum ArrangementViolation {
+    /// The voicing has no voices at all.
+    EmptyVoicing,
+    /// A voice has a different number of phrases than the reference (top) voice.
+    PhraseCountMismatch {
+        /// The offending voice.
+        voice: Voice,
+        /// The reference voice's phrase count.
+        expected: usize,
+        /// This voice's phrase count.
+        found: usize,
+    },
+    /// A voice's total duration differs from the reference (top) voice's.
+    DurationMismatch {
+        /// The offending voice.
+        voice: Voice,
+        /// The reference voice's total duration.
+        expected: Dur,
+        /// This voice's total duration.
+        found: Dur,
+    },
+}
+
+/// The **Arrangement** aggregate: one concrete setting of a tune — a
+/// harmonization in a key and voicing by an arranger. References its tune by
+/// [`TuneId`], never by value, so each aggregate loads independently.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Arrangement {
+    /// Stable slug identity.
+    pub id: ArrangementId,
+    /// The tune this sets (one tune → many arrangements).
+    pub tune: TuneId,
+    /// The key.
+    pub key: Key,
+    /// The time signature.
+    pub time: TimeSig,
+    /// The voices.
+    pub voices: Voicing,
+    /// Who arranged it.
+    pub arranger: Vec<Credit>,
+    /// Rights state.
+    pub rights: Rights,
+}
+
+impl Arrangement {
+    /// One chorister's view of the setting: the melody a single voice sings.
+    /// The kernel's projection invariant.
+    pub fn part(&self, voice: Voice) -> Option<&Melody> {
+        self.voices.get(voice)
+    }
+
+    /// Transpose the whole setting — every voice and the key — by a spelled
+    /// interval, preserving spelling. A pure total function.
+    pub fn transpose(&self, by: Interval) -> Arrangement {
+        let mut voices = Voicing::new();
+        for (voice, melody) in self.voices.iter() {
+            voices = voices.with(voice, melody.transpose(by));
+        }
+        Arrangement {
+            id: self.id.clone(),
+            tune: self.tune.clone(),
+            key: Key {
+                tonic: self.key.tonic.transpose(by),
+                mode: self.key.mode,
+            },
+            time: self.time,
+            voices,
+            arranger: self.arranger.clone(),
+            rights: self.rights.clone(),
+        }
+    }
+
+    /// Check well-formedness: the voicing is non-empty and every voice agrees
+    /// with the top (reference) voice on phrase count and total duration.
+    /// Returns every violation found; an empty vec means well-formed.
+    pub fn check(&self) -> Vec<ArrangementViolation> {
+        let mut violations = Vec::new();
+        let mut voices = self.voices.iter();
+        let Some((_, reference)) = voices.next() else {
+            violations.push(ArrangementViolation::EmptyVoicing);
+            return violations;
+        };
+        let ref_phrases = reference.phrases.len();
+        let ref_dur = reference.duration();
+        for (voice, melody) in voices {
+            if melody.phrases.len() != ref_phrases {
+                violations.push(ArrangementViolation::PhraseCountMismatch {
+                    voice,
+                    expected: ref_phrases,
+                    found: melody.phrases.len(),
+                });
+            }
+            let dur = melody.duration();
+            if dur != ref_dur {
+                violations.push(ArrangementViolation::DurationMismatch {
+                    voice,
+                    expected: ref_dur,
+                    found: dur,
+                });
+            }
+        }
+        violations
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -88,5 +319,138 @@ mod tests {
     fn tune_name_displays_verbatim() {
         assert_eq!(TuneName::new("WINCHESTER OLD").as_str(), "WINCHESTER OLD");
         assert_eq!(TuneName::new("NICAEA").to_string(), "NICAEA");
+    }
+
+    // --- Phase 3: aggregates ---
+
+    #[test]
+    fn azmon_capacity_is_cm() {
+        // The tune's lyric capacity is Common Metre's stanza pattern, 8.6.8.6 —
+        // the exact shape a CM text's `stanza_counts()` returns (EPIC-01), which
+        // is what makes the EPIC-03 meter check a `Vec<u8>` comparison.
+        let cm: crate::text::meter::Meter = "CM".parse().unwrap();
+        let crate::text::meter::Meter::Measured(sig) = cm else {
+            panic!("CM parses as a measured meter");
+        };
+        assert_eq!(fixtures::azmon().lyric_capacity(), sig.stanza_counts());
+        assert_eq!(fixtures::azmon().lyric_capacity(), vec![8, 6, 8, 6]);
+    }
+
+    #[test]
+    fn winchester_old_is_also_cm() {
+        // The many-tunes side: a second, independent CM tune with the same
+        // capacity, so both can carry the same CM text.
+        assert_eq!(fixtures::winchester_old().lyric_capacity(), vec![8, 6, 8, 6]);
+    }
+
+    #[test]
+    fn well_formed_satb_passes_check() {
+        assert_eq!(fixtures::azmon_satb().check(), vec![]);
+    }
+
+    #[test]
+    fn part_projects_tenor() {
+        // The projection invariant: `part(Tenor)` yields exactly the tenor line.
+        let arr = fixtures::azmon_satb();
+        let tenor = arr.part(Voice::Tenor).expect("tenor present");
+        assert_eq!(tenor.lyric_capacity(), vec![8, 6, 8, 6]);
+        // It is the tenor's melody, distinct from the soprano's.
+        assert_ne!(Some(tenor), arr.part(Voice::Soprano));
+        // A voice not in this setting projects to nothing.
+        let unison = Arrangement {
+            voices: Voicing::new().with(Voice::Soprano, fixtures::azmon().melody),
+            ..arr
+        };
+        assert_eq!(unison.part(Voice::Tenor), None);
+    }
+
+    #[test]
+    fn transpose_arrangement_moves_all_voices() {
+        // Up a major second: every voice's soprano-relative shape survives, the
+        // key moves G -> A, and capacity (the EPIC-03 bridge) is unchanged.
+        let arr = fixtures::azmon_satb();
+        let up = pitch::Interval {
+            generic: 1,
+            chroma: 2,
+        };
+        let moved = arr.transpose(up);
+
+        assert_eq!(moved.key.tonic.step, pitch::Step::A);
+        assert_eq!(moved.key.tonic.alter, 0);
+        assert_eq!(moved.key.mode, duration::Mode::Major);
+
+        for voice in [Voice::Soprano, Voice::Alto, Voice::Tenor, Voice::Bass] {
+            let before = arr.part(voice).unwrap();
+            let after = moved.part(voice).unwrap();
+            assert_ne!(before, after, "{voice} should move");
+            assert_eq!(after, &before.transpose(up), "{voice} moves by the interval");
+        }
+        // Still well-formed after transposition.
+        assert_eq!(moved.check(), vec![]);
+    }
+
+    #[test]
+    fn voices_duration_agreement_violation() {
+        // Drop the tenor's last note: it now runs short, so `check()` reports a
+        // DurationMismatch against the soprano reference.
+        let mut arr = fixtures::azmon_satb();
+        let mut tenor = arr.part(Voice::Tenor).unwrap().clone();
+        tenor.phrases.last_mut().unwrap().events.pop();
+        arr.voices = arr.voices.with(Voice::Tenor, tenor);
+
+        let violations = arr.check();
+        assert!(
+            violations
+                .iter()
+                .any(|v| matches!(v, ArrangementViolation::DurationMismatch { voice: Voice::Tenor, .. })),
+            "expected a tenor DurationMismatch, got {violations:?}"
+        );
+    }
+
+    #[test]
+    fn phrase_count_mismatch_violation() {
+        // Drop the bass's last whole phrase: fewer phrases than the reference.
+        let mut arr = fixtures::azmon_satb();
+        let mut bass = arr.part(Voice::Bass).unwrap().clone();
+        bass.phrases.pop();
+        arr.voices = arr.voices.with(Voice::Bass, bass);
+
+        let violations = arr.check();
+        assert!(
+            violations.iter().any(|v| matches!(
+                v,
+                ArrangementViolation::PhraseCountMismatch {
+                    voice: Voice::Bass,
+                    expected: 4,
+                    found: 3
+                }
+            )),
+            "expected a bass PhraseCountMismatch, got {violations:?}"
+        );
+    }
+
+    #[test]
+    fn empty_voicing_violation() {
+        let arr = Arrangement {
+            voices: Voicing::new(),
+            ..fixtures::azmon_satb()
+        };
+        assert_eq!(arr.check(), vec![ArrangementViolation::EmptyVoicing]);
+    }
+
+    #[test]
+    fn voicing_keeps_score_order_regardless_of_insertion() {
+        // Insert out of order; iteration is still S, A, T, B.
+        let m = fixtures::azmon().melody;
+        let v = Voicing::new()
+            .with(Voice::Bass, m.clone())
+            .with(Voice::Soprano, m.clone())
+            .with(Voice::Tenor, m.clone())
+            .with(Voice::Alto, m);
+        let order: Vec<Voice> = v.iter().map(|(voice, _)| voice).collect();
+        assert_eq!(
+            order,
+            vec![Voice::Soprano, Voice::Alto, Voice::Tenor, Voice::Bass]
+        );
     }
 }

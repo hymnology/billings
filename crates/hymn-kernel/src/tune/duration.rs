@@ -38,6 +38,11 @@ impl Dur {
         })
     }
 
+    /// The zero duration, `0/1` — the additive identity, useful as a sum seed.
+    pub fn zero() -> Dur {
+        Dur { num: 0, den: 1 }
+    }
+
     /// A whole note, `1/1`.
     pub fn whole() -> Dur {
         Dur { num: 1, den: 1 }

@@ -93,6 +93,23 @@ pub struct PitchClass {
     pub alter: i8,
 }
 
+impl PitchClass {
+    /// Transpose by a spelled interval, preserving letter spelling, discarding
+    /// the octave. Used to move an arrangement's key alongside its voices.
+    pub fn transpose(&self, by: Interval) -> PitchClass {
+        let moved = Pitch {
+            step: self.step,
+            alter: self.alter,
+            octave: 0,
+        }
+        .transpose(by);
+        PitchClass {
+            step: moved.step,
+            alter: moved.alter,
+        }
+    }
+}
+
 impl Pitch {
     /// Absolute semitone from C0, spelling included.
     pub fn abs_semitone(&self) -> i32 {

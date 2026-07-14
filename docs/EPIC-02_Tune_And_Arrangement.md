@@ -26,13 +26,13 @@ demands them).
 
 | Component | Status |
 |---|---|
-| Pitch/interval/key primitives | Planned |
-| Duration (rational) + time signature | Planned |
-| Melody/Phrase event model | Planned |
-| `Tune` aggregate (identity + melody + lyric capacity) | Planned |
-| `Arrangement` aggregate (voicing, key, arranger) | Planned |
-| Transposition | Planned |
-| Part extraction (projection) | Planned |
+| Pitch/interval/key primitives | **Done** |
+| Duration (rational) + time signature | **Done** |
+| Melody/Phrase event model | **Done** |
+| `Tune` aggregate (identity + melody + lyric capacity) | **Done** |
+| `Arrangement` aggregate (voicing, key, arranger) | **Done** |
+| Transposition | **Done** (pitch, melody, arrangement + key) |
+| Part extraction (projection) | **Done** |
 
 ---
 
@@ -154,34 +154,36 @@ independently addressable in the metrical/tune indices.
 
 ### Phase 0 — Module scaffold
 
-- [ ] **0a.** Uncomment `pub mod tune` (`src/lib.rs:34`); submodules; ids.
+- [x] **0a.** Uncomment `pub mod tune` (`src/lib.rs:34`); submodules; ids.
 
 ### Phase 1 — Primitives
 
-- [ ] **1a.** `Pitch`/`Step`/`Interval` with `transpose`. Tests:
+- [x] **1a.** `Pitch`/`Step`/`Interval` with `transpose`. Tests:
       `m3_up_from_d_is_f`, `transpose_preserves_spelling_gs_to_ab_case`,
       `octave_carry`.
-- [ ] **1b.** `Dur` (reduced rationals, `+`/`Ord`), `TimeSig`, `Key`. Tests:
+- [x] **1b.** `Dur` (reduced rationals, `+`/`Ord`), `TimeSig`, `Key`. Tests:
       `dotted_quarter_is_3_8`, `dur_sum_exact_no_floats`.
 
 ### Phase 2 — Melody
 
-- [ ] **2a.** `Event`/`Phrase`/`Melody`; `lyric_capacity()` with slur/tie
+- [x] **2a.** `Event`/`Phrase`/`Melody`; `lyric_capacity()` with slur/tie
       rules. Tests: `capacity_counts_notes_not_rests`,
       `melisma_two_notes_one_syllable`, `tied_note_is_continuation`.
-- [ ] **2b.** `Melody::transpose`. Test: capacity invariant under
-      transposition (property test).
+- [x] **2b.** `Melody::transpose`. Test: capacity invariant under
+      transposition (proptest property `transpose_preserves_lyric_capacity`).
 
 ### Phase 3 — Aggregates
 
-- [ ] **3a.** `Tune` + fixture `fixtures::azmon()` (PD, 8.6.8.6). Test:
+- [x] **3a.** `Tune` + fixture `fixtures::azmon()` (PD, 8.6.8.6). Test:
       `azmon_capacity_is_cm`.
-- [ ] **3b.** `Arrangement` + `Voicing` + `check()` + `part()` + fixture
+- [x] **3b.** `Arrangement` + `Voicing` + `check()` + `part()` + fixture
       SATB setting of AZMON. Tests: `voices_duration_agreement_violation`,
       `part_projects_tenor`, `transpose_arrangement_moves_all_voices`.
-- [ ] **3c.** Second tune fixture `antioch()` or `winchester_old()` (CM — the
-      many-tunes side of the EPIC-03 story). Green-check:
-      `cargo test && cargo clippy --all-targets -- -D warnings`.
+- [x] **3c.** Second tune fixture `winchester_old()` (CM — the many-tunes
+      side of the EPIC-03 story), test `winchester_old_is_also_cm`.
+      Green-check: `cargo test && cargo clippy --all-targets -- -D warnings`
+      pass; `cargo check --no-default-features` and the purity script are
+      clean.
 
 ---
 

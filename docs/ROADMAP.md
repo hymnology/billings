@@ -44,7 +44,7 @@ Sub-letters (`NNa`) mark children/tangents of a base EPIC.
 |---|---|---|---|---|
 | [00](EPIC-00_Domain_Kernel_Charter.md) | Domain Kernel Charter & Scaffold | workspace | meta | **Complete** (scaffold) |
 | [01](EPIC-01_Hymn_Text_Domain.md) | Hymn Text Domain | hymn-kernel | pure kernel | **Done** (refrain-metre deferred) |
-| [02](EPIC-02_Tune_And_Arrangement.md) | Tune & Arrangement | hymn-kernel | pure kernel | Planned |
+| [02](EPIC-02_Tune_And_Arrangement.md) | Tune & Arrangement | hymn-kernel | pure kernel | **Done** |
 | [03](EPIC-03_Pairing_And_Validation.md) | Pairing & Validation (the Hymn aggregate) | hymn-kernel | pure kernel | Planned |
 | [04](EPIC-04_YAML_Codec.md) | YAML Codec & Corpus Schema | hymn-kernel (feature) | pure seam | Planned |
 | [05](EPIC-05_LilyPond_Transformation.md) | LilyPond Transformation | hymn-kernel | pure kernel | Planned |
