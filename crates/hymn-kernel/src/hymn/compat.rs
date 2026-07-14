@@ -43,6 +43,26 @@ pub enum MeterClash {
     IrregularNeedsForce,
 }
 
+impl core::fmt::Display for MeterClash {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            MeterClash::CountMismatch { expected, capacity } => write!(
+                f,
+                "text counts {expected:?} do not match tune capacity {capacity:?}"
+            ),
+            MeterClash::RefrainUncarried { refrain, capacity } => write!(
+                f,
+                "tune capacity {capacity:?} does not carry the refrain {refrain:?}"
+            ),
+            MeterClash::IrregularNeedsForce => {
+                f.write_str("an irregular meter can pair only with an explicit Force policy")
+            }
+        }
+    }
+}
+
+impl core::error::Error for MeterClash {}
+
 /// The per-line syllable counts a text's refrain carries (empty if none).
 pub fn refrain_counts(text: &HymnText) -> Vec<u8> {
     text.refrain

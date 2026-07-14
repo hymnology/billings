@@ -71,6 +71,28 @@ pub enum AlignError {
     },
 }
 
+impl core::fmt::Display for AlignError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            AlignError::NoPhrases => f.write_str("the tune has no phrases to align against"),
+            AlignError::PhraseCountMismatch { lines, phrases } => write!(
+                f,
+                "stanza has {lines} lines, not a whole multiple of the tune's {phrases} phrases"
+            ),
+            AlignError::SyllableCountMismatch {
+                line,
+                syllables,
+                notes,
+            } => write!(
+                f,
+                "line {line} has {syllables} syllables but its phrase carries {notes}"
+            ),
+        }
+    }
+}
+
+impl core::error::Error for AlignError {}
+
 /// The note ranges each syllable-bearing group in a phrase occupies. Length
 /// equals the phrase's `lyric_capacity`; a melisma group spans several notes.
 fn note_groups(phrase: &Phrase) -> Vec<Range<u16>> {

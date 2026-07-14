@@ -60,6 +60,22 @@ pub enum MeterParseError {
     EmptyComponent,
 }
 
+impl fmt::Display for MeterParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            MeterParseError::Empty => f.write_str("meter is empty"),
+            MeterParseError::BadCount(s) => {
+                write!(f, "invalid line count {s:?} (each must be 1..=20)")
+            }
+            MeterParseError::EmptyComponent => {
+                f.write_str("empty component in meter (e.g. \"8..7\")")
+            }
+        }
+    }
+}
+
+impl core::error::Error for MeterParseError {}
+
 impl MeterSignature {
     /// The per-line counts a stanza must scan to, with doubling expanded.
     pub fn stanza_counts(&self) -> Vec<u8> {

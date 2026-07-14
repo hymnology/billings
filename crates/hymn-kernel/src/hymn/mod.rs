@@ -114,6 +114,39 @@ pub enum PairError {
     },
 }
 
+impl fmt::Display for PairError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            PairError::MeterMismatch { text, capacity } => {
+                write!(f, "text meter {text} does not fit tune capacity {capacity:?}")
+            }
+            PairError::ArrangementNotOfTune {
+                arrangement,
+                arrangement_tune,
+                tune,
+            } => write!(
+                f,
+                "arrangement {arrangement} sets tune {arrangement_tune}, not {tune}"
+            ),
+            PairError::RefrainMismatch => {
+                f.write_str("the text has a refrain the tune does not carry")
+            }
+            PairError::UnalignableStanza { stanza, detail } => {
+                write!(f, "stanza {stanza} cannot be aligned: {detail}")
+            }
+        }
+    }
+}
+
+impl core::error::Error for PairError {
+    fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
+        match self {
+            PairError::UnalignableStanza { detail, .. } => Some(detail),
+            _ => None,
+        }
+    }
+}
+
 /// The **Hymn** aggregate: *text ⋈ tune @ arrangement* plus alignment. Its
 /// fields are private and there is no other public constructor, so every
 /// `Hymn` value in existence came through [`pair`] and is compatible by
@@ -571,6 +604,21 @@ mod tests {
             Some(tenor.melody()),
             hymn.arrangement().part(Voice::Tenor)
         );
+    }
+
+    #[test]
+    fn pair_error_displays_and_chains_to_align_error() {
+        let e = PairError::UnalignableStanza {
+            stanza: 2,
+            detail: AlignError::NoPhrases,
+        };
+        assert_eq!(
+            e.to_string(),
+            "stanza 2 cannot be aligned: the tune has no phrases to align against"
+        );
+        // The std::error::Error chain reaches the inner AlignError.
+        let source = core::error::Error::source(&e).expect("has a source");
+        assert_eq!(source.to_string(), "the tune has no phrases to align against");
     }
 
     #[test]

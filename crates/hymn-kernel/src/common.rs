@@ -31,6 +31,22 @@ pub enum SlugError {
     InvalidChar(char),
 }
 
+impl fmt::Display for SlugError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            SlugError::Empty => f.write_str("slug is empty"),
+            SlugError::LeadingChar(c) => {
+                write!(f, "slug must begin with a lowercase letter, found {c:?}")
+            }
+            SlugError::TrailingHyphen => f.write_str("slug must not end with '-'"),
+            SlugError::DoubleHyphen => f.write_str("slug must not contain '--'"),
+            SlugError::InvalidChar(c) => write!(f, "slug contains invalid character {c:?}"),
+        }
+    }
+}
+
+impl core::error::Error for SlugError {}
+
 impl Slug {
     /// Validate `s` as a slug and construct a [`Slug`].
     pub fn new(s: &str) -> Result<Self, SlugError> {
@@ -212,5 +228,21 @@ mod tests {
         assert_eq!(Slug::new("a--b"), Err(SlugError::DoubleHyphen));
         assert_eq!(Slug::new("nope-"), Err(SlugError::TrailingHyphen));
         assert_eq!(Slug::new("caf\u{e9}"), Err(SlugError::InvalidChar('\u{e9}')));
+    }
+
+    #[test]
+    fn slug_error_displays_and_is_std_error() {
+        // Display renders a human message...
+        assert_eq!(SlugError::Empty.to_string(), "slug is empty");
+        assert_eq!(
+            SlugError::InvalidChar('_').to_string(),
+            "slug contains invalid character '_'"
+        );
+        // ...and it composes as a std::error::Error (usable with `?` / Box<dyn Error>).
+        fn use_it() -> Result<(), Box<dyn core::error::Error>> {
+            Slug::new("Bad")?;
+            Ok(())
+        }
+        assert!(use_it().is_err());
     }
 }

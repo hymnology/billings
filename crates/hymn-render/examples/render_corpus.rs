@@ -41,9 +41,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let text = yaml::text_from_str(seed.text)?;
         let tune = yaml::tune_from_str(seed.tune)?;
         let arrangement = yaml::arrangement_from_str(seed.arrangement)?;
-        let id = HymnId::new(seed.slug).map_err(|e| format!("bad id: {e:?}"))?;
-        let hymn = pair(id, text, tune, arrangement, PairingPolicy::Strict)
-            .map_err(|e| format!("pair failed: {e:?}"))?;
+        // The kernel's error types impl std::error::Error, so `?` composes.
+        let hymn = pair(
+            HymnId::new(seed.slug)?,
+            text,
+            tune,
+            arrangement,
+            PairingPolicy::Strict,
+        )?;
         let source = engrave(
             &hymn,
             &EngraveOptions {
