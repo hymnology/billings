@@ -20,3 +20,9 @@ default = []
 [dependencies]
 # (empty — and the pure default graph must stay free of banned crates;
 #  enforced by ../../deny.toml and .github/workflows/kernel-purity.yml)
+
+[dev-dependencies]
+# Test-only. Dev-deps are excluded from the pure graph (`cargo tree --edges
+# normal`), so this does not touch kernel purity. Pinned (not `*`) to satisfy
+# deny.toml's `wildcards = "deny"`.
+proptest = "1"

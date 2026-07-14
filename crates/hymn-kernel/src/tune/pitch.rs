@@ -1,0 +1,157 @@
+//! Spelled pitches and intervals. Transposition preserves spelling by working
+//! on (letter, alteration, octave), never on semitones alone.
+
+/// A diatonic letter step.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Step {
+    /// C.
+    C,
+    /// D.
+    D,
+    /// E.
+    E,
+    /// F.
+    F,
+    /// G.
+    G,
+    /// A.
+    A,
+    /// B.
+    B,
+}
+
+impl Step {
+    /// Diatonic index, C=0 … B=6.
+    pub fn index(self) -> i8 {
+        match self {
+            Step::C => 0,
+            Step::D => 1,
+            Step::E => 2,
+            Step::F => 3,
+            Step::G => 4,
+            Step::A => 5,
+            Step::B => 6,
+        }
+    }
+
+    /// The letter for a diatonic index, reduced into `0..=6` (Euclidean).
+    pub fn from_index(i: i8) -> Step {
+        match i.rem_euclid(7) {
+            0 => Step::C,
+            1 => Step::D,
+            2 => Step::E,
+            3 => Step::F,
+            4 => Step::G,
+            5 => Step::A,
+            _ => Step::B,
+        }
+    }
+
+    /// Semitones above C for the natural of this letter.
+    pub fn natural_semitone(self) -> i8 {
+        match self {
+            Step::C => 0,
+            Step::D => 2,
+            Step::E => 4,
+            Step::F => 5,
+            Step::G => 7,
+            Step::A => 9,
+            Step::B => 11,
+        }
+    }
+}
+
+/// A spelled pitch: letter + alteration (−2..=2) + octave (C4 = middle C).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Pitch {
+    /// Letter name.
+    pub step: Step,
+    /// Chromatic alteration in semitones: −1 = flat, +1 = sharp, etc.
+    pub alter: i8,
+    /// Octave number (scientific pitch notation; C4 is middle C).
+    pub octave: i8,
+}
+
+/// A spelled interval: generic size (0-based diatonic steps) + chromatic size.
+///
+/// A minor third up is `{ generic: 2, chroma: 3 }`; downward intervals use
+/// negative values in both fields.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Interval {
+    /// Diatonic step count (0 = unison, 2 = a third, …). Signed for direction.
+    pub generic: i8,
+    /// Chromatic size in semitones. Signed for direction.
+    pub chroma: i8,
+}
+
+/// A pitch without an octave: letter + alteration. Used by keys.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct PitchClass {
+    /// Letter name.
+    pub step: Step,
+    /// Chromatic alteration in semitones.
+    pub alter: i8,
+}
+
+impl Pitch {
+    /// Absolute semitone from C0, spelling included.
+    pub fn abs_semitone(&self) -> i32 {
+        i32::from(self.octave) * 12
+            + i32::from(self.step.natural_semitone())
+            + i32::from(self.alter)
+    }
+
+    /// Transpose by a spelled interval, preserving letter spelling.
+    ///
+    /// The new letter is chosen by the generic (diatonic) size, then the
+    /// alteration is set to whatever lands the absolute semitone on
+    /// `old + chroma`. So `G♯` up a diminished second spells `A♭`, never `A♮`.
+    pub fn transpose(&self, by: Interval) -> Pitch {
+        let raw_index = self.step.index() + by.generic;
+        let step = Step::from_index(raw_index);
+        // `saturating_add` keeps the function total: an absurd octave saturates
+        // rather than panicking on overflow.
+        let octave = self.octave.saturating_add(raw_index.div_euclid(7));
+        let target_abs = self.abs_semitone() + i32::from(by.chroma);
+        let natural = i32::from(octave) * 12 + i32::from(step.natural_semitone());
+        let alter = i8::try_from(target_abs - natural).unwrap_or(0);
+        Pitch { step, alter, octave }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn p(step: Step, alter: i8, octave: i8) -> Pitch {
+        Pitch { step, alter, octave }
+    }
+
+    #[test]
+    fn m3_up_from_d_is_f() {
+        // D4 + minor third (2 diatonic steps, 3 semitones) = F4 natural.
+        let out = p(Step::D, 0, 4).transpose(Interval { generic: 2, chroma: 3 });
+        assert_eq!(out, p(Step::F, 0, 4));
+    }
+
+    #[test]
+    fn transpose_preserves_spelling_gs_to_ab_case() {
+        // G#4 + diminished second (1 step, 0 semitones) = A♭4, NOT A♮4.
+        let out = p(Step::G, 1, 4).transpose(Interval { generic: 1, chroma: 0 });
+        assert_eq!(out, p(Step::A, -1, 4));
+    }
+
+    #[test]
+    fn octave_carry() {
+        // B4 + minor second (1 step, 1 semitone) = C5.
+        let out = p(Step::B, 0, 4).transpose(Interval { generic: 1, chroma: 1 });
+        assert_eq!(out, p(Step::C, 0, 5));
+    }
+
+    #[test]
+    fn octave_carry_downward() {
+        // C4 - minor second (generic -1, chroma -1) = B3.
+        let out = p(Step::C, 0, 4).transpose(Interval { generic: -1, chroma: -1 });
+        assert_eq!(out, p(Step::B, 0, 3));
+    }
+}

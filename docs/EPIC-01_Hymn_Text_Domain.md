@@ -23,12 +23,23 @@ an adapter's job, not a total function of a string.
 
 | Component | Status |
 |---|---|
-| `text` module scaffold + ids | Planned |
-| `Meter` (parse/display/aliases) | Planned |
-| Text structure (Stanza/Line/Syllable/Refrain) | Planned |
-| Attribution & provenance types | Planned |
-| Reference material (scripture, topics, languages) | Planned |
-| Metrical scanning validation | Planned |
+| `text` module scaffold + ids | **Done** — `TextId` slug validation, 11 tests |
+| `Meter` (parse/display/aliases) | **Done** — CM/LM/SM/CMD/DCM, dotted, `Irregular`; alias-blind equality; parse∘display proptest. *Gap:* `MeterSignature.refrain` / "with refrain" parse forms deferred (see note) |
+| Text structure (Stanza/Line/Syllable/Refrain) | **Done** — syllable-based lines, `Line::text()` fold |
+| Attribution & provenance types | **Done** — role-tagged `TextAttribution` (author/translator/versifier), `Rights`/`PdBasis` |
+| Reference material (scripture, topics, languages) | **Done** — `Language`, `Topic`, `SourceRef`, `ScriptureRef` |
+| Metrical scanning validation | **Done** — `scan()`, 4 violation variants, both fixtures scan clean |
+
+> **Two implementation notes (deviations from the sketch above):**
+> 1. **Attribution** is modeled as a single role-tagged `credits: Vec<Credit>`
+>    with `authors()`/`translators()`/`versifiers()` accessors, not the two
+>    parallel vecs the Design sketch shows — this gives *versifier* (named in
+>    Scope) a home. Same information, cleaner for hymnody.
+> 2. **Refrain metre is deferred.** The structural `Refrain` type (lines) is
+>    implemented on `HymnText`, but `MeterSignature.refrain: Option<Vec<u8>>`
+>    and the "with refrain" parse/display/scan paths are **not** yet built.
+>    Texts with refrains model the refrain's lines but the refrain is not
+>    metrically scanned. Tracked as remaining EPIC-01 work.
 
 ---
 
@@ -156,33 +167,36 @@ pub enum ScanViolation {
 
 ### Phase 0 — Module scaffold
 
-- [ ] **0a.** Uncomment `pub mod text` in `src/lib.rs:33`; submodules
+- [x] **0a.** Uncomment `pub mod text` in `src/lib.rs:33`; submodules
       `meter`, `scan`; `TextId` slug validation (lowercase, `-`, no leading
       digit) with unit tests. Green: `cargo test`.
 
 ### Phase 1 — Meter
 
-- [ ] **1a.** `MeterSignature` + `Meter`; `FromStr`/`Display`; alias table.
+- [x] **1a.** `MeterSignature` + `Meter`; `FromStr`/`Display`; alias table.
       Tests: `parses_dotted`, `parses_cm_alias`, `display_prefers_alias`,
       `doubled_expands_stanza_counts`, `rejects_zero_and_empty`.
-- [ ] **1b.** Property test (`proptest` as dev-dependency only): parse∘display
+- [x] **1b.** Property test (`proptest` as dev-dependency only): parse∘display
       = identity over valid signatures.
+- [ ] **1c.** *(Added.)* `MeterSignature.refrain` + "with refrain" parse /
+      display / scan paths — deferred from 1a. See Status note.
 
 ### Phase 2 — Text structure
 
-- [ ] **2a.** `HymnText`, `Stanza`, `Line`, `Syllable`, `Refrain`; display-text
+- [x] **2a.** `HymnText`, `Stanza`, `Line`, `Syllable`, `Refrain`; display-text
       fold `Line::text() -> String`. Tests on a hand-authored fixture module
       `fixtures::amazing_grace()` (PD, CM) — fixtures are Rust constructors,
       not files, until EPIC-04.
-- [ ] **2b.** `TextAttribution`, `Credit`, `Rights`, `SourceRef`, `Topic`,
+- [x] **2b.** `TextAttribution`, `Credit`, `Rights`, `SourceRef`, `Topic`,
       `ScriptureRef`, `Language`. Tests: construction + display forms.
+      *(Attribution uses one role-tagged vec, not two — see Status note.)*
 
 ### Phase 3 — Scanning
 
-- [ ] **3a.** `scan()` with the violation taxonomy. Tests:
+- [x] **3a.** `scan()` with the violation taxonomy. Tests:
       `amazing_grace_scans_clean`, `seven_syllable_line_in_cm_reported`,
       `stanza_count_mismatch_reported`, `irregular_reports_unchecked`.
-- [ ] **3b.** Second fixture: `while_shepherds_watched()` (CM — feeds the
+- [x] **3b.** Second fixture: `while_shepherds_watched()` (CM — feeds the
       EPIC-03 many-tunes story). Green-check:
       `cargo clippy --all-targets -- -D warnings && cargo test`.
 

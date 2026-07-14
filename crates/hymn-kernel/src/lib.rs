@@ -30,8 +30,9 @@
 #![warn(missing_docs)]
 
 // Modules land with their EPICs:
-// pub mod text;        // EPIC-01: HymnText, Meter, Stanza, attribution
-// pub mod tune;        // EPIC-02: Tune, Arrangement, notation, transposition
+pub mod common; //       shared vocabulary: Slug, Credit, SourceRef, Rights
+pub mod text; //         EPIC-01: HymnText, Meter, Stanza, attribution
+pub mod tune; //         EPIC-02: Tune, Arrangement, notation, transposition
 // pub mod hymn;        // EPIC-03: pairing (text ⋈ tune @ arrangement), validation
 // pub mod codec;       // EPIC-04: YAML (feature-gated, opaque errors)
 // pub mod engrave;     // EPIC-05: pure Hymn -> LilyPond source
