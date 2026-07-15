@@ -15,11 +15,14 @@ use core::fmt;
 use crate::hymn::Hymn;
 use crate::tune::pitch::Interval;
 
+mod book;
 mod escape;
 mod header;
 mod lyrics;
 mod pitchname;
 mod score;
+
+pub use book::{BookOptions, book};
 
 /// A complete LilyPond source document. A newtype so the pure text output has a
 /// name and cannot be confused with an arbitrary `String`.
@@ -164,12 +167,19 @@ pub fn engrave(hymn: &Hymn, opts: &EngraveOptions) -> LilySource {
         arrangement.time.unit
     ));
 
-    out.push_str(&score::voice_definitions(&arrangement));
+    out.push_str(&score::voice_definitions(&arrangement, ""));
 
-    let (lyric_defs, lyric_vars) = lyrics::lyric_definitions(hymn, opts);
+    let (lyric_defs, lyric_vars) = lyrics::lyric_definitions(hymn, opts, "");
     out.push_str(&lyric_defs);
 
-    out.push_str(&score::score_block(&arrangement, &lyric_vars, opts));
+    let midi = opts.midi.then_some(opts.midi_tempo);
+    out.push_str(&score::score_block(
+        &arrangement,
+        &lyric_vars,
+        "",
+        opts.lyrics,
+        midi,
+    ));
 
     LilySource(out)
 }

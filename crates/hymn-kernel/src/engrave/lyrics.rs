@@ -69,12 +69,17 @@ fn stanza_lyrics(hymn: &Hymn, stanza: usize) -> String {
 }
 
 /// The `verseX = \lyricmode { … }` definitions and the variable names to
-/// reference from the score, in stanza order.
-pub fn lyric_definitions(hymn: &Hymn, opts: &EngraveOptions) -> (String, Vec<String>) {
+/// reference from the score, in stanza order. `suffix` namespaces the variable
+/// names for a book (empty for a standalone hymn).
+pub fn lyric_definitions(
+    hymn: &Hymn,
+    opts: &EngraveOptions,
+    suffix: &str,
+) -> (String, Vec<String>) {
     let mut defs = String::new();
     let mut names = Vec::new();
     for (nth, stanza) in selected(hymn, opts).into_iter().enumerate() {
-        let name = verse_name(nth);
+        let name = format!("{}{suffix}", verse_name(nth));
         defs.push_str(&format!(
             "{name} = \\lyricmode {{ {} }}\n",
             stanza_lyrics(hymn, stanza)

@@ -27,12 +27,12 @@ details beyond LilyPond book structure.
 
 | Component | Status |
 |---|---|
-| `Hymnal`/`Section`/`Entry` aggregates | Planned |
-| Numbering plans | Planned |
-| `compose()` + violation taxonomy | Planned |
-| The six indices as pure functions | Planned |
-| Hymnal definition schema (EPIC-04 extension) | Planned |
-| Book engraving (EPIC-05 extension) | Planned |
+| `Hymnal`/`Section`/`Entry` aggregates | **Done** |
+| Numbering plans | **Done** (Sequential / SectionBlocks / PreserveSource) |
+| `compose()` + violation taxonomy | **Done** (all 4 errors tested) |
+| The six indices as pure functions | **Done** |
+| Hymnal definition schema (EPIC-04 extension) | **Done** (`hymnal_plan_*`, seed booklet) |
+| Book engraving (EPIC-05 extension) | **Done** (`engrave::book`, golden compiles under 2.26.0) |
 
 ---
 
@@ -134,31 +134,49 @@ Same purity, same golden-test regime.
 
 ### Phase 0 — Scaffold
 
-- [ ] **0a.** Uncomment `pub mod hymnal`; ids, `HymnNumber`.
+- [x] **0a.** Uncommented `pub mod hymnal`; `HymnNumber`.
 
 ### Phase 1 — Compose
 
-- [ ] **1a.** `HymnalPlan`/`NumberingPlan`/`compose` without indices.
-      Tests: all three numbering plans; every `ComposeError` variant;
-      determinism (same plan → same book).
+- [x] **1a.** `HymnalPlan`/`NumberingPlan`/`compose`. Tests: all three numbering
+      plans; every `ComposeError` variant (`UnknownHymn`, `DuplicateNumber`,
+      `SectionEmpty`, `SourceNumberMissing`); determinism (same plan, hymns in
+      any order → same book).
 
 ### Phase 2 — Indices
 
-- [ ] **2a.** first_line + tune_name + metrical. Tests: article folding
-      ("A Mighty Fortress" under M), alias collision in metrical rows,
-      duplicate-tune cross-references per policy.
-- [ ] **2b.** authors/composers (role-merged, dated), topical, scriptural
-      (book-chapter-verse ordering, not string ordering). Tests each.
+- [x] **2a.** first_line (+ titles) + tune_name + metrical. Tests: `sort_key`
+      article folding, CM alias collision (both CM tunes in one metrical group),
+      duplicate-tune cross-references per `XrefPolicy`.
+- [x] **2b.** authors/composers (role-merged, dated), topical, scriptural
+      (canonical book→chapter→verse order — `1 Chronicles` before `Luke`, not
+      string order). Tests each.
 
 ### Phase 3 — Schema + book engraving
 
-- [ ] **3a.** Hymnal plan codec (EPIC-04 pattern); seed
-      `corpus/hymnals/seed-booklet.yaml` over the seed corpus.
-- [ ] **3b.** `engrave::book` + goldens (booklet with 2 entries + metrical
-      index page). EPIC-06's corpus example gains a `--book` mode —
-      rendering the whole seed booklet to one PDF.
+- [x] **3a.** Hymnal-plan codec (`hymnal_plan_from_str`/`_to_string`, round-trip
+      tested); seed `corpus/hymnals/seed-booklet.yaml` + a second pairing/
+      arrangement so the booklet has two entries.
+- [x] **3b.** `engrave::book` (`\book` + per-entry `\bookpart` + metrical-index
+      back matter, per-entry variable namespacing); golden `seed_booklet.ly`
+      (**compiles under LilyPond 2.26.0**). `render_corpus --book` composes the
+      booklet and renders it to a single PDF.
 
 ---
+
+## Notes on the implementation (vs. the Design sketch)
+
+- **`PreserveSource`** numbering reads each hymn's provenance number from its
+  first `SourceRef`'s `page` locator when numeric (there is no dedicated
+  "source number" field); missing/non-numeric → `SourceNumberMissing`.
+- **Scriptural ordering** uses a vendored 66-book canon table (Genesis…
+  Revelation), sorting by `(book, chapter, verse)` — not a dependency.
+- **Book back matter** is the metrical index for v1 (the golden's index page);
+  the other five indices are computed and part of the `Hymnal` value but not yet
+  emitted into `\book` markup — a small follow-up when the print design is set.
+- **Entry variable namespacing**: book variables are suffixed with letters
+  (`sopranoa`, `verseAb`) because LilyPond identifiers may not contain digits;
+  single-hymn `engrave` uses the empty suffix, so its goldens are unchanged.
 
 ## Test Plan
 

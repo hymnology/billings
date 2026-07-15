@@ -1,0 +1,8 @@
+title: Seed Booklet
+sections:
+- name: Hymns
+  hymns:
+  - amazing-grace-azmon
+  - while-shepherds-winchester
+numbering: !sequential 1
+cross-reference: omit

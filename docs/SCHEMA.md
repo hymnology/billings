@@ -39,6 +39,7 @@ corpus/
   tunes/<slug>.yaml
   arrangements/<tune-slug>/<slug>.yaml
   pairings/<slug>.yaml
+  hymnals/<slug>.yaml
 ```
 
 Ids are validated slugs: lowercase ASCII letters, digits, and single interior
@@ -188,6 +189,34 @@ fit the tune's capacity; `force` builds anyway and records why (surfaced by the
 kernel's `validate`, never hidden).
 
 ---
+
+## `hymnals/<slug>.yaml` — a HymnalPlan
+
+The recipe for a composed book (EPIC-09): a title, ordered sections listing
+pairing slugs, a numbering plan, and a cross-reference policy. `compose` turns
+it plus the realized hymns into a numbered, indexed `Hymnal`.
+
+```yaml
+title: Seed Booklet
+sections:
+- name: Hymns
+  hymns:                        # pairing slugs, in printing order
+  - amazing-grace-azmon
+  - while-shepherds-winchester
+numbering: !sequential 1        # or: !section-blocks [1, 100]  |  preserve-source
+cross-reference: omit           # or: cross-reference
+```
+
+`numbering` is one of:
+
+| Form | Meaning |
+|---|---|
+| `!sequential 1` | one running sequence across the book from 1 |
+| `!section-blocks [1, 100]` | each section starts a fresh block |
+| `preserve-source` | numbers from each hymn's source provenance (facsimile re-issue) |
+
+`cross-reference: cross-reference` makes a shared tune's index row list every
+hymn that uses it; `omit` lists only the first.
 
 ## Round-trip guarantee
 

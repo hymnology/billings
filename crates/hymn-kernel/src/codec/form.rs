@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::common::{Credit, CreditRole, PdBasis, Rights, SourceRef, YearRange};
 use crate::hymn::{HymnId, PairingPolicy, PairingRecord};
+use crate::hymnal::{HymnalPlan, NumberingPlan, SectionPlan, XrefPolicy};
 use crate::text::{
     HymnText, Language, Line, Refrain, ScriptureRef, Stanza, Syllable, TextAttribution, TextId,
     Topic,
@@ -663,6 +664,93 @@ pub(crate) fn pairing_to_form(p: &PairingRecord) -> PairingForm {
             PairingPolicy::Force { reason } => PolicyForm::Force {
                 reason: reason.clone(),
             },
+        },
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Hymnal plan (EPIC-09).
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum NumberingForm {
+    Sequential(u16),
+    SectionBlocks(Vec<u16>),
+    PreserveSource,
+}
+
+#[derive(Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
+enum XrefForm {
+    #[default]
+    Omit,
+    CrossReference,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SectionForm {
+    name: String,
+    hymns: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "kebab-case")]
+pub(crate) struct HymnalPlanForm {
+    title: String,
+    sections: Vec<SectionForm>,
+    numbering: NumberingForm,
+    #[serde(default)]
+    cross_reference: XrefForm,
+}
+
+pub(crate) fn hymnal_plan_from_form(f: &HymnalPlanForm) -> Result<HymnalPlan, String> {
+    let mut sections = Vec::with_capacity(f.sections.len());
+    for s in &f.sections {
+        let mut hymns = Vec::with_capacity(s.hymns.len());
+        for h in &s.hymns {
+            hymns.push(HymnId::new(h).map_err(|e| format!("bad hymn id '{h}': {e:?}"))?);
+        }
+        sections.push(SectionPlan {
+            name: s.name.clone(),
+            hymns,
+        });
+    }
+    Ok(HymnalPlan {
+        title: f.title.clone(),
+        sections,
+        numbering: match &f.numbering {
+            NumberingForm::Sequential(n) => NumberingPlan::Sequential { start: *n },
+            NumberingForm::SectionBlocks(v) => NumberingPlan::SectionBlocks { starts: v.clone() },
+            NumberingForm::PreserveSource => NumberingPlan::PreserveSource,
+        },
+        cross_reference: match f.cross_reference {
+            XrefForm::Omit => XrefPolicy::Omit,
+            XrefForm::CrossReference => XrefPolicy::CrossReference,
+        },
+    })
+}
+
+pub(crate) fn hymnal_plan_to_form(p: &HymnalPlan) -> HymnalPlanForm {
+    HymnalPlanForm {
+        title: p.title.clone(),
+        sections: p
+            .sections
+            .iter()
+            .map(|s| SectionForm {
+                name: s.name.clone(),
+                hymns: s.hymns.iter().map(ToString::to_string).collect(),
+            })
+            .collect(),
+        numbering: match &p.numbering {
+            NumberingPlan::Sequential { start } => NumberingForm::Sequential(*start),
+            NumberingPlan::SectionBlocks { starts } => NumberingForm::SectionBlocks(starts.clone()),
+            NumberingPlan::PreserveSource => NumberingForm::PreserveSource,
+        },
+        cross_reference: match p.cross_reference {
+            XrefPolicy::Omit => XrefForm::Omit,
+            XrefPolicy::CrossReference => XrefForm::CrossReference,
         },
     }
 }

@@ -8,6 +8,7 @@ use serde::de::DeserializeOwned;
 use serde_yaml_ng::{Mapping, Value};
 
 use crate::hymn::PairingRecord;
+use crate::hymnal::HymnalPlan;
 use crate::text::HymnText;
 use crate::tune::{Arrangement, Tune};
 
@@ -108,6 +109,16 @@ pub fn pairing_to_string(p: &PairingRecord) -> Result<String, CodecError> {
     emit(&form::pairing_to_form(p))
 }
 
+/// Parse a `HymnalPlan` from its YAML form.
+pub fn hymnal_plan_from_str(s: &str) -> Result<HymnalPlan, CodecError> {
+    form::hymnal_plan_from_form(&parse_form::<form::HymnalPlanForm>(s)?).map_err(CodecError::message)
+}
+
+/// Emit a `HymnalPlan` as YAML.
+pub fn hymnal_plan_to_string(p: &HymnalPlan) -> Result<String, CodecError> {
+    emit(&form::hymnal_plan_to_form(p))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -160,6 +171,28 @@ mod tests {
         };
         let yaml = pairing_to_string(&original).unwrap();
         assert_eq!(pairing_from_str(&yaml).unwrap(), original);
+    }
+
+    #[test]
+    fn hymnal_plan_round_trips() {
+        use crate::hymnal::{HymnalPlan, NumberingPlan, SectionPlan, XrefPolicy};
+        use crate::hymn::HymnId;
+        let plan = HymnalPlan {
+            title: "Seed Booklet".to_owned(),
+            sections: vec![SectionPlan {
+                name: "Hymns".to_owned(),
+                hymns: vec![
+                    HymnId::new("amazing-grace-azmon").unwrap(),
+                    HymnId::new("while-shepherds-winchester").unwrap(),
+                ],
+            }],
+            numbering: NumberingPlan::SectionBlocks {
+                starts: vec![1, 100],
+            },
+            cross_reference: XrefPolicy::CrossReference,
+        };
+        let yaml = hymnal_plan_to_string(&plan).unwrap();
+        assert_eq!(hymnal_plan_from_str(&yaml).unwrap(), plan);
     }
 
     // --- Phase 1b: unknown-field rejection + x- escape ---

@@ -37,6 +37,7 @@ pub mod hymn; //         EPIC-03: pairing (text ⋈ tune @ arrangement), validat
 pub mod engrave; //      EPIC-05: pure Hymn -> LilyPond source
 pub mod classify; //     EPIC-12: textures, incipit/contour identity, matching
 
+pub mod hymnal; //       EPIC-09: composition, numbering plans, indices
+
 #[cfg(feature = "codec-yaml")]
 pub mod codec; //        EPIC-04: YAML codec (feature-gated, opaque errors)
-// pub mod hymnal;      // EPIC-09: composition, numbering plans, indices

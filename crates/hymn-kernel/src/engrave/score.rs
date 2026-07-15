@@ -6,8 +6,8 @@
 use crate::tune::melody::{Event, Melody, Phrase, SlurFlag};
 use crate::tune::{Arrangement, Voice};
 
+use super::LyricPlacement;
 use super::pitchname;
-use super::{EngraveOptions, LyricPlacement};
 
 /// Render one phrase's events, computing each slur's closing point from the
 /// following event (a `Continue` note closes the slur when the next event is
@@ -38,11 +38,16 @@ fn render_melody(m: &Melody) -> String {
 }
 
 /// The `soprano = { … }` … music variable definitions, one per present voice.
-pub fn voice_definitions(arr: &Arrangement) -> String {
+/// `suffix` namespaces the variable names so a book can hold many entries
+/// (empty for a standalone hymn).
+pub fn voice_definitions(arr: &Arrangement, suffix: &str) -> String {
     let mut out = String::new();
     for (voice, name) in VOICES {
         if let Some(m) = arr.part(voice) {
-            out.push_str(&format!("{name} = {{\n    {}\n}}\n\n", render_melody(m)));
+            out.push_str(&format!(
+                "{name}{suffix} = {{\n    {}\n}}\n\n",
+                render_melody(m)
+            ));
         }
     }
     out
@@ -55,8 +60,15 @@ const VOICES: [(Voice, &str); 4] = [
     (Voice::Bass, "bass"),
 ];
 
-/// The `\score { }` block referencing the voice and lyric variables.
-pub fn score_block(arr: &Arrangement, lyric_vars: &[String], opts: &EngraveOptions) -> String {
+/// The `\score { }` block referencing the (suffixed) voice, `global`, and lyric
+/// variables. `midi` carries the tempo when a `\midi` block is wanted.
+pub fn score_block(
+    arr: &Arrangement,
+    lyric_vars: &[String],
+    suffix: &str,
+    lyrics: LyricPlacement,
+    midi: Option<u16>,
+) -> String {
     let has = |v: Voice| arr.part(v).is_some();
 
     let lyric_lines: String = lyric_vars
@@ -67,41 +79,57 @@ pub fn score_block(arr: &Arrangement, lyric_vars: &[String], opts: &EngraveOptio
     let mut s = String::from("\\score {\n  \\new ChoirStaff <<\n");
 
     // Upper staff: soprano, and alto beneath it with split stems if present.
-    s.push_str("    \\new Staff <<\n      \\global\n");
+    s.push_str(&format!("    \\new Staff <<\n      \\global{suffix}\n"));
     if has(Voice::Alto) {
-        s.push_str("      \\new Voice = \"soprano\" { \\voiceOne \\soprano }\n");
-        s.push_str("      \\new Voice = \"alto\" { \\voiceTwo \\alto }\n");
+        s.push_str(&format!(
+            "      \\new Voice = \"soprano\" {{ \\voiceOne \\soprano{suffix} }}\n"
+        ));
+        s.push_str(&format!(
+            "      \\new Voice = \"alto\" {{ \\voiceTwo \\alto{suffix} }}\n"
+        ));
     } else {
-        s.push_str("      \\new Voice = \"soprano\" { \\soprano }\n");
+        s.push_str(&format!(
+            "      \\new Voice = \"soprano\" {{ \\soprano{suffix} }}\n"
+        ));
     }
     s.push_str("    >>\n");
 
-    if let LyricPlacement::Interlinear = opts.lyrics {
+    if let LyricPlacement::Interlinear = lyrics {
         s.push_str(&lyric_lines);
     }
 
     // Lower staff: tenor and bass, bass clef, split stems.
     if has(Voice::Tenor) || has(Voice::Bass) {
-        s.push_str("    \\new Staff <<\n      \\global\n      \\clef bass\n");
+        s.push_str(&format!(
+            "    \\new Staff <<\n      \\global{suffix}\n      \\clef bass\n"
+        ));
         match (has(Voice::Tenor), has(Voice::Bass)) {
             (true, true) => {
-                s.push_str("      \\new Voice = \"tenor\" { \\voiceOne \\tenor }\n");
-                s.push_str("      \\new Voice = \"bass\" { \\voiceTwo \\bass }\n");
+                s.push_str(&format!(
+                    "      \\new Voice = \"tenor\" {{ \\voiceOne \\tenor{suffix} }}\n"
+                ));
+                s.push_str(&format!(
+                    "      \\new Voice = \"bass\" {{ \\voiceTwo \\bass{suffix} }}\n"
+                ));
             }
-            (true, false) => s.push_str("      \\new Voice = \"tenor\" { \\tenor }\n"),
-            (false, true) => s.push_str("      \\new Voice = \"bass\" { \\bass }\n"),
+            (true, false) => s.push_str(&format!(
+                "      \\new Voice = \"tenor\" {{ \\tenor{suffix} }}\n"
+            )),
+            (false, true) => s.push_str(&format!(
+                "      \\new Voice = \"bass\" {{ \\bass{suffix} }}\n"
+            )),
             (false, false) => unreachable!(),
         }
         s.push_str("    >>\n");
     }
 
-    if let LyricPlacement::BlockBelow = opts.lyrics {
+    if let LyricPlacement::BlockBelow = lyrics {
         s.push_str(&lyric_lines);
     }
 
     s.push_str("  >>\n  \\layout { }\n");
-    if opts.midi {
-        s.push_str(&format!("  \\midi {{ \\tempo 4 = {} }}\n", opts.midi_tempo));
+    if let Some(tempo) = midi {
+        s.push_str(&format!("  \\midi {{ \\tempo 4 = {tempo} }}\n"));
     }
     s.push_str("}\n");
     s
