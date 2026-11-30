@@ -59,8 +59,8 @@ must *not* make a passing test fail.
 | Component | Target host | Status |
 |---|---|---|
 | `codec/tokens.rs` (token parse/display) | `Token` codec namespace (feature-gated) | ✅ Done (Phase 1) |
-| `codec/yaml.rs` (document parse/emit) | `Yaml` codec namespace | Planned |
-| `codec/form.rs` (serde-form converters) | `impl From`/methods on `*Form` types | Planned |
+| `codec/yaml.rs` (document parse/emit) | `Yaml` codec namespace | ✅ Done (Phase 2) |
+| `codec/form.rs` (serde-form converters) | `to_domain`/`from_domain` on `*Form` types | ✅ Done (Phase 2) |
 | `engrave/*` serializers | `Lily` engrave namespace | Planned |
 | `hymn/validate.rs`, `text/scan.rs` | methods on `Hymn` / `HymnText` | Planned |
 | `classify/{texture,matching}.rs` | methods on texture / tune types | Planned |
@@ -292,12 +292,19 @@ subsystem to clean and watch the count fall to zero.
 
 ### Phase 2 — Document codec (`codec/yaml.rs`, `codec/form.rs`)
 
-- [ ] **3.** `pub struct Yaml;`; move the 10 document `*_from_str`/`*_to_string`
+- [x] **3.** `pub struct Yaml;`; move the 10 document `*_from_str`/`*_to_string`
   and the private `parse_form`/`emit`/extension-key helpers into `impl Yaml`.
-- [ ] **4.** Convert `codec/form.rs` converters to `From`/`TryFrom` impls (or
+- [x] **4.** Convert `codec/form.rs` converters to `From`/`TryFrom` impls (or
   `*Form` methods where the pair is not total). Update `Yaml` to call them.
-- [ ] **5.** `tests/corpus_roundtrip.rs` updates `yaml::` → `Yaml::`; assertions
+- [x] **5.** `tests/corpus_roundtrip.rs` updates `yaml::` → `Yaml::`; assertions
   unchanged.
+  *Done:* every `*Form` got `to_domain(&self)` / `from_domain(&T)` methods
+  (not `TryFrom`/`From`: that would add trait impls to public domain types
+  naming crate-private form types). The year, public-domain-basis and
+  lyric-line grammars moved into `Token`. `Yaml` is re-exported as
+  `codec::Yaml`; callers in `hymn-render` (lib, example, tests) updated. The
+  `arb_tune` proptest helper moved onto a test-only `Gen` type. Guard:
+  129 → 83 code, 31 → 30 test.
 
 ### Phase 3 — Engrave (`engrave/*`)
 

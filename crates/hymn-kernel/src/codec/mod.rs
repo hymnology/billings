@@ -16,6 +16,8 @@ pub(crate) mod form;
 pub(crate) mod tokens;
 pub mod yaml;
 
+pub use yaml::Yaml;
+
 use core::fmt;
 
 /// An error from the YAML seam — parsing, schema conversion, or emission.

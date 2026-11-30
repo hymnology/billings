@@ -7,7 +7,7 @@
 //! still compiles this file to nothing).
 #![cfg(feature = "codec-yaml")]
 
-use hymn_kernel::codec::yaml;
+use hymn_kernel::codec::Yaml;
 use hymn_kernel::hymn::pair;
 use hymn_kernel::hymn::validate::validate;
 
@@ -21,35 +21,35 @@ const PAIRING: &str = include_str!("../../../corpus/pairings/amazing-grace-azmon
 #[test]
 fn seed_texts_round_trip() {
     for s in [AMAZING_GRACE, WHILE_SHEPHERDS] {
-        let value = yaml::text_from_str(s).expect("parses");
-        let reemitted = yaml::text_to_string(&value).expect("emits");
-        assert_eq!(yaml::text_from_str(&reemitted).unwrap(), value);
+        let value = Yaml::text_from_str(s).expect("parses");
+        let reemitted = Yaml::text_to_string(&value).expect("emits");
+        assert_eq!(Yaml::text_from_str(&reemitted).unwrap(), value);
     }
 }
 
 #[test]
 fn seed_tunes_round_trip() {
     for s in [AZMON, WINCHESTER_OLD] {
-        let value = yaml::tune_from_str(s).expect("parses");
-        let reemitted = yaml::tune_to_string(&value).expect("emits");
-        assert_eq!(yaml::tune_from_str(&reemitted).unwrap(), value);
+        let value = Yaml::tune_from_str(s).expect("parses");
+        let reemitted = Yaml::tune_to_string(&value).expect("emits");
+        assert_eq!(Yaml::tune_from_str(&reemitted).unwrap(), value);
     }
 }
 
 #[test]
 fn seed_arrangement_round_trips() {
-    let value = yaml::arrangement_from_str(AZMON_SATB).expect("parses");
-    let reemitted = yaml::arrangement_to_string(&value).expect("emits");
-    assert_eq!(yaml::arrangement_from_str(&reemitted).unwrap(), value);
+    let value = Yaml::arrangement_from_str(AZMON_SATB).expect("parses");
+    let reemitted = Yaml::arrangement_to_string(&value).expect("emits");
+    assert_eq!(Yaml::arrangement_from_str(&reemitted).unwrap(), value);
 }
 
 #[test]
 fn pairing_record_realizes_into_a_valid_hymn() {
     // The whole loop: four YAML files -> aggregates -> pair() -> a clean Hymn.
-    let text = yaml::text_from_str(AMAZING_GRACE).unwrap();
-    let tune = yaml::tune_from_str(AZMON).unwrap();
-    let arrangement = yaml::arrangement_from_str(AZMON_SATB).unwrap();
-    let record = yaml::pairing_from_str(PAIRING).unwrap();
+    let text = Yaml::text_from_str(AMAZING_GRACE).unwrap();
+    let tune = Yaml::tune_from_str(AZMON).unwrap();
+    let arrangement = Yaml::arrangement_from_str(AZMON_SATB).unwrap();
+    let record = Yaml::pairing_from_str(PAIRING).unwrap();
 
     // The pairing's ids must match the aggregates it names.
     assert_eq!(record.text, text.id);

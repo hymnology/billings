@@ -626,15 +626,15 @@ mod tests {
         use hymn_kernel::hymn::{PairingPolicy, pair};
         // Build a minimal hymn from the codec seed so we don't reach into
         // kernel-private test fixtures.
-        let text = hymn_kernel::codec::yaml::text_from_str(
+        let text = hymn_kernel::codec::Yaml::text_from_str(
             "id: x\nincipit: X\nlanguage: en\nmeter: \"1\"\nstanzas:\n- - A\nrights: { public-domain: pre-1900 }\n",
         )
         .unwrap();
-        let tune = hymn_kernel::codec::yaml::tune_from_str(
+        let tune = hymn_kernel::codec::Yaml::tune_from_str(
             "id: t\nname: T\nmelody:\n- - { pitch: C4, dur: \"4\" }\nrights: { public-domain: pre-1900 }\n",
         )
         .unwrap();
-        let arr = hymn_kernel::codec::yaml::arrangement_from_str(
+        let arr = hymn_kernel::codec::Yaml::arrangement_from_str(
             "id: a\ntune: t\nkey: C major\ntime: 4/4\nvoices:\n  soprano:\n  - - { pitch: C4, dur: \"4\" }\nrights: { public-domain: pre-1900 }\n",
         )
         .unwrap();

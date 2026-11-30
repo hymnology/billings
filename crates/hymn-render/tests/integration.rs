@@ -26,9 +26,9 @@ macro_rules! lilypond_or_skip {
 }
 
 fn amazing_grace_source(midi: bool) -> LilySource {
-    let text = hymn_kernel::codec::yaml::text_from_str(TEXT).unwrap();
-    let tune = hymn_kernel::codec::yaml::tune_from_str(TUNE).unwrap();
-    let arr = hymn_kernel::codec::yaml::arrangement_from_str(ARR).unwrap();
+    let text = hymn_kernel::codec::Yaml::text_from_str(TEXT).unwrap();
+    let tune = hymn_kernel::codec::Yaml::tune_from_str(TUNE).unwrap();
+    let arr = hymn_kernel::codec::Yaml::arrangement_from_str(ARR).unwrap();
     let hymn = pair(
         HymnId::new("amazing-grace-azmon").unwrap(),
         text,

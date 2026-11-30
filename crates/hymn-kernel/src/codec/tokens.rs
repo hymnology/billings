@@ -1,11 +1,15 @@
 //! The authoring **scalar grammar**: the small string tokens the corpus uses
 //! for pitches (`"F#4"`), pitch classes (`"Bb"`), durations (`"4."`), time
-//! signatures (`"4/4"`), and keys (`"G major"`). These live in the codec, not
-//! the kernel, so the domain types carry no display opinions.
+//! signatures (`"4/4"`), keys (`"G major"`), year ranges (`"1725-1807"`),
+//! public-domain bases (`"pre-1928"`), and lyric lines (`"A-maz-ing grace"`).
+//! These live in the codec, not the kernel, so the domain types carry no
+//! display opinions.
 //!
 //! Every parser returns a plain `String` message on failure; the codec wraps
 //! those into `CodecError`. Every `(parse, display)` pair round-trips.
 
+use crate::common::{PdBasis, YearRange};
+use crate::text::{Line, Syllable};
 use crate::tune::duration::{Dur, Key, Mode, TimeSig};
 use crate::tune::pitch::{Pitch, PitchClass, Step};
 
@@ -198,6 +202,95 @@ impl Token {
             Mode::Minor => "minor",
         };
         format!("{} {}", Self::display_pitch_class(&k.tonic), mode)
+    }
+
+    /// Parse a year range: `"1725"`, `"1725-1807"`, or open-ended `"1950-"`.
+    pub fn parse_years(s: &str) -> Result<YearRange, String> {
+        let s = s.trim();
+        if let Some(start) = s.strip_suffix('-') {
+            return Ok(YearRange {
+                start: start
+                    .trim()
+                    .parse()
+                    .map_err(|_| format!("bad year in '{s}'"))?,
+                end: None,
+            });
+        }
+        match s.split_once('-') {
+            Some((a, b)) => Ok(YearRange {
+                start: a.trim().parse().map_err(|_| format!("bad year in '{s}'"))?,
+                end: Some(b.trim().parse().map_err(|_| format!("bad year in '{s}'"))?),
+            }),
+            None => Ok(YearRange {
+                start: s.parse().map_err(|_| format!("bad year in '{s}'"))?,
+                end: None,
+            }),
+        }
+    }
+
+    /// Display a year range as `"1725-1807"`, or `"1725-"` when open-ended.
+    pub fn display_years(y: &YearRange) -> String {
+        match y.end {
+            Some(end) => format!("{}-{}", y.start, end),
+            None => format!("{}-", y.start),
+        }
+    }
+
+    /// Parse a public-domain basis: `"pre-1928"`, `"dedicated"`, or any other
+    /// text as a free-form reason.
+    pub fn parse_pd_basis(v: &str) -> Result<PdBasis, String> {
+        let v = v.trim();
+        if let Some(year) = v.strip_prefix("pre-") {
+            Ok(PdBasis::PublishedBefore(
+                year.trim()
+                    .parse()
+                    .map_err(|_| format!("bad year in 'pre-{year}'"))?,
+            ))
+        } else if v.eq_ignore_ascii_case("dedicated") {
+            Ok(PdBasis::Dedicated)
+        } else {
+            Ok(PdBasis::Other(v.to_owned()))
+        }
+    }
+
+    /// Display a public-domain basis: `"pre-1928"`, `"dedicated"`, or the reason.
+    pub fn display_pd_basis(b: &PdBasis) -> String {
+        match b {
+            PdBasis::PublishedBefore(year) => format!("pre-{year}"),
+            PdBasis::Dedicated => "dedicated".to_owned(),
+            PdBasis::Other(reason) => reason.clone(),
+        }
+    }
+
+    /// Parse a lyric line: spaces split words, `-` splits a word into syllables.
+    pub fn parse_line(s: &str) -> Line {
+        let mut syllables = Vec::new();
+        for word in s.split_whitespace() {
+            let mut parts = word.split('-');
+            if let Some(first) = parts.next() {
+                syllables.push(Syllable::word(first));
+            }
+            for part in parts {
+                syllables.push(Syllable::cont(part));
+            }
+        }
+        Line { syllables }
+    }
+
+    /// Display a lyric line: words joined by spaces, syllables by `-`.
+    pub fn display_line(line: &Line) -> String {
+        let mut s = String::new();
+        for syllable in &line.syllables {
+            if syllable.starts_word {
+                if !s.is_empty() {
+                    s.push(' ');
+                }
+            } else {
+                s.push('-');
+            }
+            s.push_str(&syllable.text);
+        }
+        s
     }
 }
 

@@ -7,7 +7,7 @@
 //!   composes the seed booklet and renders the whole `\book` to one PDF —
 //!   proving EPIC-05/09 source compiles under the installed LilyPond.
 
-use hymn_kernel::codec::yaml;
+use hymn_kernel::codec::Yaml;
 use hymn_kernel::engrave::{BookOptions, EngraveOptions, book, engrave};
 use hymn_kernel::hymn::{Hymn, HymnId, PairingRecord, pair};
 use hymn_kernel::hymnal::compose;
@@ -57,10 +57,10 @@ fn lookup<'a>(table: &'a [(&str, &str)], id: &str) -> Result<&'a str, String> {
 
 /// Realize a pairing record into a `Hymn` by loading the three aggregates it names.
 fn realize(record: &PairingRecord) -> Result<Hymn, Box<dyn std::error::Error>> {
-    let text = yaml::text_from_str(lookup(TEXTS, record.text.as_str())?)?;
-    let tune = yaml::tune_from_str(lookup(TUNES, record.tune.as_str())?)?;
+    let text = Yaml::text_from_str(lookup(TEXTS, record.text.as_str())?)?;
+    let tune = Yaml::tune_from_str(lookup(TUNES, record.tune.as_str())?)?;
     let arrangement =
-        yaml::arrangement_from_str(lookup(ARRANGEMENTS, record.arrangement.as_str())?)?;
+        Yaml::arrangement_from_str(lookup(ARRANGEMENTS, record.arrangement.as_str())?)?;
     Ok(pair(
         record.id.clone(),
         text,
@@ -73,7 +73,7 @@ fn realize(record: &PairingRecord) -> Result<Hymn, Box<dyn std::error::Error>> {
 fn all_pairings() -> Result<Vec<PairingRecord>, Box<dyn std::error::Error>> {
     PAIRINGS
         .iter()
-        .map(|p| Ok(yaml::pairing_from_str(p)?))
+        .map(|p| Ok(Yaml::pairing_from_str(p)?))
         .collect()
 }
 
@@ -128,7 +128,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn render_book(lilypond: &Lilypond, out_dir: &str) -> Result<(), Box<dyn std::error::Error>> {
-    let plan = yaml::hymnal_plan_from_str(BOOKLET)?;
+    let plan = Yaml::hymnal_plan_from_str(BOOKLET)?;
     // Realize exactly the hymns the plan names.
     let wanted: Vec<HymnId> = plan.sections.iter().flat_map(|s| s.hymns.clone()).collect();
     let mut hymns = Vec::new();

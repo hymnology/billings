@@ -1,20 +1,20 @@
 //! The **authoring schema structs** and their conversions to/from the domain
 //! aggregates. serde derives live here and nowhere else, so the domain types
 //! stay free of serialization concerns; the schema can evolve without touching
-//! them. Every conversion is total and returns a `String` message on failure
-//! (the codec wraps it into `CodecError`).
+//! them. Each `*Form` carries its own conversion pair: `to_domain(&self)`
+//! (fallible where the schema can hold bad data; a `String` message on failure,
+//! which the codec wraps into `CodecError`) and `from_domain(&T)` (total).
 //!
 //! Keys are kebab-case; scalar grammar (pitches, durations, meters, …) is the
 //! `FromStr`/token layer, reused, not re-derived.
 
 use serde::{Deserialize, Serialize};
 
-use crate::common::{Credit, CreditRole, PdBasis, Rights, SourceRef, YearRange};
+use crate::common::{Credit, CreditRole, Rights, SourceRef};
 use crate::hymn::{HymnId, PairingPolicy, PairingRecord};
 use crate::hymnal::{HymnalPlan, NumberingPlan, SectionPlan, XrefPolicy};
 use crate::text::{
-    HymnText, Language, Line, Refrain, ScriptureRef, Stanza, Syllable, TextAttribution, TextId,
-    Topic,
+    HymnText, Language, Refrain, ScriptureRef, Stanza, TextAttribution, TextId, Topic,
 };
 use crate::tune::melody::{Event, Melody, Phrase, SlurFlag};
 use crate::tune::{Arrangement, ArrangementId, Tune, TuneId, TuneName, Voice, Voicing};
@@ -25,38 +25,8 @@ use super::tokens::Token;
 type MelodyForm = Vec<Vec<EventForm>>;
 
 // ---------------------------------------------------------------------------
-// Shared value forms: years, people, rights, sources, scripture.
+// Shared value forms: people, rights, sources, scripture.
 // ---------------------------------------------------------------------------
-
-fn parse_years(s: &str) -> Result<YearRange, String> {
-    let s = s.trim();
-    if let Some(start) = s.strip_suffix('-') {
-        return Ok(YearRange {
-            start: start
-                .trim()
-                .parse()
-                .map_err(|_| format!("bad year in '{s}'"))?,
-            end: None,
-        });
-    }
-    match s.split_once('-') {
-        Some((a, b)) => Ok(YearRange {
-            start: a.trim().parse().map_err(|_| format!("bad year in '{s}'"))?,
-            end: Some(b.trim().parse().map_err(|_| format!("bad year in '{s}'"))?),
-        }),
-        None => Ok(YearRange {
-            start: s.parse().map_err(|_| format!("bad year in '{s}'"))?,
-            end: None,
-        }),
-    }
-}
-
-fn display_years(y: &YearRange) -> String {
-    match y.end {
-        Some(end) => format!("{}-{}", y.start, end),
-        None => format!("{}-", y.start),
-    }
-}
 
 #[derive(Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -66,18 +36,20 @@ struct PersonForm {
     years: Option<String>,
 }
 
-fn person_to_credit(p: &PersonForm, role: CreditRole) -> Result<Credit, String> {
-    Ok(Credit {
-        name: p.name.clone(),
-        years: p.years.as_deref().map(parse_years).transpose()?,
-        role,
-    })
-}
+impl PersonForm {
+    fn to_credit(&self, role: CreditRole) -> Result<Credit, String> {
+        Ok(Credit {
+            name: self.name.clone(),
+            years: self.years.as_deref().map(Token::parse_years).transpose()?,
+            role,
+        })
+    }
 
-fn credit_to_person(c: &Credit) -> PersonForm {
-    PersonForm {
-        name: c.name.clone(),
-        years: c.years.map(|y| display_years(&y)),
+    fn from_credit(c: &Credit) -> PersonForm {
+        PersonForm {
+            name: c.name.clone(),
+            years: c.years.map(|y| Token::display_years(&y)),
+        }
     }
 }
 
@@ -90,54 +62,33 @@ struct RightsForm {
     copyright: Option<String>,
 }
 
-fn parse_pd_basis(v: &str) -> Result<PdBasis, String> {
-    let v = v.trim();
-    if let Some(year) = v.strip_prefix("pre-") {
-        Ok(PdBasis::PublishedBefore(
-            year.trim()
-                .parse()
-                .map_err(|_| format!("bad year in 'pre-{year}'"))?,
-        ))
-    } else if v.eq_ignore_ascii_case("dedicated") {
-        Ok(PdBasis::Dedicated)
-    } else {
-        Ok(PdBasis::Other(v.to_owned()))
-    }
-}
-
-fn pd_basis_to_string(b: &PdBasis) -> String {
-    match b {
-        PdBasis::PublishedBefore(year) => format!("pre-{year}"),
-        PdBasis::Dedicated => "dedicated".to_owned(),
-        PdBasis::Other(reason) => reason.clone(),
-    }
-}
-
-fn rights_from_form(f: &RightsForm) -> Result<Rights, String> {
-    match (&f.public_domain, &f.copyright) {
-        (Some(pd), None) => Ok(Rights::PublicDomain {
-            basis: parse_pd_basis(pd)?,
-        }),
-        (None, Some(holder)) => Ok(Rights::Copyrighted {
-            holder: holder.clone(),
-        }),
-        (None, None) => Err("rights needs 'public-domain' or 'copyright'".to_owned()),
-        (Some(_), Some(_)) => {
-            Err("rights cannot be both 'public-domain' and 'copyright'".to_owned())
+impl RightsForm {
+    fn to_domain(&self) -> Result<Rights, String> {
+        match (&self.public_domain, &self.copyright) {
+            (Some(pd), None) => Ok(Rights::PublicDomain {
+                basis: Token::parse_pd_basis(pd)?,
+            }),
+            (None, Some(holder)) => Ok(Rights::Copyrighted {
+                holder: holder.clone(),
+            }),
+            (None, None) => Err("rights needs 'public-domain' or 'copyright'".to_owned()),
+            (Some(_), Some(_)) => {
+                Err("rights cannot be both 'public-domain' and 'copyright'".to_owned())
+            }
         }
     }
-}
 
-fn rights_to_form(r: &Rights) -> RightsForm {
-    match r {
-        Rights::PublicDomain { basis } => RightsForm {
-            public_domain: Some(pd_basis_to_string(basis)),
-            copyright: None,
-        },
-        Rights::Copyrighted { holder } => RightsForm {
-            public_domain: None,
-            copyright: Some(holder.clone()),
-        },
+    fn from_domain(r: &Rights) -> RightsForm {
+        match r {
+            Rights::PublicDomain { basis } => RightsForm {
+                public_domain: Some(Token::display_pd_basis(basis)),
+                copyright: None,
+            },
+            Rights::Copyrighted { holder } => RightsForm {
+                public_domain: None,
+                copyright: Some(holder.clone()),
+            },
+        }
     }
 }
 
@@ -151,19 +102,21 @@ struct SourceForm {
     page: Option<String>,
 }
 
-fn source_from_form(f: &SourceForm) -> SourceRef {
-    SourceRef {
-        collection: f.collection.clone(),
-        year: f.year,
-        page: f.page.clone(),
+impl SourceForm {
+    fn to_domain(&self) -> SourceRef {
+        SourceRef {
+            collection: self.collection.clone(),
+            year: self.year,
+            page: self.page.clone(),
+        }
     }
-}
 
-fn source_to_form(s: &SourceRef) -> SourceForm {
-    SourceForm {
-        collection: s.collection.clone(),
-        year: s.year,
-        page: s.page.clone(),
+    fn from_domain(s: &SourceRef) -> SourceForm {
+        SourceForm {
+            collection: s.collection.clone(),
+            year: s.year,
+            page: s.page.clone(),
+        }
     }
 }
 
@@ -201,72 +154,39 @@ impl AttributionForm {
             && self.composers.is_empty()
             && self.arrangers.is_empty()
     }
-}
 
-fn attribution_from_form(f: &AttributionForm) -> Result<TextAttribution, String> {
-    let mut credits = Vec::new();
-    for (people, role) in [
-        (&f.authors, CreditRole::Author),
-        (&f.translators, CreditRole::Translator),
-        (&f.versifiers, CreditRole::Versifier),
-        (&f.composers, CreditRole::Composer),
-        (&f.arrangers, CreditRole::Arranger),
-    ] {
-        for p in people {
-            credits.push(person_to_credit(p, role)?);
-        }
-    }
-    Ok(TextAttribution { credits })
-}
-
-fn attribution_to_form(a: &TextAttribution) -> AttributionForm {
-    let by = |role: CreditRole| -> Vec<PersonForm> {
-        a.credits
-            .iter()
-            .filter(|c| c.role == role)
-            .map(credit_to_person)
-            .collect()
-    };
-    AttributionForm {
-        authors: by(CreditRole::Author),
-        translators: by(CreditRole::Translator),
-        versifiers: by(CreditRole::Versifier),
-        composers: by(CreditRole::Composer),
-        arrangers: by(CreditRole::Arranger),
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Lines: one string per line, `-` marks syllable breaks, spaces mark words.
-// ---------------------------------------------------------------------------
-
-fn line_from_string(s: &str) -> Line {
-    let mut syllables = Vec::new();
-    for word in s.split_whitespace() {
-        let mut parts = word.split('-');
-        if let Some(first) = parts.next() {
-            syllables.push(Syllable::word(first));
-        }
-        for part in parts {
-            syllables.push(Syllable::cont(part));
-        }
-    }
-    Line { syllables }
-}
-
-fn line_to_string(line: &Line) -> String {
-    let mut s = String::new();
-    for syllable in &line.syllables {
-        if syllable.starts_word {
-            if !s.is_empty() {
-                s.push(' ');
+    fn to_domain(&self) -> Result<TextAttribution, String> {
+        let mut credits = Vec::new();
+        for (people, role) in [
+            (&self.authors, CreditRole::Author),
+            (&self.translators, CreditRole::Translator),
+            (&self.versifiers, CreditRole::Versifier),
+            (&self.composers, CreditRole::Composer),
+            (&self.arrangers, CreditRole::Arranger),
+        ] {
+            for p in people {
+                credits.push(p.to_credit(role)?);
             }
-        } else {
-            s.push('-');
         }
-        s.push_str(&syllable.text);
+        Ok(TextAttribution { credits })
     }
-    s
+
+    fn from_domain(a: &TextAttribution) -> AttributionForm {
+        let by = |role: CreditRole| -> Vec<PersonForm> {
+            a.credits
+                .iter()
+                .filter(|c| c.role == role)
+                .map(PersonForm::from_credit)
+                .collect()
+        };
+        AttributionForm {
+            authors: by(CreditRole::Author),
+            translators: by(CreditRole::Translator),
+            versifiers: by(CreditRole::Versifier),
+            composers: by(CreditRole::Composer),
+            arrangers: by(CreditRole::Arranger),
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -282,11 +202,11 @@ enum SlurForm {
     Continue,
 }
 
-fn is_false(b: &bool) -> bool {
-    !*b
-}
-fn slur_is_none(s: &SlurForm) -> bool {
-    *s == SlurForm::None
+impl SlurForm {
+    /// serde `skip_serializing_if` predicate.
+    fn is_none(&self) -> bool {
+        *self == SlurForm::None
+    }
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -298,87 +218,98 @@ struct EventForm {
     rest: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     dur: Option<String>,
-    #[serde(default, skip_serializing_if = "is_false")]
+    #[serde(default, skip_serializing_if = "EventForm::is_false")]
     tie: bool,
-    #[serde(default, skip_serializing_if = "slur_is_none")]
+    #[serde(default, skip_serializing_if = "SlurForm::is_none")]
     slur: SlurForm,
-    #[serde(default, skip_serializing_if = "is_false")]
+    #[serde(default, skip_serializing_if = "EventForm::is_false")]
     fermata: bool,
 }
 
-fn event_from_form(f: &EventForm) -> Result<Event, String> {
-    match (&f.pitch, &f.rest) {
-        (Some(pitch), None) => {
-            let dur = f.dur.as_deref().ok_or("note needs a 'dur'")?;
-            Ok(Event::Note {
-                pitch: Token::parse_pitch(pitch)?,
-                dur: Token::parse_dur(dur)?,
-                tie: f.tie,
-                slur: match f.slur {
-                    SlurForm::None => SlurFlag::None,
-                    SlurForm::Start => SlurFlag::Start,
-                    SlurForm::Continue => SlurFlag::Continue,
-                },
-                fermata: f.fermata,
-            })
-        }
-        (None, Some(rest)) => {
-            if f.dur.is_some() || f.tie || f.slur != SlurForm::None || f.fermata {
-                return Err("a rest carries only a duration".to_owned());
+impl EventForm {
+    /// serde `skip_serializing_if` predicate.
+    fn is_false(b: &bool) -> bool {
+        !*b
+    }
+
+    fn to_domain(&self) -> Result<Event, String> {
+        match (&self.pitch, &self.rest) {
+            (Some(pitch), None) => {
+                let dur = self.dur.as_deref().ok_or("note needs a 'dur'")?;
+                Ok(Event::Note {
+                    pitch: Token::parse_pitch(pitch)?,
+                    dur: Token::parse_dur(dur)?,
+                    tie: self.tie,
+                    slur: match self.slur {
+                        SlurForm::None => SlurFlag::None,
+                        SlurForm::Start => SlurFlag::Start,
+                        SlurForm::Continue => SlurFlag::Continue,
+                    },
+                    fermata: self.fermata,
+                })
             }
-            Ok(Event::Rest {
-                dur: Token::parse_dur(rest)?,
-            })
+            (None, Some(rest)) => {
+                if self.dur.is_some() || self.tie || self.slur != SlurForm::None || self.fermata {
+                    return Err("a rest carries only a duration".to_owned());
+                }
+                Ok(Event::Rest {
+                    dur: Token::parse_dur(rest)?,
+                })
+            }
+            (Some(_), Some(_)) => {
+                Err("an event is either a 'pitch' or a 'rest', not both".to_owned())
+            }
+            (None, None) => Err("an event needs a 'pitch' or a 'rest'".to_owned()),
         }
-        (Some(_), Some(_)) => Err("an event is either a 'pitch' or a 'rest', not both".to_owned()),
-        (None, None) => Err("an event needs a 'pitch' or a 'rest'".to_owned()),
     }
-}
 
-fn event_to_form(e: &Event) -> EventForm {
-    match e {
-        Event::Note {
-            pitch,
-            dur,
-            tie,
-            slur,
-            fermata,
-        } => EventForm {
-            pitch: Some(Token::display_pitch(pitch)),
-            rest: None,
-            dur: Some(Token::display_dur(dur)),
-            tie: *tie,
-            slur: match slur {
-                SlurFlag::None => SlurForm::None,
-                SlurFlag::Start => SlurForm::Start,
-                SlurFlag::Continue => SlurForm::Continue,
+    fn from_domain(e: &Event) -> EventForm {
+        match e {
+            Event::Note {
+                pitch,
+                dur,
+                tie,
+                slur,
+                fermata,
+            } => EventForm {
+                pitch: Some(Token::display_pitch(pitch)),
+                rest: None,
+                dur: Some(Token::display_dur(dur)),
+                tie: *tie,
+                slur: match slur {
+                    SlurFlag::None => SlurForm::None,
+                    SlurFlag::Start => SlurForm::Start,
+                    SlurFlag::Continue => SlurForm::Continue,
+                },
+                fermata: *fermata,
             },
-            fermata: *fermata,
-        },
-        Event::Rest { dur } => EventForm {
-            rest: Some(Token::display_dur(dur)),
-            ..Default::default()
-        },
+            Event::Rest { dur } => EventForm {
+                rest: Some(Token::display_dur(dur)),
+                ..Default::default()
+            },
+        }
     }
-}
 
-fn melody_from_form(phrases: &MelodyForm) -> Result<Melody, String> {
-    let mut out = Vec::with_capacity(phrases.len());
-    for phrase in phrases {
-        let events = phrase
+    /// A melody's phrases of event forms, to the domain.
+    fn melody_to_domain(phrases: &MelodyForm) -> Result<Melody, String> {
+        let mut out = Vec::with_capacity(phrases.len());
+        for phrase in phrases {
+            let events = phrase
+                .iter()
+                .map(EventForm::to_domain)
+                .collect::<Result<Vec<_>, _>>()?;
+            out.push(Phrase::new(events));
+        }
+        Ok(Melody::new(out))
+    }
+
+    /// A domain melody, to phrases of event forms.
+    fn melody_from_domain(m: &Melody) -> MelodyForm {
+        m.phrases
             .iter()
-            .map(event_from_form)
-            .collect::<Result<Vec<_>, _>>()?;
-        out.push(Phrase::new(events));
+            .map(|p| p.events.iter().map(EventForm::from_domain).collect())
+            .collect()
     }
-    Ok(Melody::new(out))
-}
-
-fn melody_to_form(m: &Melody) -> MelodyForm {
-    m.phrases
-        .iter()
-        .map(|p| p.events.iter().map(event_to_form).collect())
-        .collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -398,33 +329,35 @@ struct VoicesForm {
     bass: Option<MelodyForm>,
 }
 
-fn voicing_from_form(f: &VoicesForm) -> Result<Voicing, String> {
-    let mut voicing = Voicing::new();
-    for (part, voice) in [
-        (&f.soprano, Voice::Soprano),
-        (&f.alto, Voice::Alto),
-        (&f.tenor, Voice::Tenor),
-        (&f.bass, Voice::Bass),
-    ] {
-        if let Some(phrases) = part {
-            voicing = voicing.with(voice, melody_from_form(phrases)?);
+impl VoicesForm {
+    fn to_domain(&self) -> Result<Voicing, String> {
+        let mut voicing = Voicing::new();
+        for (part, voice) in [
+            (&self.soprano, Voice::Soprano),
+            (&self.alto, Voice::Alto),
+            (&self.tenor, Voice::Tenor),
+            (&self.bass, Voice::Bass),
+        ] {
+            if let Some(phrases) = part {
+                voicing = voicing.with(voice, EventForm::melody_to_domain(phrases)?);
+            }
         }
+        Ok(voicing)
     }
-    Ok(voicing)
-}
 
-fn voicing_to_form(v: &Voicing) -> VoicesForm {
-    let mut form = VoicesForm::default();
-    for (voice, melody) in v.iter() {
-        let m = Some(melody_to_form(melody));
-        match voice {
-            Voice::Soprano => form.soprano = m,
-            Voice::Alto => form.alto = m,
-            Voice::Tenor => form.tenor = m,
-            Voice::Bass => form.bass = m,
+    fn from_domain(v: &Voicing) -> VoicesForm {
+        let mut form = VoicesForm::default();
+        for (voice, melody) in v.iter() {
+            let m = Some(EventForm::melody_from_domain(melody));
+            match voice {
+                Voice::Soprano => form.soprano = m,
+                Voice::Alto => form.alto = m,
+                Voice::Tenor => form.tenor = m,
+                Voice::Bass => form.bass = m,
+            }
         }
+        form
     }
-    form
 }
 
 // ---------------------------------------------------------------------------
@@ -454,69 +387,71 @@ pub(crate) struct TextForm {
     rights: RightsForm,
 }
 
-pub(crate) fn text_from_form(f: &TextForm) -> Result<HymnText, String> {
-    Ok(HymnText {
-        id: TextId::new(&f.id).map_err(|e| format!("bad text id '{}': {e:?}", f.id))?,
-        incipit: f.incipit.clone(),
-        title: f.title.clone(),
-        language: Language::new(&f.language),
-        meter: f
-            .meter
-            .parse()
-            .map_err(|e| format!("bad meter '{}': {e:?}", f.meter))?,
-        stanzas: f
-            .stanzas
-            .iter()
-            .map(|lines| Stanza {
-                lines: lines.iter().map(|l| line_from_string(l)).collect(),
-            })
-            .collect(),
-        refrain: f.refrain.as_ref().map(|lines| Refrain {
-            lines: lines.iter().map(|l| line_from_string(l)).collect(),
-        }),
-        attribution: attribution_from_form(&f.attribution)?,
-        origin: f.origin.iter().map(source_from_form).collect(),
-        topics: f.topics.iter().map(|t| Topic(t.clone())).collect(),
-        scripture: f
-            .scripture
-            .iter()
-            .map(|s| ScriptureRef {
-                book: s.book.clone(),
-                verses: s.verses.clone(),
-            })
-            .collect(),
-        rights: rights_from_form(&f.rights)?,
-    })
-}
+impl TextForm {
+    pub(crate) fn to_domain(&self) -> Result<HymnText, String> {
+        Ok(HymnText {
+            id: TextId::new(&self.id).map_err(|e| format!("bad text id '{}': {e:?}", self.id))?,
+            incipit: self.incipit.clone(),
+            title: self.title.clone(),
+            language: Language::new(&self.language),
+            meter: self
+                .meter
+                .parse()
+                .map_err(|e| format!("bad meter '{}': {e:?}", self.meter))?,
+            stanzas: self
+                .stanzas
+                .iter()
+                .map(|lines| Stanza {
+                    lines: lines.iter().map(|l| Token::parse_line(l)).collect(),
+                })
+                .collect(),
+            refrain: self.refrain.as_ref().map(|lines| Refrain {
+                lines: lines.iter().map(|l| Token::parse_line(l)).collect(),
+            }),
+            attribution: self.attribution.to_domain()?,
+            origin: self.origin.iter().map(SourceForm::to_domain).collect(),
+            topics: self.topics.iter().map(|t| Topic(t.clone())).collect(),
+            scripture: self
+                .scripture
+                .iter()
+                .map(|s| ScriptureRef {
+                    book: s.book.clone(),
+                    verses: s.verses.clone(),
+                })
+                .collect(),
+            rights: self.rights.to_domain()?,
+        })
+    }
 
-pub(crate) fn text_to_form(t: &HymnText) -> TextForm {
-    TextForm {
-        id: t.id.to_string(),
-        incipit: t.incipit.clone(),
-        title: t.title.clone(),
-        language: t.language.to_string(),
-        meter: t.meter.to_string(),
-        stanzas: t
-            .stanzas
-            .iter()
-            .map(|s| s.lines.iter().map(line_to_string).collect())
-            .collect(),
-        refrain: t
-            .refrain
-            .as_ref()
-            .map(|r| r.lines.iter().map(line_to_string).collect()),
-        attribution: attribution_to_form(&t.attribution),
-        origin: t.origin.iter().map(source_to_form).collect(),
-        topics: t.topics.iter().map(|t| t.0.clone()).collect(),
-        scripture: t
-            .scripture
-            .iter()
-            .map(|s| ScriptureForm {
-                book: s.book.clone(),
-                verses: s.verses.clone(),
-            })
-            .collect(),
-        rights: rights_to_form(&t.rights),
+    pub(crate) fn from_domain(t: &HymnText) -> TextForm {
+        TextForm {
+            id: t.id.to_string(),
+            incipit: t.incipit.clone(),
+            title: t.title.clone(),
+            language: t.language.to_string(),
+            meter: t.meter.to_string(),
+            stanzas: t
+                .stanzas
+                .iter()
+                .map(|s| s.lines.iter().map(Token::display_line).collect())
+                .collect(),
+            refrain: t
+                .refrain
+                .as_ref()
+                .map(|r| r.lines.iter().map(Token::display_line).collect()),
+            attribution: AttributionForm::from_domain(&t.attribution),
+            origin: t.origin.iter().map(SourceForm::from_domain).collect(),
+            topics: t.topics.iter().map(|t| t.0.clone()).collect(),
+            scripture: t
+                .scripture
+                .iter()
+                .map(|s| ScriptureForm {
+                    book: s.book.clone(),
+                    verses: s.verses.clone(),
+                })
+                .collect(),
+            rights: RightsForm::from_domain(&t.rights),
+        }
     }
 }
 
@@ -537,29 +472,31 @@ pub(crate) struct TuneForm {
     rights: RightsForm,
 }
 
-pub(crate) fn tune_from_form(f: &TuneForm) -> Result<Tune, String> {
-    Ok(Tune {
-        id: TuneId::new(&f.id).map_err(|e| format!("bad tune id '{}': {e:?}", f.id))?,
-        name: TuneName::new(f.name.clone()),
-        melody: melody_from_form(&f.melody)?,
-        composer: f
-            .composer
-            .iter()
-            .map(|p| person_to_credit(p, CreditRole::Composer))
-            .collect::<Result<_, _>>()?,
-        origin: f.origin.iter().map(source_from_form).collect(),
-        rights: rights_from_form(&f.rights)?,
-    })
-}
+impl TuneForm {
+    pub(crate) fn to_domain(&self) -> Result<Tune, String> {
+        Ok(Tune {
+            id: TuneId::new(&self.id).map_err(|e| format!("bad tune id '{}': {e:?}", self.id))?,
+            name: TuneName::new(self.name.clone()),
+            melody: EventForm::melody_to_domain(&self.melody)?,
+            composer: self
+                .composer
+                .iter()
+                .map(|p| p.to_credit(CreditRole::Composer))
+                .collect::<Result<_, _>>()?,
+            origin: self.origin.iter().map(SourceForm::to_domain).collect(),
+            rights: self.rights.to_domain()?,
+        })
+    }
 
-pub(crate) fn tune_to_form(t: &Tune) -> TuneForm {
-    TuneForm {
-        id: t.id.to_string(),
-        name: t.name.to_string(),
-        melody: melody_to_form(&t.melody),
-        composer: t.composer.iter().map(credit_to_person).collect(),
-        origin: t.origin.iter().map(source_to_form).collect(),
-        rights: rights_to_form(&t.rights),
+    pub(crate) fn from_domain(t: &Tune) -> TuneForm {
+        TuneForm {
+            id: t.id.to_string(),
+            name: t.name.to_string(),
+            melody: EventForm::melody_from_domain(&t.melody),
+            composer: t.composer.iter().map(PersonForm::from_credit).collect(),
+            origin: t.origin.iter().map(SourceForm::from_domain).collect(),
+            rights: RightsForm::from_domain(&t.rights),
+        }
     }
 }
 
@@ -580,32 +517,35 @@ pub(crate) struct ArrangementForm {
     rights: RightsForm,
 }
 
-pub(crate) fn arrangement_from_form(f: &ArrangementForm) -> Result<Arrangement, String> {
-    Ok(Arrangement {
-        id: ArrangementId::new(&f.id)
-            .map_err(|e| format!("bad arrangement id '{}': {e:?}", f.id))?,
-        tune: TuneId::new(&f.tune).map_err(|e| format!("bad tune id '{}': {e:?}", f.tune))?,
-        key: Token::parse_key(&f.key)?,
-        time: Token::parse_time_sig(&f.time)?,
-        voices: voicing_from_form(&f.voices)?,
-        arranger: f
-            .arranger
-            .iter()
-            .map(|p| person_to_credit(p, CreditRole::Arranger))
-            .collect::<Result<_, _>>()?,
-        rights: rights_from_form(&f.rights)?,
-    })
-}
+impl ArrangementForm {
+    pub(crate) fn to_domain(&self) -> Result<Arrangement, String> {
+        Ok(Arrangement {
+            id: ArrangementId::new(&self.id)
+                .map_err(|e| format!("bad arrangement id '{}': {e:?}", self.id))?,
+            tune: TuneId::new(&self.tune)
+                .map_err(|e| format!("bad tune id '{}': {e:?}", self.tune))?,
+            key: Token::parse_key(&self.key)?,
+            time: Token::parse_time_sig(&self.time)?,
+            voices: self.voices.to_domain()?,
+            arranger: self
+                .arranger
+                .iter()
+                .map(|p| p.to_credit(CreditRole::Arranger))
+                .collect::<Result<_, _>>()?,
+            rights: self.rights.to_domain()?,
+        })
+    }
 
-pub(crate) fn arrangement_to_form(a: &Arrangement) -> ArrangementForm {
-    ArrangementForm {
-        id: a.id.to_string(),
-        tune: a.tune.to_string(),
-        key: Token::display_key(&a.key),
-        time: Token::display_time_sig(&a.time),
-        voices: voicing_to_form(&a.voices),
-        arranger: a.arranger.iter().map(credit_to_person).collect(),
-        rights: rights_to_form(&a.rights),
+    pub(crate) fn from_domain(a: &Arrangement) -> ArrangementForm {
+        ArrangementForm {
+            id: a.id.to_string(),
+            tune: a.tune.to_string(),
+            key: Token::display_key(&a.key),
+            time: Token::display_time_sig(&a.time),
+            voices: VoicesForm::from_domain(&a.voices),
+            arranger: a.arranger.iter().map(PersonForm::from_credit).collect(),
+            rights: RightsForm::from_domain(&a.rights),
+        }
     }
 }
 
@@ -634,34 +574,38 @@ pub(crate) struct PairingForm {
     policy: PolicyForm,
 }
 
-pub(crate) fn pairing_from_form(f: &PairingForm) -> Result<PairingRecord, String> {
-    Ok(PairingRecord {
-        id: HymnId::new(&f.id).map_err(|e| format!("bad hymn id '{}': {e:?}", f.id))?,
-        text: TextId::new(&f.text).map_err(|e| format!("bad text id '{}': {e:?}", f.text))?,
-        tune: TuneId::new(&f.tune).map_err(|e| format!("bad tune id '{}': {e:?}", f.tune))?,
-        arrangement: ArrangementId::new(&f.arrangement)
-            .map_err(|e| format!("bad arrangement id '{}': {e:?}", f.arrangement))?,
-        policy: match &f.policy {
-            PolicyForm::Strict => PairingPolicy::Strict,
-            PolicyForm::Force { reason } => PairingPolicy::Force {
-                reason: reason.clone(),
+impl PairingForm {
+    pub(crate) fn to_domain(&self) -> Result<PairingRecord, String> {
+        Ok(PairingRecord {
+            id: HymnId::new(&self.id).map_err(|e| format!("bad hymn id '{}': {e:?}", self.id))?,
+            text: TextId::new(&self.text)
+                .map_err(|e| format!("bad text id '{}': {e:?}", self.text))?,
+            tune: TuneId::new(&self.tune)
+                .map_err(|e| format!("bad tune id '{}': {e:?}", self.tune))?,
+            arrangement: ArrangementId::new(&self.arrangement)
+                .map_err(|e| format!("bad arrangement id '{}': {e:?}", self.arrangement))?,
+            policy: match &self.policy {
+                PolicyForm::Strict => PairingPolicy::Strict,
+                PolicyForm::Force { reason } => PairingPolicy::Force {
+                    reason: reason.clone(),
+                },
             },
-        },
-    })
-}
+        })
+    }
 
-pub(crate) fn pairing_to_form(p: &PairingRecord) -> PairingForm {
-    PairingForm {
-        id: p.id.to_string(),
-        text: p.text.to_string(),
-        tune: p.tune.to_string(),
-        arrangement: p.arrangement.to_string(),
-        policy: match &p.policy {
-            PairingPolicy::Strict => PolicyForm::Strict,
-            PairingPolicy::Force { reason } => PolicyForm::Force {
-                reason: reason.clone(),
+    pub(crate) fn from_domain(p: &PairingRecord) -> PairingForm {
+        PairingForm {
+            id: p.id.to_string(),
+            text: p.text.to_string(),
+            tune: p.tune.to_string(),
+            arrangement: p.arrangement.to_string(),
+            policy: match &p.policy {
+                PairingPolicy::Strict => PolicyForm::Strict,
+                PairingPolicy::Force { reason } => PolicyForm::Force {
+                    reason: reason.clone(),
+                },
             },
-        },
+        }
     }
 }
 
@@ -702,52 +646,58 @@ pub(crate) struct HymnalPlanForm {
     cross_reference: XrefForm,
 }
 
-pub(crate) fn hymnal_plan_from_form(f: &HymnalPlanForm) -> Result<HymnalPlan, String> {
-    let mut sections = Vec::with_capacity(f.sections.len());
-    for s in &f.sections {
-        let mut hymns = Vec::with_capacity(s.hymns.len());
-        for h in &s.hymns {
-            hymns.push(HymnId::new(h).map_err(|e| format!("bad hymn id '{h}': {e:?}"))?);
-        }
-        sections.push(SectionPlan {
-            name: s.name.clone(),
-            hymns,
-        });
-    }
-    Ok(HymnalPlan {
-        title: f.title.clone(),
-        sections,
-        numbering: match &f.numbering {
-            NumberingForm::Sequential(n) => NumberingPlan::Sequential { start: *n },
-            NumberingForm::SectionBlocks(v) => NumberingPlan::SectionBlocks { starts: v.clone() },
-            NumberingForm::PreserveSource => NumberingPlan::PreserveSource,
-        },
-        cross_reference: match f.cross_reference {
-            XrefForm::Omit => XrefPolicy::Omit,
-            XrefForm::CrossReference => XrefPolicy::CrossReference,
-        },
-    })
-}
-
-pub(crate) fn hymnal_plan_to_form(p: &HymnalPlan) -> HymnalPlanForm {
-    HymnalPlanForm {
-        title: p.title.clone(),
-        sections: p
-            .sections
-            .iter()
-            .map(|s| SectionForm {
+impl HymnalPlanForm {
+    pub(crate) fn to_domain(&self) -> Result<HymnalPlan, String> {
+        let mut sections = Vec::with_capacity(self.sections.len());
+        for s in &self.sections {
+            let mut hymns = Vec::with_capacity(s.hymns.len());
+            for h in &s.hymns {
+                hymns.push(HymnId::new(h).map_err(|e| format!("bad hymn id '{h}': {e:?}"))?);
+            }
+            sections.push(SectionPlan {
                 name: s.name.clone(),
-                hymns: s.hymns.iter().map(ToString::to_string).collect(),
-            })
-            .collect(),
-        numbering: match &p.numbering {
-            NumberingPlan::Sequential { start } => NumberingForm::Sequential(*start),
-            NumberingPlan::SectionBlocks { starts } => NumberingForm::SectionBlocks(starts.clone()),
-            NumberingPlan::PreserveSource => NumberingForm::PreserveSource,
-        },
-        cross_reference: match p.cross_reference {
-            XrefPolicy::Omit => XrefForm::Omit,
-            XrefPolicy::CrossReference => XrefForm::CrossReference,
-        },
+                hymns,
+            });
+        }
+        Ok(HymnalPlan {
+            title: self.title.clone(),
+            sections,
+            numbering: match &self.numbering {
+                NumberingForm::Sequential(n) => NumberingPlan::Sequential { start: *n },
+                NumberingForm::SectionBlocks(v) => {
+                    NumberingPlan::SectionBlocks { starts: v.clone() }
+                }
+                NumberingForm::PreserveSource => NumberingPlan::PreserveSource,
+            },
+            cross_reference: match self.cross_reference {
+                XrefForm::Omit => XrefPolicy::Omit,
+                XrefForm::CrossReference => XrefPolicy::CrossReference,
+            },
+        })
+    }
+
+    pub(crate) fn from_domain(p: &HymnalPlan) -> HymnalPlanForm {
+        HymnalPlanForm {
+            title: p.title.clone(),
+            sections: p
+                .sections
+                .iter()
+                .map(|s| SectionForm {
+                    name: s.name.clone(),
+                    hymns: s.hymns.iter().map(ToString::to_string).collect(),
+                })
+                .collect(),
+            numbering: match &p.numbering {
+                NumberingPlan::Sequential { start } => NumberingForm::Sequential(*start),
+                NumberingPlan::SectionBlocks { starts } => {
+                    NumberingForm::SectionBlocks(starts.clone())
+                }
+                NumberingPlan::PreserveSource => NumberingForm::PreserveSource,
+            },
+            cross_reference: match p.cross_reference {
+                XrefPolicy::Omit => XrefForm::Omit,
+                XrefPolicy::CrossReference => XrefForm::CrossReference,
+            },
+        }
     }
 }
