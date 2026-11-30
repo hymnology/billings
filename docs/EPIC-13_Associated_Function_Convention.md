@@ -66,10 +66,10 @@ must *not* make a passing test fail.
 | `classify/{texture,matching}.rs` | methods on texture / tune types | ✅ Done (Phase 4) |
 | `hymn/{compat,alignment,mod}.rs` | methods on the pairing aggregate | ✅ Done (Phase 4) |
 | `hymnal/{mod,indices}.rs` (compose/index) | methods on `HymnalPlan` / `Hymnal` | ✅ Done (Phase 4) |
-| `tune/fixtures.rs`, `text/fixtures.rs` | associated ctors on `Tune` / `HymnText` | Planned |
-| private helpers (`gcd64`, `fnv1a`, …) | nested / assoc const fns | Planned |
+| `tune/fixtures.rs`, `text/fixtures.rs` | associated ctors on `Tune` / `HymnText` | ✅ Done (Phase 6) |
+| private helpers (`gcd64`, `fnv1a`, …) | nested / assoc const fns | ✅ Done (Phase 5–6) |
 | `hymn-render` (`diag.rs`, `lib.rs`) | methods on `Diagnostic` / render types | ✅ Done (Phase 5) |
-| convention-guard (lint or check script) | `.claude/skills` or CI | Report-only (Phase 0) |
+| convention-guard (lint or check script) | `.claude/skills` or CI | ✅ Enforcing, `--strict` (Phase 6) |
 
 ---
 
@@ -350,11 +350,21 @@ subsystem to clean and watch the count fall to zero.
 
 ### Phase 6 — Private helpers & guard flip
 
-- [ ] **13.** `gcd64` → assoc. `const fn` on the duration/ratio type; `fnv1a` /
+- [x] **13.** `gcd64` → assoc. `const fn` on the duration/ratio type; `fnv1a` /
   `hash_hex` → assoc. on a cache-key type; `common_prefix_len` → nested fn inside
   its caller or generic assoc. fn.
-- [ ] **14.** Flip `check_no_free_fns.py` to **enforcing** (exit non-zero on any
+- [x] **14.** Flip `check_no_free_fns.py` to **enforcing** (exit non-zero on any
   finding); wire into `Verification` + CI. Baseline count must be **0**.
+  *Done:* fixtures are now `HymnText::amazing_grace()`, `Tune::azmon()`,
+  `Arrangement::azmon_satb()`, … (builders on private `Notes` / `Words`);
+  `Dur::gcd64`, `MeterSignature::of`, `MeterAlias::from_token`,
+  `HymnClass::{join,parse}_dotted`, `TextKey::fold_*`, and private
+  `Melody::{lyric_pitches,final_note}` in `classify/identity.rs`. The
+  `hymn_text_tour` example's helpers are on `Tour`. Every test-module helper
+  is on a test-only `Fixture` type (`#[test]` fns stay free — the harness
+  needs them). New `make no-free-fns` runs the guard's tests and then the
+  guard with `--strict`; it is part of `make purity` and `make ayce`, and CI
+  runs it in a new `conventions` job. Count: **0** in code, **0** in tests.
 
 ### Phase 7 — Docs
 
@@ -432,7 +442,7 @@ cargo test --doc --all-features
 
 # purity + no-free-fn guard both clean
 python3 .claude/skills/domain-kernel/scripts/check_purity.py crates/hymn-kernel
-python3 .claude/skills/domain-kernel/scripts/check_no_free_fns.py crates/hymn-kernel crates/hymn-render
+make no-free-fns   # guard tests + check_no_free_fns.py --strict on both crates
 
 # lints clean, default graph still format-free
 cargo clippy --all-targets --all-features -- -D warnings
