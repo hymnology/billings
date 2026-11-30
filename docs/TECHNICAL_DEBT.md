@@ -15,6 +15,12 @@ mechanical.
 
 There are no `TODO`/`FIXME`/`HACK`/`XXX` markers in source.
 
+**Refreshed 2026-11-29** (after PR #2): still no source markers and no new
+code-comment debt to seed. Note the review above predates EPIC-02–06, 09 and 12
+— it covers only `text/`, roughly a tenth of today's kernel plus `hymn-render`.
+The `CLAUDE.md` no-free-functions rule is tracked as its own refactor EPIC
+([EPIC-13](EPIC-13_Associated_Function_Convention.md)), not duplicated here.
+
 ## Tracked debt
 <!-- Human-authored and code-comment-sourced items. -->
 
