@@ -69,7 +69,7 @@ must *not* make a passing test fail.
 | `tune/fixtures.rs`, `text/fixtures.rs` | associated ctors on `Tune` / `HymnText` | Planned |
 | private helpers (`gcd64`, `fnv1a`, …) | nested / assoc const fns | Planned |
 | `hymn-render` (`diag.rs`, `lib.rs`) | methods on `Diagnostic` / render types | Planned |
-| convention-guard (lint or check script) | `.claude/skills` or CI | Planned |
+| convention-guard (lint or check script) | `.claude/skills` or CI | Report-only (Phase 0) |
 
 ---
 
@@ -270,10 +270,15 @@ subsystem to clean and watch the count fall to zero.
 
 ### Phase 0 — Guard & baseline
 
-- [ ] **0a.** Add `check_no_free_fns.py` (report-only): prints every module-level
+- [x] **0a.** Add `check_no_free_fns.py` (report-only): prints every module-level
   `fn` outside `impl`/`#[cfg(test)]`, with a current baseline count (~90). Target:
   `.claude/skills/domain-kernel/scripts/check_no_free_fns.py`.
-- [ ] **0b.** Confirm `cargo test --all-features` and the render goldens are green
+  *Done:* tests in `test_check_no_free_fns.py` (15). Real baseline is **142**
+  in code + **32** helpers in test code (the ~90 estimate missed examples,
+  `classify/identity.rs`, `classify/code.rs`, `text/meter.rs`, …). Test-code
+  helpers are in scope too (owner's global rule: "test modules follow the same
+  rule"); Phase 6 flips the guard to `--strict`.
+- [x] **0b.** Confirm `cargo test --all-features` and the render goldens are green
   at HEAD — this is the frozen reference the refactor must not disturb.
 
 ### Phase 1 — Token codec (`codec/tokens.rs`)
