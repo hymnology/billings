@@ -25,33 +25,6 @@ macro_rules! lilypond_or_skip {
     };
 }
 
-fn amazing_grace_source(midi: bool) -> LilySource {
-    let text = hymn_kernel::codec::Yaml::text_from_str(TEXT).unwrap();
-    let tune = hymn_kernel::codec::Yaml::tune_from_str(TUNE).unwrap();
-    let arr = hymn_kernel::codec::Yaml::arrangement_from_str(ARR).unwrap();
-    let hymn = Hymn::pair(
-        HymnId::new("amazing-grace-azmon").unwrap(),
-        text,
-        tune,
-        arr,
-        PairingPolicy::Strict,
-    )
-    .unwrap();
-    Lily::engrave(
-        &hymn,
-        &EngraveOptions {
-            midi,
-            ..Default::default()
-        },
-    )
-}
-
-fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("hymn-render-it-{name}"));
-    let _ = std::fs::remove_dir_all(&dir);
-    dir
-}
-
 #[test]
 fn renders_a_nonempty_pdf() {
     // NOTE: uncached LilyPond PDF bytes are *not* reproducible — cairo embeds a
@@ -59,8 +32,8 @@ fn renders_a_nonempty_pdf() {
     // stability is provided by the cache, proved in `second_render_is_a_cache_hit`;
     // the underlying determinism is EPIC-05's LilySource, tested there.
     let ly = lilypond_or_skip!();
-    let src = amazing_grace_source(false);
-    let out = scratch("pdf");
+    let src = Fixture::amazing_grace_source(false);
+    let out = Fixture::scratch("pdf");
     let req = RenderRequest {
         formats: Formats::PDF,
         out_dir: out.clone(),
@@ -86,8 +59,8 @@ fn renders_a_nonempty_pdf() {
 #[test]
 fn midi_variant_yields_a_midi_artifact() {
     let ly = lilypond_or_skip!();
-    let src = amazing_grace_source(true);
-    let out = scratch("midi");
+    let src = Fixture::amazing_grace_source(true);
+    let out = Fixture::scratch("midi");
     let req = RenderRequest {
         formats: Formats::PDF | Formats::MIDI,
         out_dir: out.clone(),
@@ -110,9 +83,9 @@ fn midi_variant_yields_a_midi_artifact() {
 #[test]
 fn second_render_is_a_cache_hit() {
     let ly = lilypond_or_skip!();
-    let src = amazing_grace_source(false);
-    let out = scratch("cache-out");
-    let cache = scratch("cache-store");
+    let src = Fixture::amazing_grace_source(false);
+    let out = Fixture::scratch("cache-out");
+    let cache = Fixture::scratch("cache-store");
     let req = RenderRequest {
         formats: Formats::PDF,
         out_dir: out.clone(),
@@ -134,7 +107,7 @@ fn broken_source_yields_located_diagnostics() {
     let ly = lilypond_or_skip!();
     // A deliberately broken document: an undefined command on line 2.
     let src = LilySource::from_raw("\\version \"2.24.0\"\n\\thisIsNotACommand\n");
-    let out = scratch("broken");
+    let out = Fixture::scratch("broken");
     let req = RenderRequest {
         formats: Formats::PDF,
         out_dir: out.clone(),
@@ -156,4 +129,36 @@ fn broken_source_yields_located_diagnostics() {
         other => panic!("expected a Compile error, got {other:?}"),
     }
     let _ = std::fs::remove_dir_all(&out);
+}
+
+/// Shared setup for these integration tests.
+struct Fixture;
+
+impl Fixture {
+    fn amazing_grace_source(midi: bool) -> LilySource {
+        let text = hymn_kernel::codec::Yaml::text_from_str(TEXT).unwrap();
+        let tune = hymn_kernel::codec::Yaml::tune_from_str(TUNE).unwrap();
+        let arr = hymn_kernel::codec::Yaml::arrangement_from_str(ARR).unwrap();
+        let hymn = Hymn::pair(
+            HymnId::new("amazing-grace-azmon").unwrap(),
+            text,
+            tune,
+            arr,
+            PairingPolicy::Strict,
+        )
+        .unwrap();
+        Lily::engrave(
+            &hymn,
+            &EngraveOptions {
+                midi,
+                ..Default::default()
+            },
+        )
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("hymn-render-it-{name}"));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
 }

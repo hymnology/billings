@@ -47,36 +47,6 @@ const PAIRINGS: &[&str] = &[
 ];
 const BOOKLET: &str = include_str!("../../../corpus/hymnals/seed-booklet.yaml");
 
-fn lookup<'a>(table: &'a [(&str, &str)], id: &str) -> Result<&'a str, String> {
-    table
-        .iter()
-        .find(|(k, _)| *k == id)
-        .map(|(_, v)| *v)
-        .ok_or_else(|| format!("corpus is missing '{id}'"))
-}
-
-/// Realize a pairing record into a `Hymn` by loading the three aggregates it names.
-fn realize(record: &PairingRecord) -> Result<Hymn, Box<dyn std::error::Error>> {
-    let text = Yaml::text_from_str(lookup(TEXTS, record.text.as_str())?)?;
-    let tune = Yaml::tune_from_str(lookup(TUNES, record.tune.as_str())?)?;
-    let arrangement =
-        Yaml::arrangement_from_str(lookup(ARRANGEMENTS, record.arrangement.as_str())?)?;
-    Ok(Hymn::pair(
-        record.id.clone(),
-        text,
-        tune,
-        arrangement,
-        record.policy.clone(),
-    )?)
-}
-
-fn all_pairings() -> Result<Vec<PairingRecord>, Box<dyn std::error::Error>> {
-    PAIRINGS
-        .iter()
-        .map(|p| Ok(Yaml::pairing_from_str(p)?))
-        .collect()
-}
-
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1).peekable();
     let book_mode = args.peek().map(String::as_str) == Some("--book");
@@ -93,11 +63,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     if book_mode {
-        return render_book(&lilypond, &out_dir);
+        return SeedCorpus::render_book(&lilypond, &out_dir);
     }
 
-    for record in all_pairings()? {
-        let hymn = realize(&record)?;
+    for record in SeedCorpus::all_pairings()? {
+        let hymn = SeedCorpus::realize(&record)?;
         let source = Lily::engrave(
             &hymn,
             &EngraveOptions {
@@ -127,41 +97,76 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn render_book(lilypond: &Lilypond, out_dir: &str) -> Result<(), Box<dyn std::error::Error>> {
-    let plan = Yaml::hymnal_plan_from_str(BOOKLET)?;
-    // Realize exactly the hymns the plan names.
-    let wanted: Vec<HymnId> = plan.sections.iter().flat_map(|s| s.hymns.clone()).collect();
-    let mut hymns = Vec::new();
-    for record in all_pairings()? {
-        if wanted.contains(&record.id) {
-            hymns.push(realize(&record)?);
-        }
-    }
-    let hymnal = Hymnal::compose(&plan, hymns)?;
-    println!(
-        "Composed \"{}\": {} entr(ies), {} metrical group(s)",
-        hymnal.title,
-        hymnal.entries().count(),
-        hymnal.indices.metrical.len()
-    );
+/// The embedded seed corpus and the steps that realize and render it.
+struct SeedCorpus;
 
-    let source = Lily::book(&hymnal, &BookOptions::default());
-    let rendered = lilypond.render(
-        &source,
-        &RenderRequest {
-            formats: Formats::PDF,
-            out_dir: out_dir.into(),
-            basename: "seed-booklet".to_owned(),
-            cache: None,
-            resolution_dpi: None,
-        },
-    )?;
-    for artifact in &rendered.artifacts {
-        println!(
-            "  {:<5} {}",
-            format!("{:?}", artifact.format),
-            artifact.path.display()
-        );
+impl SeedCorpus {
+    fn lookup<'a>(table: &'a [(&str, &str)], id: &str) -> Result<&'a str, String> {
+        table
+            .iter()
+            .find(|(k, _)| *k == id)
+            .map(|(_, v)| *v)
+            .ok_or_else(|| format!("corpus is missing '{id}'"))
     }
-    Ok(())
+
+    /// Realize a pairing record into a `Hymn` by loading the three aggregates it names.
+    fn realize(record: &PairingRecord) -> Result<Hymn, Box<dyn std::error::Error>> {
+        let text = Yaml::text_from_str(Self::lookup(TEXTS, record.text.as_str())?)?;
+        let tune = Yaml::tune_from_str(Self::lookup(TUNES, record.tune.as_str())?)?;
+        let arrangement =
+            Yaml::arrangement_from_str(Self::lookup(ARRANGEMENTS, record.arrangement.as_str())?)?;
+        Ok(Hymn::pair(
+            record.id.clone(),
+            text,
+            tune,
+            arrangement,
+            record.policy.clone(),
+        )?)
+    }
+
+    fn all_pairings() -> Result<Vec<PairingRecord>, Box<dyn std::error::Error>> {
+        PAIRINGS
+            .iter()
+            .map(|p| Ok(Yaml::pairing_from_str(p)?))
+            .collect()
+    }
+
+    fn render_book(lilypond: &Lilypond, out_dir: &str) -> Result<(), Box<dyn std::error::Error>> {
+        let plan = Yaml::hymnal_plan_from_str(BOOKLET)?;
+        // Realize exactly the hymns the plan names.
+        let wanted: Vec<HymnId> = plan.sections.iter().flat_map(|s| s.hymns.clone()).collect();
+        let mut hymns = Vec::new();
+        for record in Self::all_pairings()? {
+            if wanted.contains(&record.id) {
+                hymns.push(Self::realize(&record)?);
+            }
+        }
+        let hymnal = Hymnal::compose(&plan, hymns)?;
+        println!(
+            "Composed \"{}\": {} entr(ies), {} metrical group(s)",
+            hymnal.title,
+            hymnal.entries().count(),
+            hymnal.indices.metrical.len()
+        );
+
+        let source = Lily::book(&hymnal, &BookOptions::default());
+        let rendered = lilypond.render(
+            &source,
+            &RenderRequest {
+                formats: Formats::PDF,
+                out_dir: out_dir.into(),
+                basename: "seed-booklet".to_owned(),
+                cache: None,
+                resolution_dpi: None,
+            },
+        )?;
+        for artifact in &rendered.artifacts {
+            println!(
+                "  {:<5} {}",
+                format!("{:?}", artifact.format),
+                artifact.path.display()
+            );
+        }
+        Ok(())
+    }
 }

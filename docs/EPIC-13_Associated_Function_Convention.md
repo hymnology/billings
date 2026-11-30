@@ -68,7 +68,7 @@ must *not* make a passing test fail.
 | `hymnal/{mod,indices}.rs` (compose/index) | methods on `HymnalPlan` / `Hymnal` | ✅ Done (Phase 4) |
 | `tune/fixtures.rs`, `text/fixtures.rs` | associated ctors on `Tune` / `HymnText` | Planned |
 | private helpers (`gcd64`, `fnv1a`, …) | nested / assoc const fns | Planned |
-| `hymn-render` (`diag.rs`, `lib.rs`) | methods on `Diagnostic` / render types | Planned |
+| `hymn-render` (`diag.rs`, `lib.rs`) | methods on `Diagnostic` / render types | ✅ Done (Phase 5) |
 | convention-guard (lint or check script) | `.claude/skills` or CI | Report-only (Phase 0) |
 
 ---
@@ -336,10 +336,17 @@ subsystem to clean and watch the count fall to zero.
 
 ### Phase 5 — `hymn-render`
 
-- [ ] **11.** `diag.rs::parse` → `Diagnostic::parse` (or `Diagnostics::parse`);
+- [x] **11.** `diag.rs::parse` → `Diagnostic::parse` (or `Diagnostics::parse`);
   `severity_of`/`parse_line` → private assoc. fns.
-- [ ] **12.** `lib.rs::cache_key`/`requested_formats`/`collect_artifacts` →
+- [x] **12.** `lib.rs::cache_key`/`requested_formats`/`collect_artifacts` →
   methods/assoc. fns on the render request/result types.
+  *Done:* `Diagnostic::parse` / `Diagnostic::parse_line`, `Severity::of`;
+  `req.cache_key(src, version)` (was `cache_key(src, req, version)`),
+  `formats.list()`, `Artifact::collect`, `LilyVersionFound::pinned()`, and a
+  private `Fnv1a` type for `hash` / `hex` (Phase 6's `fnv1a`/`hash_hex` item,
+  done here). The `render_corpus` example's helpers moved onto `SeedCorpus`;
+  the integration tests' helpers onto `Fixture`. `hymn-render` now has no free
+  functions. Guard: 37 → 24 code, 30 → 28 test.
 
 ### Phase 6 — Private helpers & guard flip
 
