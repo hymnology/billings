@@ -15,7 +15,10 @@ use hymn_render::{Formats, Lilypond, RenderRequest};
 
 // The seed corpus, embedded at compile time (kernel stays path-free).
 const TEXTS: &[(&str, &str)] = &[
-    ("amazing-grace", include_str!("../../../corpus/texts/amazing-grace.yaml")),
+    (
+        "amazing-grace",
+        include_str!("../../../corpus/texts/amazing-grace.yaml"),
+    ),
     (
         "while-shepherds-watched",
         include_str!("../../../corpus/texts/while-shepherds-watched.yaml"),
@@ -23,7 +26,10 @@ const TEXTS: &[(&str, &str)] = &[
 ];
 const TUNES: &[(&str, &str)] = &[
     ("azmon", include_str!("../../../corpus/tunes/azmon.yaml")),
-    ("winchester-old", include_str!("../../../corpus/tunes/winchester-old.yaml")),
+    (
+        "winchester-old",
+        include_str!("../../../corpus/tunes/winchester-old.yaml"),
+    ),
 ];
 const ARRANGEMENTS: &[(&str, &str)] = &[
     (
@@ -53,7 +59,8 @@ fn lookup<'a>(table: &'a [(&str, &str)], id: &str) -> Result<&'a str, String> {
 fn realize(record: &PairingRecord) -> Result<Hymn, Box<dyn std::error::Error>> {
     let text = yaml::text_from_str(lookup(TEXTS, record.text.as_str())?)?;
     let tune = yaml::tune_from_str(lookup(TUNES, record.tune.as_str())?)?;
-    let arrangement = yaml::arrangement_from_str(lookup(ARRANGEMENTS, record.arrangement.as_str())?)?;
+    let arrangement =
+        yaml::arrangement_from_str(lookup(ARRANGEMENTS, record.arrangement.as_str())?)?;
     Ok(pair(
         record.id.clone(),
         text,
@@ -79,7 +86,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let out_dir = args.next().unwrap_or_else(|| "corpus-render".to_owned());
 
     let lilypond = Lilypond::discover().map_err(|e| format!("{e}\nInstall LilyPond >= 2.24."))?;
-    println!("Using {} ({})", lilypond.binary().display(), lilypond.version().raw);
+    println!(
+        "Using {} ({})",
+        lilypond.binary().display(),
+        lilypond.version().raw
+    );
 
     if book_mode {
         return render_book(&lilypond, &out_dir);
@@ -87,7 +98,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     for record in all_pairings()? {
         let hymn = realize(&record)?;
-        let source = engrave(&hymn, &EngraveOptions { midi: true, ..Default::default() });
+        let source = engrave(
+            &hymn,
+            &EngraveOptions {
+                midi: true,
+                ..Default::default()
+            },
+        );
         let rendered = lilypond.render(
             &source,
             &RenderRequest {
@@ -99,7 +116,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             },
         )?;
         for artifact in &rendered.artifacts {
-            println!("  {:<5} {}", format!("{:?}", artifact.format), artifact.path.display());
+            println!(
+                "  {:<5} {}",
+                format!("{:?}", artifact.format),
+                artifact.path.display()
+            );
         }
     }
     println!("Rendered {} hymn(s) into {out_dir}/", PAIRINGS.len());
@@ -136,7 +157,11 @@ fn render_book(lilypond: &Lilypond, out_dir: &str) -> Result<(), Box<dyn std::er
         },
     )?;
     for artifact in &rendered.artifacts {
-        println!("  {:<5} {}", format!("{:?}", artifact.format), artifact.path.display());
+        println!(
+            "  {:<5} {}",
+            format!("{:?}", artifact.format),
+            artifact.path.display()
+        );
     }
     Ok(())
 }

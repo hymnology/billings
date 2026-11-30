@@ -117,7 +117,10 @@ fn metrical_index_bookpart(hymnal: &Hymnal) -> String {
         "  \\bookpart {\n    \\header { title = \"Metrical Index\" }\n    \\markup \\column {\n",
     );
     for row in &hymnal.indices.metrical {
-        s.push_str(&format!("      \\line {{ \\bold {} }}\n", quoted(&row.meter)));
+        s.push_str(&format!(
+            "      \\line {{ \\bold {} }}\n",
+            quoted(&row.meter)
+        ));
         for tune in &row.tunes {
             let numbers = tune
                 .numbers

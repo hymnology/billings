@@ -16,14 +16,19 @@ fn render_phrase(phrase: &Phrase) -> String {
     let events = &phrase.events;
     let mut tokens = Vec::with_capacity(events.len());
     for (i, ev) in events.iter().enumerate() {
-        let closes = matches!(ev, Event::Note { slur: SlurFlag::Continue, .. })
-            && !matches!(
-                events.get(i + 1),
-                Some(Event::Note {
-                    slur: SlurFlag::Continue,
-                    ..
-                })
-            );
+        let closes = matches!(
+            ev,
+            Event::Note {
+                slur: SlurFlag::Continue,
+                ..
+            }
+        ) && !matches!(
+            events.get(i + 1),
+            Some(Event::Note {
+                slur: SlurFlag::Continue,
+                ..
+            })
+        );
         tokens.push(pitchname::event(ev, closes));
     }
     tokens.join(" ")

@@ -44,10 +44,7 @@ pub fn header(hymn: &Hymn, opts: &EngraveOptions) -> String {
     }
 
     if let CaptionStyle::TuneAndMeter = opts.caption {
-        fields.push((
-            "meter",
-            format!("{}  {}", hymn.tune().name, text.meter),
-        ));
+        fields.push(("meter", format!("{}  {}", hymn.tune().name, text.meter)));
     }
 
     let mut out = String::from("\\header {\n");

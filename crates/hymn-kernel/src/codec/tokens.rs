@@ -46,9 +46,7 @@ fn accidentals(alter: i8) -> String {
 /// `"G"`, `"F#"`, `"Bb"`, `"Cx"` is *not* accepted (use `"C##"`).
 pub fn parse_pitch_class(s: &str) -> Result<PitchClass, String> {
     let mut chars = s.chars();
-    let first = chars
-        .next()
-        .ok_or_else(|| "empty pitch class".to_owned())?;
+    let first = chars.next().ok_or_else(|| "empty pitch class".to_owned())?;
     let step = parse_step(first)?;
     let mut alter: i8 = 0;
     for c in chars {
@@ -119,9 +117,7 @@ pub fn parse_dur(s: &str) -> Result<Dur, String> {
         return Err(format!("too many dots in duration '{s}'"));
     }
     let base = &s[..s.len() - dots];
-    let denom: u32 = base
-        .parse()
-        .map_err(|_| format!("bad duration '{s}'"))?;
+    let denom: u32 = base.parse().map_err(|_| format!("bad duration '{s}'"))?;
     if denom == 0 {
         return Err(format!("duration denominator is zero in '{s}'"));
     }
@@ -173,9 +169,7 @@ pub fn display_time_sig(t: &TimeSig) -> String {
 /// `"G major"`, `"Eb minor"`, `"G"`.
 pub fn parse_key(s: &str) -> Result<Key, String> {
     let mut parts = s.split_whitespace();
-    let tonic = parse_pitch_class(
-        parts.next().ok_or_else(|| format!("empty key '{s}'"))?,
-    )?;
+    let tonic = parse_pitch_class(parts.next().ok_or_else(|| format!("empty key '{s}'"))?)?;
     let mode = match parts.next() {
         None => Mode::Major,
         Some(m) if m.eq_ignore_ascii_case("major") => Mode::Major,

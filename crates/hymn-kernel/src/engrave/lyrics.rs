@@ -21,9 +21,7 @@ fn selected(hymn: &Hymn, opts: &EngraveOptions) -> Vec<usize> {
     let count = hymn.text().stanzas.len();
     match &opts.stanzas {
         StanzaSelection::All => (0..count).collect(),
-        StanzaSelection::Only(indices) => {
-            indices.iter().copied().filter(|&i| i < count).collect()
-        }
+        StanzaSelection::Only(indices) => indices.iter().copied().filter(|&i| i < count).collect(),
     }
 }
 

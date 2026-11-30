@@ -173,7 +173,11 @@ impl Indices {
         let mut scriptural_pairs: Vec<(ScriptureRef, HymnNumber)> = Vec::new();
         for e in &entries {
             let text = e.hymn.text();
-            for c in text.attribution.authors().chain(text.attribution.translators()) {
+            for c in text
+                .attribution
+                .authors()
+                .chain(text.attribution.translators())
+            {
                 authors.push((c.to_string(), e.number));
             }
             for c in &e.hymn.tune().composer {
@@ -226,15 +230,72 @@ impl Indices {
 
 /// The 66-book Protestant canon, in order — the key for scriptural sorting.
 const BOOK_ORDER: [&str; 66] = [
-    "Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy", "Joshua", "Judges", "Ruth",
-    "1 Samuel", "2 Samuel", "1 Kings", "2 Kings", "1 Chronicles", "2 Chronicles", "Ezra",
-    "Nehemiah", "Esther", "Job", "Psalms", "Proverbs", "Ecclesiastes", "Song of Solomon",
-    "Isaiah", "Jeremiah", "Lamentations", "Ezekiel", "Daniel", "Hosea", "Joel", "Amos",
-    "Obadiah", "Jonah", "Micah", "Nahum", "Habakkuk", "Zephaniah", "Haggai", "Zechariah",
-    "Malachi", "Matthew", "Mark", "Luke", "John", "Acts", "Romans", "1 Corinthians",
-    "2 Corinthians", "Galatians", "Ephesians", "Philippians", "Colossians", "1 Thessalonians",
-    "2 Thessalonians", "1 Timothy", "2 Timothy", "Titus", "Philemon", "Hebrews", "James",
-    "1 Peter", "2 Peter", "1 John", "2 John", "3 John", "Jude", "Revelation",
+    "Genesis",
+    "Exodus",
+    "Leviticus",
+    "Numbers",
+    "Deuteronomy",
+    "Joshua",
+    "Judges",
+    "Ruth",
+    "1 Samuel",
+    "2 Samuel",
+    "1 Kings",
+    "2 Kings",
+    "1 Chronicles",
+    "2 Chronicles",
+    "Ezra",
+    "Nehemiah",
+    "Esther",
+    "Job",
+    "Psalms",
+    "Proverbs",
+    "Ecclesiastes",
+    "Song of Solomon",
+    "Isaiah",
+    "Jeremiah",
+    "Lamentations",
+    "Ezekiel",
+    "Daniel",
+    "Hosea",
+    "Joel",
+    "Amos",
+    "Obadiah",
+    "Jonah",
+    "Micah",
+    "Nahum",
+    "Habakkuk",
+    "Zephaniah",
+    "Haggai",
+    "Zechariah",
+    "Malachi",
+    "Matthew",
+    "Mark",
+    "Luke",
+    "John",
+    "Acts",
+    "Romans",
+    "1 Corinthians",
+    "2 Corinthians",
+    "Galatians",
+    "Ephesians",
+    "Philippians",
+    "Colossians",
+    "1 Thessalonians",
+    "2 Thessalonians",
+    "1 Timothy",
+    "2 Timothy",
+    "Titus",
+    "Philemon",
+    "Hebrews",
+    "James",
+    "1 Peter",
+    "2 Peter",
+    "1 John",
+    "2 John",
+    "3 John",
+    "Jude",
+    "Revelation",
 ];
 
 #[cfg(test)]
@@ -280,7 +341,11 @@ mod tests {
     }
 
     fn book_two() -> crate::hymnal::Hymnal {
-        compose(&plan(XrefPolicy::Omit, &["ag", "ws"]), vec![ag("ag"), ws("ws")]).unwrap()
+        compose(
+            &plan(XrefPolicy::Omit, &["ag", "ws"]),
+            vec![ag("ag"), ws("ws")],
+        )
+        .unwrap()
     }
 
     #[test]
@@ -297,10 +362,18 @@ mod tests {
         // Amazing Grace contributes both its title and its first line (both under
         // A); While Shepherds sorts last (W).
         let book = book_two();
-        let labels: Vec<&str> = book.indices.first_line.iter().map(|r| r.label.as_str()).collect();
+        let labels: Vec<&str> = book
+            .indices
+            .first_line
+            .iter()
+            .map(|r| r.label.as_str())
+            .collect();
         assert!(labels[0].starts_with("Amazing"));
         assert!(labels.contains(&"Amazing Grace"), "title is indexed");
-        assert!(labels.contains(&"Amazing grace how sweet the sound"), "incipit is indexed");
+        assert!(
+            labels.contains(&"Amazing grace how sweet the sound"),
+            "incipit is indexed"
+        );
         assert_eq!(
             *labels.last().unwrap(),
             "While shepherds watched their flocks by night"
@@ -310,7 +383,12 @@ mod tests {
     #[test]
     fn tune_name_index_lists_both_tunes() {
         let book = book_two();
-        let names: Vec<&str> = book.indices.tune_name.iter().map(|r| r.label.as_str()).collect();
+        let names: Vec<&str> = book
+            .indices
+            .tune_name
+            .iter()
+            .map(|r| r.label.as_str())
+            .collect();
         assert_eq!(names, vec!["AZMON", "WINCHESTER OLD"]);
     }
 
@@ -333,11 +411,7 @@ mod tests {
         // Two hymns on AZMON: WITH cross-reference the tune row lists both; with
         // Omit it lists only the first.
         let hymns = || vec![ag("a"), ag("b")];
-        let with = compose(
-            &plan(XrefPolicy::CrossReference, &["a", "b"]),
-            hymns(),
-        )
-        .unwrap();
+        let with = compose(&plan(XrefPolicy::CrossReference, &["a", "b"]), hymns()).unwrap();
         let azmon_row = with
             .indices
             .tune_name
@@ -359,7 +433,12 @@ mod tests {
     #[test]
     fn author_index_is_dated_and_sorted() {
         let book = book_two();
-        let authors: Vec<&str> = book.indices.authors.iter().map(|r| r.label.as_str()).collect();
+        let authors: Vec<&str> = book
+            .indices
+            .authors
+            .iter()
+            .map(|r| r.label.as_str())
+            .collect();
         // "John Newton (1725–1807)" and "Nahum Tate (1652–1715)", sorted by name.
         assert!(authors.iter().any(|a| a.starts_with("John Newton")));
         assert!(authors.iter().any(|a| a.starts_with("Nahum Tate")));
@@ -368,7 +447,12 @@ mod tests {
     #[test]
     fn topical_index_lists_topics() {
         let book = book_two();
-        let topics: Vec<&str> = book.indices.topical.iter().map(|r| r.label.as_str()).collect();
+        let topics: Vec<&str> = book
+            .indices
+            .topical
+            .iter()
+            .map(|r| r.label.as_str())
+            .collect();
         assert!(topics.contains(&"Christmas"));
         assert!(topics.contains(&"Grace"));
     }
@@ -379,7 +463,12 @@ mod tests {
         // (While Shepherds) — canonical order, though "Luke" < "1 Chronicles"
         // as strings.
         let book = book_two();
-        let refs: Vec<&str> = book.indices.scriptural.iter().map(|r| r.label.as_str()).collect();
+        let refs: Vec<&str> = book
+            .indices
+            .scriptural
+            .iter()
+            .map(|r| r.label.as_str())
+            .collect();
         assert_eq!(refs, vec!["1 Chronicles 17:16-17", "Luke 2:8-14"]);
     }
 }

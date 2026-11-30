@@ -111,7 +111,8 @@ pub fn pairing_to_string(p: &PairingRecord) -> Result<String, CodecError> {
 
 /// Parse a `HymnalPlan` from its YAML form.
 pub fn hymnal_plan_from_str(s: &str) -> Result<HymnalPlan, CodecError> {
-    form::hymnal_plan_from_form(&parse_form::<form::HymnalPlanForm>(s)?).map_err(CodecError::message)
+    form::hymnal_plan_from_form(&parse_form::<form::HymnalPlanForm>(s)?)
+        .map_err(CodecError::message)
 }
 
 /// Emit a `HymnalPlan` as YAML.
@@ -175,8 +176,8 @@ mod tests {
 
     #[test]
     fn hymnal_plan_round_trips() {
-        use crate::hymnal::{HymnalPlan, NumberingPlan, SectionPlan, XrefPolicy};
         use crate::hymn::HymnId;
+        use crate::hymnal::{HymnalPlan, NumberingPlan, SectionPlan, XrefPolicy};
         let plan = HymnalPlan {
             title: "Seed Booklet".to_owned(),
             sections: vec![SectionPlan {
@@ -202,10 +203,7 @@ mod tests {
         // A typo `incipt:` (should be `incipit:`) must fail, with a location.
         let yaml = "id: x\nincipt: oops\nlanguage: en\nmeter: CM\nstanzas: []\nrights: { public-domain: pre-1928 }\n";
         let err = text_from_str(yaml).unwrap_err();
-        assert!(
-            err.location().is_some(),
-            "expected a location, got: {err}"
-        );
+        assert!(err.location().is_some(), "expected a location, got: {err}");
     }
 
     #[test]

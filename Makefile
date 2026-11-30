@@ -1,4 +1,5 @@
-.PHONY: help build check test fmt clippy clean deny purity ci songbook docs default
+.PHONY: help build check test fmt clippy clean deny purity ci songbook docs default \
+	ayce actionlint build_test nextest test-kernel check-features check-purity render-corpus create_docs
 
 # Default target
 default: help
@@ -14,6 +15,14 @@ help:
 	@echo "  make purity          - Assert kernel purity (deny bans + clippy)"
 	@echo "  make deny            - Run cargo-deny checks"
 	@echo "  make ci              - Run CI checks (strict: RUSTFLAGS=-Dwarnings)"
+	@echo "  make ayce            - All You Can Eat: every check at CI strictness"
+	@echo "  make nextest         - Run the full-featured suite with cargo-nextest"
+	@echo "  make test-kernel     - Kernel tests: pure build, then --features full"
+	@echo "  make check-features  - Check the kernel with each feature alone"
+	@echo "  make check-purity    - Assert no banned crate in the pure dependency tree"
+	@echo "  make render-corpus   - Render the seed corpus through LilyPond"
+	@echo "  make actionlint      - Lint GitHub Actions workflows"
+	@echo "  make docs            - Build and open rustdoc"
 	@echo "  make clean           - Clean build artifacts"
 	@echo "  make songbook        - Open the christmassongbook.net archive in browser"
 	@echo "  make help            - Display this help message"
@@ -37,7 +46,8 @@ fmt:
 
 # Run clippy linter
 clippy:
-	cargo clippy --all-targets -- -D warnings
+	cargo clippy --workspace --all-targets -- -D warnings
+	cargo clippy --workspace --all-targets $(FULL) -- -D warnings
 
 # Clean build artifacts
 clean:
@@ -73,3 +83,107 @@ songbook:
 		exit 1; \
 	fi
 
+# ---------------------------------------------------------------------------
+# ayce and its prerequisites (mirrors ImperialBower/pkcore's `make ayce`).
+# ---------------------------------------------------------------------------
+
+# Dev targets build and test the workspace with the kernel's `full` umbrella
+# feature (the codec). test-kernel, check-features and check-purity cover the
+# lean builds.
+FULL := --features hymn-kernel/full
+
+# Pipe-separated crate names that must be ABSENT from the pure dependency tree.
+# Keep in sync with deny.toml and .github/workflows/kernel-purity.yml.
+BANNED := serde_yaml|serde_yaml_ng|serde_yaml_bw|tokio|reqwest|hyper|tonic|axum|rusqlite|sqlx
+
+# Kernel features checked one at a time by check-features.
+KERNEL_FEATURES := serde codec-yaml full
+
+# Run tests with cargo-nextest (offers to install it if missing)
+nextest:
+	@if ! cargo nextest --version >/dev/null 2>&1; then \
+		echo "cargo-nextest is not installed."; \
+		printf "Would you like to install it now? [y/N] "; \
+		read answer; \
+		if [ "$$answer" = "y" ] || [ "$$answer" = "Y" ]; then \
+			cargo install --locked cargo-nextest; \
+		else \
+			echo "Skipping. Run 'cargo install cargo-nextest' to install manually."; \
+			exit 1; \
+		fi; \
+	fi
+	cargo nextest run --workspace $(FULL)
+
+# Clean once, then build, run nextest, and run doc tests
+build_test: clean
+	cargo build --workspace $(FULL)
+	$(MAKE) nextest
+	cargo test --doc --workspace $(FULL)
+
+# Mirror the CI `lints` job's tests: `default = []` means plain `cargo test`
+# never touches the codec, so the pure build and the full build are each run.
+test-kernel:
+	cargo test -p hymn-kernel --no-default-features
+	cargo test -p hymn-kernel --features full
+
+# Each kernel feature must compile alone, lib and tests.
+check-features:
+	@cargo check -p hymn-kernel --no-default-features --lib --tests || exit 1; \
+	for f in $(KERNEL_FEATURES); do \
+		echo "--- cargo check -p hymn-kernel --no-default-features --features $$f --lib --tests"; \
+		cargo check -p hymn-kernel --no-default-features --features $$f --lib --tests || exit 1; \
+	done
+
+# Mirror the CI `purity` job: no banned (I/O / format / transport) crate in the
+# pure tree, plus cargo-deny's bans check.
+check-purity:
+	@if cargo tree -p hymn-kernel --no-default-features --edges normal --prefix none \
+	     | sort -u | grep -E "^($(BANNED)) "; then \
+		echo "ERROR: banned crate present in the pure (no-default-features) build"; \
+		exit 1; \
+	fi
+	@echo "✓ pure kernel dependency tree is clean"
+	cargo deny check bans
+
+# Mirror the CI `render-integration` job's end-to-end proof. Missing lilypond =
+# skip with a warning so ayce works without it; a real failure still fails.
+render-corpus:
+	@if command -v lilypond >/dev/null 2>&1; then \
+		cargo run -p hymn-render --example render_corpus; \
+	else \
+		echo "WARNING: lilypond not installed — skipping corpus render. Install with 'brew install lilypond'."; \
+	fi
+
+# Lint GitHub Actions workflow files (auto-discovers .github/workflows/).
+# Install with `brew install actionlint`. Missing tool = skip with a warning.
+actionlint:
+	@if command -v actionlint >/dev/null 2>&1; then \
+		actionlint; \
+	else \
+		echo "WARNING: actionlint not installed — skipping workflow lint. Please install it: https://github.com/rhysd/actionlint#installation"; \
+	fi
+
+# Build rustdoc for the workspace
+create_docs:
+	cargo doc --no-deps --workspace $(FULL)
+
+# Open documentation in browser
+docs: create_docs
+	@DOC_PATH="./target/doc/hymn_kernel/index.html"; \
+	if command -v xdg-open >/dev/null 2>&1; then \
+		xdg-open "$$DOC_PATH"; \
+	elif command -v open >/dev/null 2>&1; then \
+		open "$$DOC_PATH"; \
+	else \
+		echo "Open $$DOC_PATH manually."; \
+		exit 1; \
+	fi
+
+# All You Can Eat - Run all checks at CI strictness.
+# Target-specific exports propagate to every prerequisite recipe, so warnings
+# become hard errors exactly like the GitHub Actions jobs. Standalone targets
+# (e.g. `make test`) stay lenient.
+ayce: export RUSTFLAGS := -Dwarnings
+ayce: export CARGO_INCREMENTAL := 0
+ayce: fmt actionlint build_test test-kernel check-features check-purity clippy render-corpus create_docs
+	@echo "✓ ayce: all checks passed"

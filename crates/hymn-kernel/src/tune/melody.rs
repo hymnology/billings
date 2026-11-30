@@ -249,7 +249,11 @@ mod tests {
 
     #[test]
     fn transpose_moves_pitches_but_not_durations() {
-        let m = Melody::new(vec![Phrase::new(vec![note(Step::D, SlurFlag::None, false)])]);
+        let m = Melody::new(vec![Phrase::new(vec![note(
+            Step::D,
+            SlurFlag::None,
+            false,
+        )])]);
         let out = m.transpose(Interval {
             generic: 2,
             chroma: 3,
@@ -257,7 +261,14 @@ mod tests {
         // D4 up a minor third is F4; duration is untouched.
         match out.phrases[0].events[0] {
             Event::Note { pitch, dur, .. } => {
-                assert_eq!(pitch, Pitch { step: Step::F, alter: 0, octave: 4 });
+                assert_eq!(
+                    pitch,
+                    Pitch {
+                        step: Step::F,
+                        alter: 0,
+                        octave: 4
+                    }
+                );
                 assert_eq!(dur, Dur::quarter());
             }
             Event::Rest { .. } => panic!("expected a note"),

@@ -26,11 +26,7 @@ pub fn lyric_syllable(s: &str) -> String {
     let safe_bare = !s.is_empty()
         && s.chars()
             .all(|c| c.is_alphabetic() || c == '\'' || c == '\u{2019}');
-    if safe_bare {
-        s.to_owned()
-    } else {
-        quoted(s)
-    }
+    if safe_bare { s.to_owned() } else { quoted(s) }
 }
 
 #[cfg(test)]

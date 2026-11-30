@@ -12,7 +12,7 @@ use crate::hymn::{Hymn, HymnId};
 
 pub mod indices;
 
-pub use indices::{Indices, IndexRow, MetricalRow};
+pub use indices::{IndexRow, Indices, MetricalRow};
 
 /// A hymn's book-local number (what a hymnal prints beside the entry).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
@@ -355,9 +355,7 @@ mod tests {
     #[test]
     fn duplicate_number_is_an_error() {
         // Two section blocks that collide on number 1.
-        let plan = two_section_plan(NumberingPlan::SectionBlocks {
-            starts: vec![1, 1],
-        });
+        let plan = two_section_plan(NumberingPlan::SectionBlocks { starts: vec![1, 1] });
         let err = compose(&plan, vec![ag_hymn("ag"), ws_hymn("ws")]).unwrap_err();
         assert_eq!(err, ComposeError::DuplicateNumber(HymnNumber(1)));
     }

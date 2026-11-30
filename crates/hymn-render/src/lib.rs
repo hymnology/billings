@@ -140,19 +140,19 @@ impl Lilypond {
     /// Resolve a specific LilyPond binary.
     pub fn at(path: impl AsRef<Path>) -> Result<Lilypond, DiscoverError> {
         let bin = path.as_ref().to_path_buf();
-        let output = Command::new(&bin)
-            .arg("--version")
-            .output()
-            .map_err(|e| DiscoverError::NotFound {
-                probed: bin.display().to_string(),
-                source: Some(e),
-            })?;
+        let output =
+            Command::new(&bin)
+                .arg("--version")
+                .output()
+                .map_err(|e| DiscoverError::NotFound {
+                    probed: bin.display().to_string(),
+                    source: Some(e),
+                })?;
         let text = String::from_utf8_lossy(&output.stdout);
-        let version = LilyVersionFound::parse(&text).ok_or_else(|| {
-            DiscoverError::VersionUnparseable {
+        let version =
+            LilyVersionFound::parse(&text).ok_or_else(|| DiscoverError::VersionUnparseable {
                 output: text.to_string(),
-            }
-        })?;
+            })?;
         Ok(Lilypond { bin, version })
     }
 
@@ -291,7 +291,11 @@ impl std::fmt::Display for RenderError {
                 write!(f, "lilypond {found} does not satisfy pinned floor {pinned}")
             }
             RenderError::Compile { diagnostics, .. } => {
-                write!(f, "lilypond failed with {} diagnostic(s)", diagnostics.len())
+                write!(
+                    f,
+                    "lilypond failed with {} diagnostic(s)",
+                    diagnostics.len()
+                )
             }
             RenderError::Io(e) => write!(f, "render I/O error: {e}"),
         }
@@ -568,9 +572,11 @@ mod tests {
         let old = LilyVersionFound::parse("LilyPond 2.20.0").unwrap();
         assert!(!old.satisfies("2.24.0"));
         // exact match satisfies.
-        assert!(LilyVersionFound::parse("LilyPond 2.24.0")
-            .unwrap()
-            .satisfies("2.24.0"));
+        assert!(
+            LilyVersionFound::parse("LilyPond 2.24.0")
+                .unwrap()
+                .satisfies("2.24.0")
+        );
     }
 
     #[test]

@@ -301,8 +301,7 @@ mod tests {
                 notes: 0..99,
             }]],
         };
-        let alignment =
-            align_with_overrides(&ag, &azmon.melody, &[(0, sentinel.clone())]).unwrap();
+        let alignment = align_with_overrides(&ag, &azmon.melody, &[(0, sentinel.clone())]).unwrap();
 
         assert_eq!(alignment.stanzas[0], sentinel, "override taken verbatim");
         // Stanza 1 got the real mechanical alignment (four full phrases).

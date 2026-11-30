@@ -132,7 +132,11 @@ impl Pitch {
         let target_abs = self.abs_semitone() + i32::from(by.chroma);
         let natural = i32::from(octave) * 12 + i32::from(step.natural_semitone());
         let alter = i8::try_from(target_abs - natural).unwrap_or(0);
-        Pitch { step, alter, octave }
+        Pitch {
+            step,
+            alter,
+            octave,
+        }
     }
 }
 
@@ -141,34 +145,50 @@ mod tests {
     use super::*;
 
     fn p(step: Step, alter: i8, octave: i8) -> Pitch {
-        Pitch { step, alter, octave }
+        Pitch {
+            step,
+            alter,
+            octave,
+        }
     }
 
     #[test]
     fn m3_up_from_d_is_f() {
         // D4 + minor third (2 diatonic steps, 3 semitones) = F4 natural.
-        let out = p(Step::D, 0, 4).transpose(Interval { generic: 2, chroma: 3 });
+        let out = p(Step::D, 0, 4).transpose(Interval {
+            generic: 2,
+            chroma: 3,
+        });
         assert_eq!(out, p(Step::F, 0, 4));
     }
 
     #[test]
     fn transpose_preserves_spelling_gs_to_ab_case() {
         // G#4 + diminished second (1 step, 0 semitones) = A♭4, NOT A♮4.
-        let out = p(Step::G, 1, 4).transpose(Interval { generic: 1, chroma: 0 });
+        let out = p(Step::G, 1, 4).transpose(Interval {
+            generic: 1,
+            chroma: 0,
+        });
         assert_eq!(out, p(Step::A, -1, 4));
     }
 
     #[test]
     fn octave_carry() {
         // B4 + minor second (1 step, 1 semitone) = C5.
-        let out = p(Step::B, 0, 4).transpose(Interval { generic: 1, chroma: 1 });
+        let out = p(Step::B, 0, 4).transpose(Interval {
+            generic: 1,
+            chroma: 1,
+        });
         assert_eq!(out, p(Step::C, 0, 5));
     }
 
     #[test]
     fn octave_carry_downward() {
         // C4 - minor second (generic -1, chroma -1) = B3.
-        let out = p(Step::C, 0, 4).transpose(Interval { generic: -1, chroma: -1 });
+        let out = p(Step::C, 0, 4).transpose(Interval {
+            generic: -1,
+            chroma: -1,
+        });
         assert_eq!(out, p(Step::B, 0, 3));
     }
 }

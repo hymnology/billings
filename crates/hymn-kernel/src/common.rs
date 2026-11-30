@@ -222,12 +222,18 @@ mod tests {
 
     #[test]
     fn accepts_kebab_slug_and_rejects_edges() {
-        assert_eq!(Slug::new("winchester-old").unwrap().as_str(), "winchester-old");
+        assert_eq!(
+            Slug::new("winchester-old").unwrap().as_str(),
+            "winchester-old"
+        );
         assert_eq!(Slug::new(""), Err(SlugError::Empty));
         assert_eq!(Slug::new("1st"), Err(SlugError::LeadingChar('1')));
         assert_eq!(Slug::new("a--b"), Err(SlugError::DoubleHyphen));
         assert_eq!(Slug::new("nope-"), Err(SlugError::TrailingHyphen));
-        assert_eq!(Slug::new("caf\u{e9}"), Err(SlugError::InvalidChar('\u{e9}')));
+        assert_eq!(
+            Slug::new("caf\u{e9}"),
+            Err(SlugError::InvalidChar('\u{e9}'))
+        );
     }
 
     #[test]

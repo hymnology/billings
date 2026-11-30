@@ -118,7 +118,10 @@ impl fmt::Display for PairError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             PairError::MeterMismatch { text, capacity } => {
-                write!(f, "text meter {text} does not fit tune capacity {capacity:?}")
+                write!(
+                    f,
+                    "text meter {text} does not fit tune capacity {capacity:?}"
+                )
             }
             PairError::ArrangementNotOfTune {
                 arrangement,
@@ -402,10 +405,7 @@ mod tests {
             PairingPolicy::Strict,
         )
         .unwrap_err();
-        assert!(matches!(
-            err,
-            PairError::ArrangementNotOfTune { .. }
-        ));
+        assert!(matches!(err, PairError::ArrangementNotOfTune { .. }));
     }
 
     #[test]
@@ -600,10 +600,7 @@ mod tests {
         let hymn = well_formed();
         let tenor = hymn.part(Voice::Tenor).unwrap();
         assert_eq!(tenor.voice(), Voice::Tenor);
-        assert_eq!(
-            Some(tenor.melody()),
-            hymn.arrangement().part(Voice::Tenor)
-        );
+        assert_eq!(Some(tenor.melody()), hymn.arrangement().part(Voice::Tenor));
     }
 
     #[test]
@@ -618,7 +615,10 @@ mod tests {
         );
         // The std::error::Error chain reaches the inner AlignError.
         let source = core::error::Error::source(&e).expect("has a source");
-        assert_eq!(source.to_string(), "the tune has no phrases to align against");
+        assert_eq!(
+            source.to_string(),
+            "the tune has no phrases to align against"
+        );
     }
 
     #[test]

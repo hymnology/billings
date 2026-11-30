@@ -20,13 +20,22 @@ fn main() {
     section("1. Meter — aliases are sugar over ONE canonical signature");
     let cm: Meter = "CM".parse().unwrap();
     let dotted: Meter = "8.6.8.6".parse().unwrap();
-    println!("  \"CM\".parse() == \"8.6.8.6\".parse()  ->  {}", cm == dotted);
+    println!(
+        "  \"CM\".parse() == \"8.6.8.6\".parse()  ->  {}",
+        cm == dotted
+    );
     println!("  \"8.6.8.6\" displays as                ->  {dotted}");
     let cmd: Meter = "CMD".parse().unwrap();
     let dcm: Meter = "DCM".parse().unwrap();
-    println!("  \"CMD\".parse() == \"DCM\".parse()      ->  {}", cmd == dcm);
+    println!(
+        "  \"CMD\".parse() == \"DCM\".parse()      ->  {}",
+        cmd == dcm
+    );
     if let Meter::Measured(sig) = &cmd {
-        println!("  \"CMD\" expands to stanza counts       ->  {:?}", sig.stanza_counts());
+        println!(
+            "  \"CMD\" expands to stanza counts       ->  {:?}",
+            sig.stanza_counts()
+        );
     }
 
     section("2. Text structure — a line is SYLLABLES; display text is a fold");
@@ -47,17 +56,26 @@ fn main() {
 
     let mut short = hymn.clone();
     short.stanzas[0].lines[0].syllables.pop(); // drop "sound": 8 -> 7 in CM
-    println!("  scan(line 0 with 7 syllables)      ->  {:?}", scan(&short));
+    println!(
+        "  scan(line 0 with 7 syllables)      ->  {:?}",
+        scan(&short)
+    );
 
     let mut extra = hymn.clone();
     extra.stanzas[0].lines.push(Line {
         syllables: vec![Syllable::word("surplus")],
     });
-    println!("  scan(a 5th line in a 4-line CM)    ->  {:?}", scan(&extra));
+    println!(
+        "  scan(a 5th line in a 4-line CM)    ->  {:?}",
+        scan(&extra)
+    );
 
     let mut irregular = hymn.clone();
     irregular.meter = Meter::Irregular;
-    println!("  scan(declared Irregular)           ->  {:?}", scan(&irregular));
+    println!(
+        "  scan(declared Irregular)           ->  {:?}",
+        scan(&irregular)
+    );
 
     println!();
 }

@@ -170,7 +170,15 @@ mod tests {
 
     #[test]
     fn rest_renders_with_r() {
-        assert_eq!(event(&Event::Rest { dur: Dur::quarter() }, false), "r4");
+        assert_eq!(
+            event(
+                &Event::Rest {
+                    dur: Dur::quarter()
+                },
+                false
+            ),
+            "r4"
+        );
     }
 
     #[test]

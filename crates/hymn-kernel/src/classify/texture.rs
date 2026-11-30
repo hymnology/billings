@@ -159,10 +159,7 @@ mod tests {
             for (u_slug, tune_fn, arr_fn) in tune_fixtures {
                 let text = text_fn();
                 let tune = tune_fn();
-                let texture_fits = fits(
-                    &TextTexture::of(&text).unwrap(),
-                    &TuneTexture::of(&tune),
-                );
+                let texture_fits = fits(&TextTexture::of(&text).unwrap(), &TuneTexture::of(&tune));
                 let pair_ok = pair(
                     HymnId::new(&format!("{t_slug}-{u_slug}")).unwrap(),
                     text,
@@ -200,21 +197,17 @@ mod tests {
     use proptest::prelude::*;
 
     fn arb_meter() -> impl Strategy<Value = Meter> {
-        (
-            proptest::collection::vec(1u8..=20, 1..=6),
-            any::<bool>(),
-        )
-            .prop_map(|(lines, doubled)| {
-                let mut s = lines
-                    .iter()
-                    .map(u8::to_string)
-                    .collect::<Vec<_>>()
-                    .join(".");
-                if doubled {
-                    s.push_str(".D");
-                }
-                s.parse().unwrap()
-            })
+        (proptest::collection::vec(1u8..=20, 1..=6), any::<bool>()).prop_map(|(lines, doubled)| {
+            let mut s = lines
+                .iter()
+                .map(u8::to_string)
+                .collect::<Vec<_>>()
+                .join(".");
+            if doubled {
+                s.push_str(".D");
+            }
+            s.parse().unwrap()
+        })
     }
 
     proptest! {

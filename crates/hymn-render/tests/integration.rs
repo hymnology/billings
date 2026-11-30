@@ -74,7 +74,10 @@ fn renders_a_nonempty_pdf() {
     let pdf = &rendered.artifacts[0];
     assert_eq!(pdf.format, hymn_render::Format::Pdf);
     assert!(pdf.path.exists());
-    assert!(std::fs::metadata(&pdf.path).unwrap().len() > 0, "pdf non-empty");
+    assert!(
+        std::fs::metadata(&pdf.path).unwrap().len() > 0,
+        "pdf non-empty"
+    );
     assert_eq!(pdf.hash.len(), 16, "hash is a 16-hex FNV digest");
 
     let _ = std::fs::remove_dir_all(&out);

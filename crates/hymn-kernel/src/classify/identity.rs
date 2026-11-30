@@ -369,10 +369,7 @@ mod tests {
             chroma: 2,
         };
         let moved = azmon.melody.transpose(up_major_second);
-        assert_eq!(
-            DegreeIncipit::of(&azmon.melody),
-            DegreeIncipit::of(&moved)
-        );
+        assert_eq!(DegreeIncipit::of(&azmon.melody), DegreeIncipit::of(&moved));
         // And down a major third (into another key).
         let down_third = Interval {
             generic: -2,
@@ -392,7 +389,13 @@ mod tests {
         let degrees = DegreeIncipit::of(&azmon.melody);
         // The first note D5 is a perfect fifth above the final G4 -> degree 5,
         // within the central octave (G4..F5), so no octave mark.
-        assert_eq!(degrees.degrees()[0], Degree { degree: 5, octave: 0 });
+        assert_eq!(
+            degrees.degrees()[0],
+            Degree {
+                degree: 5,
+                octave: 0
+            }
+        );
     }
 
     #[test]

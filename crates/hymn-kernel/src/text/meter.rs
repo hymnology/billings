@@ -274,7 +274,10 @@ mod tests {
     #[test]
     fn parses_irregular() {
         assert_eq!("Irregular".parse::<Meter>().unwrap(), Meter::Irregular);
-        assert_eq!("Irregular".parse::<Meter>().unwrap().to_string(), "Irregular");
+        assert_eq!(
+            "Irregular".parse::<Meter>().unwrap().to_string(),
+            "Irregular"
+        );
     }
 
     #[test]
@@ -295,7 +298,10 @@ mod tests {
             "8.21".parse::<Meter>(),
             Err(MeterParseError::BadCount(_))
         ));
-        assert_eq!("8..7".parse::<Meter>(), Err(MeterParseError::EmptyComponent));
+        assert_eq!(
+            "8..7".parse::<Meter>(),
+            Err(MeterParseError::EmptyComponent)
+        );
     }
 
     // Phase 1b: parse ∘ display = identity over every valid signature. Pins the

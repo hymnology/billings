@@ -108,9 +108,7 @@ impl FromStr for HymnIdentity {
                         folded: folded.replace('-', " "),
                     });
                 }
-                "m" => {
-                    incipit = Some(value.parse().map_err(|_| ClassCodeError("incipit"))?)
-                }
+                "m" => incipit = Some(value.parse().map_err(|_| ClassCodeError("incipit"))?),
                 "c" => contour = Some(value.parse().map_err(|_| ClassCodeError("contour"))?),
                 _ => return Err(ClassCodeError("unknown field tag")),
             }
