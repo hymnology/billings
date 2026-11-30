@@ -23,6 +23,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 pub mod diag;
 
@@ -412,8 +413,14 @@ impl Lilypond {
         formats: &[Format],
         key: &str,
     ) -> Result<Vec<Artifact>, RenderError> {
-        // Sandbox the input .ly in a per-render temp dir keyed by content hash.
-        let work = std::env::temp_dir().join(format!("hymn-render-{key}"));
+        // Sandbox the input .ly in a temp dir unique to THIS render call. The
+        // content key alone is not enough: two concurrent renders of the same
+        // source (threads, or parallel tests) would share the dir, and the first
+        // to finish would delete it out from under the other's LilyPond run.
+        static RENDER_SEQ: AtomicU64 = AtomicU64::new(0);
+        let seq = RENDER_SEQ.fetch_add(1, Ordering::Relaxed);
+        let work =
+            std::env::temp_dir().join(format!("hymn-render-{key}-{}-{seq}", std::process::id()));
         std::fs::create_dir_all(&work)?;
         let input = work.join(format!("{}.ly", req.basename));
         std::fs::write(&input, src.as_str())?;
