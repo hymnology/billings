@@ -340,7 +340,10 @@ mod tests {
     fn winchester_old_is_also_cm() {
         // The many-tunes side: a second, independent CM tune with the same
         // capacity, so both can carry the same CM text.
-        assert_eq!(fixtures::winchester_old().lyric_capacity(), vec![8, 6, 8, 6]);
+        assert_eq!(
+            fixtures::winchester_old().lyric_capacity(),
+            vec![8, 6, 8, 6]
+        );
     }
 
     #[test]
@@ -383,7 +386,11 @@ mod tests {
             let before = arr.part(voice).unwrap();
             let after = moved.part(voice).unwrap();
             assert_ne!(before, after, "{voice} should move");
-            assert_eq!(after, &before.transpose(up), "{voice} moves by the interval");
+            assert_eq!(
+                after,
+                &before.transpose(up),
+                "{voice} moves by the interval"
+            );
         }
         // Still well-formed after transposition.
         assert_eq!(moved.check(), vec![]);
@@ -400,9 +407,13 @@ mod tests {
 
         let violations = arr.check();
         assert!(
-            violations
-                .iter()
-                .any(|v| matches!(v, ArrangementViolation::DurationMismatch { voice: Voice::Tenor, .. })),
+            violations.iter().any(|v| matches!(
+                v,
+                ArrangementViolation::DurationMismatch {
+                    voice: Voice::Tenor,
+                    ..
+                }
+            )),
             "expected a tenor DurationMismatch, got {violations:?}"
         );
     }

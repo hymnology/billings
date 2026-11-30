@@ -1,0 +1,18 @@
+[package]
+name = "hymn-render"
+description = "Deliberately-impure LilyPond process adapter: LilySource -> PDF/SVG/PNG/MIDI"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# This is an ADAPTER crate (EPIC-06): it uses std::process and std::path freely.
+# The kernel-purity gates bind hymn-kernel only, not this crate.
+
+[dependencies]
+# Pure domain types in; no kernel features needed for the adapter itself.
+hymn-kernel = { path = "../hymn-kernel", version = "0.0.1" }
+
+[dev-dependencies]
+# The corpus-render example parses seed YAML, so tests/examples get the codec.
+hymn-kernel = { path = "../hymn-kernel", version = "0.0.1", features = ["codec-yaml"] }

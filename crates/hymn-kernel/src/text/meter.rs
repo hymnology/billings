@@ -60,6 +60,22 @@ pub enum MeterParseError {
     EmptyComponent,
 }
 
+impl fmt::Display for MeterParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            MeterParseError::Empty => f.write_str("meter is empty"),
+            MeterParseError::BadCount(s) => {
+                write!(f, "invalid line count {s:?} (each must be 1..=20)")
+            }
+            MeterParseError::EmptyComponent => {
+                f.write_str("empty component in meter (e.g. \"8..7\")")
+            }
+        }
+    }
+}
+
+impl core::error::Error for MeterParseError {}
+
 impl MeterSignature {
     /// The per-line counts a stanza must scan to, with doubling expanded.
     pub fn stanza_counts(&self) -> Vec<u8> {
@@ -258,7 +274,10 @@ mod tests {
     #[test]
     fn parses_irregular() {
         assert_eq!("Irregular".parse::<Meter>().unwrap(), Meter::Irregular);
-        assert_eq!("Irregular".parse::<Meter>().unwrap().to_string(), "Irregular");
+        assert_eq!(
+            "Irregular".parse::<Meter>().unwrap().to_string(),
+            "Irregular"
+        );
     }
 
     #[test]
@@ -279,7 +298,10 @@ mod tests {
             "8.21".parse::<Meter>(),
             Err(MeterParseError::BadCount(_))
         ));
-        assert_eq!("8..7".parse::<Meter>(), Err(MeterParseError::EmptyComponent));
+        assert_eq!(
+            "8..7".parse::<Meter>(),
+            Err(MeterParseError::EmptyComponent)
+        );
     }
 
     // Phase 1b: parse ∘ display = identity over every valid signature. Pins the

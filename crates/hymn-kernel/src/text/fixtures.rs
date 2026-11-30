@@ -81,7 +81,15 @@ pub fn while_shepherds_watched() -> HymnText {
         meter: "CM".parse().unwrap(),
         stanzas: vec![Stanza {
             lines: vec![
-                line(&["While", "shep-herds", "watched", "their", "flocks", "by", "night"]),
+                line(&[
+                    "While",
+                    "shep-herds",
+                    "watched",
+                    "their",
+                    "flocks",
+                    "by",
+                    "night",
+                ]),
                 line(&["All", "seat-ed", "on", "the", "ground"]),
                 line(&["The", "an-gel", "of", "the", "Lord", "came", "down"]),
                 line(&["And", "glo-ry", "shone", "a-round"]),

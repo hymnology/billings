@@ -1,0 +1,34 @@
+\version "2.24.0"
+#(set-default-paper-size "a4")
+
+\header {
+  title = "While shepherds watched their flocks by night"
+  poet = "Nahum Tate (1652–1715)"
+  meter = "WINCHESTER OLD  CM"
+  tagline = ##f
+}
+
+global = {
+  \key g \major
+  \time 4/4
+}
+
+soprano = {
+    d'4 d'4 g'4 g'4 a'4 b'4 a'4 g'2
+    b'4 a'4 g'4 e'4 d'4 d'2
+    d'4 g'4 g'4 a'4 b'4 c''4 b'4 a'2
+    g'4 a'4 b'4 a'4 g'4 g'2
+}
+
+verseA = \lyricmode { While shep -- herds watched their flocks by night All seat -- ed on the ground The an -- gel of the Lord came down And glo -- ry shone a -- round }
+
+\score {
+  \new ChoirStaff <<
+    \new Staff <<
+      \global
+      \new Voice = "soprano" { \soprano }
+    >>
+    \new Lyrics \lyricsto "soprano" \verseA
+  >>
+  \layout { }
+}

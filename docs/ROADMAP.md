@@ -45,16 +45,17 @@ Sub-letters (`NNa`) mark children/tangents of a base EPIC.
 | [00](EPIC-00_Domain_Kernel_Charter.md) | Domain Kernel Charter & Scaffold | workspace | meta | **Complete** (scaffold) |
 | [01](EPIC-01_Hymn_Text_Domain.md) | Hymn Text Domain | hymn-kernel | pure kernel | **Done** (refrain-metre deferred) |
 | [02](EPIC-02_Tune_And_Arrangement.md) | Tune & Arrangement | hymn-kernel | pure kernel | **Done** |
-| [03](EPIC-03_Pairing_And_Validation.md) | Pairing & Validation (the Hymn aggregate) | hymn-kernel | pure kernel | Planned |
-| [04](EPIC-04_YAML_Codec.md) | YAML Codec & Corpus Schema | hymn-kernel (feature) | pure seam | Planned |
-| [05](EPIC-05_LilyPond_Transformation.md) | LilyPond Transformation | hymn-kernel | pure kernel | Planned |
-| [06](EPIC-06_Render_Adapter.md) | Render Adapter (PDF/SVG/MIDI) | hymn-render | adapter | Planned |
+| [03](EPIC-03_Pairing_And_Validation.md) | Pairing & Validation (the Hymn aggregate) | hymn-kernel | pure kernel | **Done** |
+| [04](EPIC-04_YAML_Codec.md) | YAML Codec & Corpus Schema | hymn-kernel (feature) | pure seam | **Done** |
+| [05](EPIC-05_LilyPond_Transformation.md) | LilyPond Transformation | hymn-kernel | pure kernel | **Done** (goldens compile via EPIC-06) |
+| [06](EPIC-06_Render_Adapter.md) | Render Adapter (PDF/SVG/MIDI) | hymn-render | adapter | **Done** |
 | [07](EPIC-07_Hymnal_Ingestion.md) | Hymnal Ingestion (scan/OMR import) | hymn-ingest (+kernel feature) | adapter | Planned |
 | [08](EPIC-08_Persistence.md) | Persistence & Search | hymn-store | adapter | Planned |
-| [09](EPIC-09_Hymnal_Composition.md) | Hymnal Composition & Indices | hymn-kernel | pure kernel | Planned |
+| [09](EPIC-09_Hymnal_Composition.md) | Hymnal Composition & Indices | hymn-kernel | pure kernel | **Done** |
 | [10](EPIC-10_WIT_Boundary.md) | WIT Boundary & WASM Component | hymn-component | boundary | Planned |
 | [11](EPIC-11_Web_Hymnal_Delivery.md) | Web Hymnal Delivery (the songbook reborn) | hymn-web | adapter | 🔒 Gated (design only) |
-| [12](EPIC-12_Classification_And_Identity.md) | Classification & Identity (textures, incipits) | hymn-kernel | pure kernel | Planned |
+| [12](EPIC-12_Classification_And_Identity.md) | Classification & Identity (textures, incipits) | hymn-kernel | pure kernel | **Done** (kernel; 07/08/09 ripples pending) |
+| [66](EPIC-66_Kernel_Error_Traits.md) | *Sidequest:* kernel error types impl `std::error::Error` | hymn-kernel | pure kernel | **Done** |
 
 ## Dependency spine
 

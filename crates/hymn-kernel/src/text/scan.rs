@@ -4,8 +4,8 @@
 //! declared [`Meter`](super::meter::Meter)? Scanning **reports** violations and
 //! never panics, never "fixes". An empty result means the text scans clean.
 
-use super::meter::Meter;
 use super::HymnText;
+use super::meter::Meter;
 
 /// A way in which a [`HymnText`] fails to scan against its declared meter.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

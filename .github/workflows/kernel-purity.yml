@@ -14,7 +14,7 @@ on:
 
 env:
   # Pipe-separated crate names that must be ABSENT from the pure dependency tree.
-  BANNED: "serde_yaml|serde_yaml_bw|tokio|reqwest|hyper|tonic|axum|rusqlite|sqlx"
+  BANNED: "serde_yaml|serde_yaml_ng|serde_yaml_bw|tokio|reqwest|hyper|tonic|axum|rusqlite|sqlx"
 
 jobs:
   purity:
@@ -45,7 +45,27 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
-      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo clippy -p hymn-kernel --all-targets -- -D warnings
+      # `default = []` means plain `cargo test` never touches the codec, so the
+      # full-featured build must be exercised explicitly (EPIC-04 Phase 0b).
+      - run: cargo test -p hymn-kernel --features full
+      - run: cargo clippy -p hymn-kernel --all-targets --features full -- -D warnings
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check bans
+
+  render-integration:
+    name: Render adapter compiles LilyPond source (EPIC-06)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      # The adapter shells out to a real lilypond; this job is the ONLY one that
+      # installs it. The kernel jobs above must never grow a lilypond dependency.
+      - run: sudo apt-get update && sudo apt-get install -y lilypond
+      - run: cargo clippy -p hymn-render --all-targets -- -D warnings
+      - run: cargo test -p hymn-render
+      # The standing end-to-end proof that EPIC-05's engraved source compiles.
+      - run: cargo run -p hymn-render --example render_corpus

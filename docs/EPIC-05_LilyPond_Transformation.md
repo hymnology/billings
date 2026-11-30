@@ -22,13 +22,13 @@ direction (EPIC-07 imports).
 
 | Component | Status |
 |---|---|
-| `LilySource` newtype + escaping | Planned |
-| `EngraveOptions` | Planned |
-| Header/attribution emission | Planned |
-| SATB two-staff score emission | Planned |
-| Lyric emission from Alignment | Planned |
-| MIDI block emission | Planned |
-| Golden-file tests | Planned |
+| `LilySource` newtype + escaping | **Done** |
+| `EngraveOptions` | **Done** |
+| Header/attribution emission | **Done** |
+| SATB two-staff score emission | **Done** |
+| Lyric emission from Alignment | **Done** (melisma `__`; refrain deferred) |
+| MIDI block emission | **Done** |
+| Golden-file tests | **Done** (6 goldens; all compile under LilyPond 2.26.0 via EPIC-06) |
 
 ---
 
@@ -117,38 +117,53 @@ an intentional layout change must break a golden.
 
 ### Phase 0 — Foundations
 
-- [ ] **0a.** Pin `\version`; `LilySource`, `escape` (tests: quotes,
-      backslashes, `#`, non-ASCII), `pitchname` tokens (tests: `fis'`,
-      `bes,`, `4.`, tie/slur syntax).
+- [x] **0a.** Pinned `\version "2.24.0"`; `LilySource` newtype; `escape`
+      (tests: quotes, backslashes, `#`, non-ASCII); `pitchname` tokens (tests:
+      `fis'`, `bes`, `c''`, `eeses'`, `4.`, tie/slur/fermata syntax).
 
 ### Phase 1 — Header & single line
 
-- [ ] **1a.** `header` from `Hymn` attribution (author, translator, composer,
-      arranger, source, tune name, meter caption). Golden:
-      header-only fixture.
-- [ ] **1b.** Single-melody emission (soprano only) with stanza-1 lyrics.
-      Golden: `amazing_grace_melody.ly`.
+- [x] **1a.** `header` from `Hymn` attribution (poet = authors + translators,
+      composer, `arr.` arranger, tune-name/meter caption). Covered by every
+      golden's header block.
+- [x] **1b.** Single-melody emission (soprano only) with stanza lyrics. Golden:
+      `winchester_unison.ly` (a unison arrangement degrades to one staff/voice).
 
 ### Phase 2 — The hymn plate
 
-- [ ] **2a.** `score`: SATB → two staves, `\voiceOne`/`\voiceTwo` stems.
-      Golden: `azmon_satb.ly`.
-- [ ] **2b.** `lyrics`: full Alignment consumption — multi-stanza
-      interlinear, melisma `__`, syllable `--`, refrain after stanzas.
-      Goldens: melisma fixture; refrain fixture (gated on a refrain tune
-      fixture landing — add one to EPIC-02's set if absent by then).
-- [ ] **2c.** Options: transposition (golden in E♭), BlockBelow lyrics,
-      paper. Property test: engrave is deterministic (two calls, one output).
+- [x] **2a.** `score`: SATB → two staves, `\voiceOne`/`\voiceTwo` split stems,
+      bass clef below. Golden: `azmon_satb.ly`.
+- [x] **2b.** `lyrics`: full Alignment consumption — melisma `__` extender,
+      syllable `--`, alignment-order resolution. Golden: `alleluia_melisma.ly`.
+      *Refrain-after-stanzas deferred* — no refrain tune fixture exists yet
+      (consistent with EPIC-01's deferred refrain-metre); revisit when one lands.
+- [x] **2c.** Options: transposition (golden `azmon_satb_transposed_ef.ly`,
+      spelling-correct E♭), `BlockBelow` lyrics (test), `Paper`. Determinism
+      test: two calls, byte-identical output.
 
 ### Phase 3 — MIDI & polish
 
-- [ ] **3a.** `\midi` block emission behind `opts.midi` (tempo from an
-      option, articulation defaults documented). Golden: midi-on variant.
-- [ ] **3b.** Hostile-characters golden (escaping end-to-end); doc-comments
-      with a rendered example reference. Green-check: full suite +
-      clippy wall.
+- [x] **3a.** `\midi { \tempo 4 = N }` behind `opts.midi`/`opts.midi_tempo`.
+      Golden: `azmon_satb_midi.ly`.
+- [x] **3b.** Hostile-characters golden (`hostile_chars.ly`) — escaping
+      end-to-end in title, author, and a lyric syllable. Green-check: full
+      suite + clippy wall (pure and `--features full`) pass; purity clean.
 
 ---
+
+## Notes on the implementation (vs. the Design sketch)
+
+- **Golden harness location.** The goldens are **unit tests** inside
+  `src/engrave/mod.rs` (`include_str!`ing `tests/golden/*.ly`), not a
+  `tests/engrave_golden.rs` integration test: the `#[cfg(test)]` fixtures the
+  hymns are built from are invisible to an integration-test crate. The `.ly`
+  files still live under `tests/golden/` and are reviewed diff-by-diff. This
+  keeps the goldens in the default `cargo test` run (they need no feature).
+- **`version`** is a pinned `&'static str` field on `EngraveOptions`, not a
+  `LilyVersion` newtype — the surface stayed minimal.
+- **Melisma** emits a `__` extender for any syllable whose alignment span
+  covers more than one note; the score emits the matching `( )` slur, and
+  LilyPond's `\lyricsto` extends the syllable automatically.
 
 ## Test Plan
 
@@ -199,9 +214,8 @@ python3 .claude/skills/domain-kernel/scripts/check_purity.py crates/hymn-kernel
 
 Exit criteria:
 
-1. Every golden compiles under the pinned LilyPond version (verified
-   manually now, by EPIC-06 CI later — stated honestly in the Status table
-   until then).
+1. ✅ Every golden compiles under LilyPond (all six verified on 2.26.0 via
+   EPIC-06's adapter; the `render-integration` CI job is the standing check).
 2. Engraving is deterministic and dependency-free.
 3. A stanza's syllables appear under exactly the notes EPIC-03 aligned them
    to, melismata included.

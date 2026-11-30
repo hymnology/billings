@@ -1,0 +1,651 @@
+//! # hymn-render — the LilyPond process adapter (EPIC-06)
+//!
+//! The first **deliberately impure** crate in the workspace. It takes a pure
+//! [`LilySource`](hymn_kernel::engrave::LilySource) (EPIC-05), writes it to a
+//! temp dir, runs the `lilypond` binary, and collects PDF/SVG/PNG/MIDI into the
+//! caller's output directory. No music logic lives here — if a render need
+//! touches the notes, that is an EPIC-05 change.
+//!
+//! ```no_run
+//! use hymn_render::{Lilypond, RenderRequest, Formats};
+//! # fn go(src: &hymn_kernel::engrave::LilySource) -> Result<(), Box<dyn std::error::Error>> {
+//! let ly = Lilypond::discover()?;
+//! let out = ly.render(src, &RenderRequest {
+//!     formats: Formats::PDF | Formats::MIDI,
+//!     out_dir: "out".into(),
+//!     basename: "amazing-grace".into(),
+//!     cache: None,
+//!     resolution_dpi: None,
+//! })?;
+//! for artifact in out.artifacts { println!("{}", artifact.path.display()); }
+//! # Ok(()) }
+//! ```
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+pub mod diag;
+
+pub use diag::{Diagnostic, Severity};
+
+/// The version string the kernel emits into every `\version` line — the floor a
+/// LilyPond binary must meet to render kernel output.
+fn pinned_version() -> &'static str {
+    hymn_kernel::engrave::EngraveOptions::default().version
+}
+
+// ---------------------------------------------------------------------------
+// Version
+// ---------------------------------------------------------------------------
+
+/// A parsed LilyPond version (`2.24.3` → `2`, `24`, `Some(3)`).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct LilyVersionFound {
+    /// Major version.
+    pub major: u16,
+    /// Minor version.
+    pub minor: u16,
+    /// Patch version, when present.
+    pub patch: Option<u16>,
+    /// The raw `X.Y.Z` token as reported.
+    pub raw: String,
+}
+
+impl LilyVersionFound {
+    /// Parse the first `X.Y[.Z]` token following `"LilyPond"` in `--version`
+    /// output.
+    pub fn parse(version_output: &str) -> Option<LilyVersionFound> {
+        let after = version_output.split("LilyPond").nth(1)?;
+        let token = after.split_whitespace().next()?;
+        let mut nums = token.split('.');
+        let major = nums.next()?.parse().ok()?;
+        let minor = nums.next()?.parse().ok()?;
+        let patch = nums.next().and_then(|p| {
+            let digits: String = p.chars().take_while(|c| c.is_ascii_digit()).collect();
+            digits.parse().ok()
+        });
+        Some(LilyVersionFound {
+            major,
+            minor,
+            patch,
+            raw: token.to_owned(),
+        })
+    }
+
+    fn as_tuple(&self) -> (u16, u16, u16) {
+        (self.major, self.minor, self.patch.unwrap_or(0))
+    }
+
+    /// Whether this binary is at least the pinned floor `pinned` (`X.Y.Z`), so
+    /// it can render source declaring that `\version` (LilyPond is
+    /// forward-compatible).
+    pub fn satisfies(&self, pinned: &str) -> bool {
+        match LilyVersionFound::parse(&format!("LilyPond {pinned}")) {
+            Some(want) => self.as_tuple() >= want.as_tuple(),
+            None => false,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Discovery
+// ---------------------------------------------------------------------------
+
+/// Why a LilyPond binary could not be resolved.
+#[derive(Debug)]
+pub enum DiscoverError {
+    /// The binary could not be run (not on `PATH`, or the given path failed).
+    NotFound {
+        /// What was probed.
+        probed: String,
+        /// The underlying I/O error, if any.
+        source: Option<std::io::Error>,
+    },
+    /// The binary ran but its `--version` output could not be parsed.
+    VersionUnparseable {
+        /// The raw `--version` output.
+        output: String,
+    },
+}
+
+impl std::fmt::Display for DiscoverError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            DiscoverError::NotFound { probed, source } => match source {
+                Some(e) => write!(f, "lilypond not found (probed {probed}): {e}"),
+                None => write!(f, "lilypond not found (probed {probed})"),
+            },
+            DiscoverError::VersionUnparseable { output } => {
+                write!(f, "could not parse lilypond version from: {output:?}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for DiscoverError {}
+
+/// A resolved LilyPond binary and its version.
+#[derive(Clone, Debug)]
+pub struct Lilypond {
+    bin: PathBuf,
+    version: LilyVersionFound,
+}
+
+impl Lilypond {
+    /// Resolve `lilypond` from `PATH`.
+    pub fn discover() -> Result<Lilypond, DiscoverError> {
+        Lilypond::at("lilypond")
+    }
+
+    /// Resolve a specific LilyPond binary.
+    pub fn at(path: impl AsRef<Path>) -> Result<Lilypond, DiscoverError> {
+        let bin = path.as_ref().to_path_buf();
+        let output =
+            Command::new(&bin)
+                .arg("--version")
+                .output()
+                .map_err(|e| DiscoverError::NotFound {
+                    probed: bin.display().to_string(),
+                    source: Some(e),
+                })?;
+        let text = String::from_utf8_lossy(&output.stdout);
+        let version =
+            LilyVersionFound::parse(&text).ok_or_else(|| DiscoverError::VersionUnparseable {
+                output: text.to_string(),
+            })?;
+        Ok(Lilypond { bin, version })
+    }
+
+    /// The resolved version.
+    pub fn version(&self) -> &LilyVersionFound {
+        &self.version
+    }
+
+    /// The resolved binary path.
+    pub fn binary(&self) -> &Path {
+        &self.bin
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Request / result types
+// ---------------------------------------------------------------------------
+
+/// A set of output formats to produce, combined with `|`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Formats(u8);
+
+impl Formats {
+    /// Portable Document Format.
+    pub const PDF: Formats = Formats(1);
+    /// Scalable Vector Graphics.
+    pub const SVG: Formats = Formats(2);
+    /// Portable Network Graphics.
+    pub const PNG: Formats = Formats(4);
+    /// MIDI (from the source's `\midi` block).
+    pub const MIDI: Formats = Formats(8);
+
+    /// Whether every format in `other` is present.
+    pub fn contains(self, other: Formats) -> bool {
+        self.0 & other.0 == other.0
+    }
+
+    /// Whether no formats are set.
+    pub fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+}
+
+impl core::ops::BitOr for Formats {
+    type Output = Formats;
+    fn bitor(self, rhs: Formats) -> Formats {
+        Formats(self.0 | rhs.0)
+    }
+}
+
+/// A single output format an artifact can be in.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Format {
+    /// PDF.
+    Pdf,
+    /// SVG.
+    Svg,
+    /// PNG.
+    Png,
+    /// MIDI.
+    Midi,
+}
+
+impl Format {
+    /// The file extension LilyPond writes for this format.
+    pub fn extension(self) -> &'static str {
+        match self {
+            Format::Pdf => "pdf",
+            Format::Svg => "svg",
+            Format::Png => "png",
+            Format::Midi => "midi",
+        }
+    }
+}
+
+/// A render request: which formats, where to put them, what to call them.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct RenderRequest {
+    /// Formats to produce.
+    pub formats: Formats,
+    /// Directory the artifacts are written to (created if absent).
+    pub out_dir: PathBuf,
+    /// Artifacts are named `<basename>.<ext>`.
+    pub basename: String,
+    /// Optional on-disk cache directory keyed by content hash.
+    pub cache: Option<PathBuf>,
+    /// PNG resolution in DPI (ignored for other formats).
+    pub resolution_dpi: Option<u16>,
+}
+
+/// One produced artifact.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Artifact {
+    /// Path to the written file.
+    pub path: PathBuf,
+    /// Its format.
+    pub format: Format,
+    /// A content hash (FNV-1a) of the file bytes.
+    pub hash: String,
+}
+
+/// The result of a successful render.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Rendered {
+    /// The produced artifacts, in request order.
+    pub artifacts: Vec<Artifact>,
+    /// Whether the result was served from the cache (no LilyPond run).
+    pub from_cache: bool,
+}
+
+/// Why a render failed.
+#[derive(Debug)]
+pub enum RenderError {
+    /// The binary does not satisfy the pinned `\version` floor.
+    VersionMismatch {
+        /// The pinned floor.
+        pinned: String,
+        /// The version found.
+        found: String,
+    },
+    /// LilyPond exited non-zero; diagnostics parsed from its stderr.
+    Compile {
+        /// Located diagnostics (best-effort).
+        diagnostics: Vec<Diagnostic>,
+        /// The full stderr, never discarded.
+        raw_stderr: String,
+    },
+    /// Filesystem or process I/O failed.
+    Io(std::io::Error),
+}
+
+impl std::fmt::Display for RenderError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            RenderError::VersionMismatch { pinned, found } => {
+                write!(f, "lilypond {found} does not satisfy pinned floor {pinned}")
+            }
+            RenderError::Compile { diagnostics, .. } => {
+                write!(
+                    f,
+                    "lilypond failed with {} diagnostic(s)",
+                    diagnostics.len()
+                )
+            }
+            RenderError::Io(e) => write!(f, "render I/O error: {e}"),
+        }
+    }
+}
+
+impl std::error::Error for RenderError {}
+
+impl From<std::io::Error> for RenderError {
+    fn from(e: std::io::Error) -> RenderError {
+        RenderError::Io(e)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Hashing (FNV-1a, dependency-free and stable across platforms/versions)
+// ---------------------------------------------------------------------------
+
+fn fnv1a(bytes: &[u8]) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    for &b in bytes {
+        hash ^= u64::from(b);
+        hash = hash.wrapping_mul(0x1000_0000_01b3);
+    }
+    hash
+}
+
+fn hash_hex(bytes: &[u8]) -> String {
+    format!("{:016x}", fnv1a(bytes))
+}
+
+/// The cache key: a hash over (source, formats, dpi, lilypond version). Public
+/// so callers and tests can reason about cache identity.
+pub fn cache_key(
+    source: &hymn_kernel::engrave::LilySource,
+    req: &RenderRequest,
+    version: &LilyVersionFound,
+) -> String {
+    let mut buf = Vec::new();
+    buf.extend_from_slice(source.as_str().as_bytes());
+    buf.push(0);
+    buf.push(req.formats.0);
+    buf.extend_from_slice(&req.resolution_dpi.unwrap_or(0).to_le_bytes());
+    buf.push(0);
+    buf.extend_from_slice(version.raw.as_bytes());
+    hash_hex(&buf)
+}
+
+// ---------------------------------------------------------------------------
+// Render
+// ---------------------------------------------------------------------------
+
+/// The formats requested, as a `(Format, is-vector-for-lilypond)` list.
+fn requested_formats(formats: Formats) -> Vec<Format> {
+    let mut out = Vec::new();
+    for (flag, format) in [
+        (Formats::PDF, Format::Pdf),
+        (Formats::SVG, Format::Svg),
+        (Formats::PNG, Format::Png),
+        (Formats::MIDI, Format::Midi),
+    ] {
+        if formats.contains(flag) {
+            out.push(format);
+        }
+    }
+    out
+}
+
+impl Lilypond {
+    /// Render `src` to the requested formats. Pure inputs, impure effects: temp
+    /// dir, process spawn, artifact files. Determinism of `src` (EPIC-05) makes
+    /// the cache key sound.
+    pub fn render(
+        &self,
+        src: &hymn_kernel::engrave::LilySource,
+        req: &RenderRequest,
+    ) -> Result<Rendered, RenderError> {
+        if !self.version.satisfies(pinned_version()) {
+            return Err(RenderError::VersionMismatch {
+                pinned: pinned_version().to_owned(),
+                found: self.version.raw.clone(),
+            });
+        }
+        let formats = requested_formats(req.formats);
+        std::fs::create_dir_all(&req.out_dir)?;
+        let key = cache_key(src, req, &self.version);
+
+        // Cache hit: copy the stored artifacts into the caller's out_dir.
+        if let Some(cache_dir) = &req.cache
+            && let Some(artifacts) = self.try_cache_hit(cache_dir, &key, &formats, req)?
+        {
+            return Ok(Rendered {
+                artifacts,
+                from_cache: true,
+            });
+        }
+
+        let artifacts = self.run_lilypond(src, req, &formats, &key)?;
+
+        if let Some(cache_dir) = &req.cache {
+            self.populate_cache(cache_dir, &key, &artifacts)?;
+        }
+
+        Ok(Rendered {
+            artifacts,
+            from_cache: false,
+        })
+    }
+
+    fn run_lilypond(
+        &self,
+        src: &hymn_kernel::engrave::LilySource,
+        req: &RenderRequest,
+        formats: &[Format],
+        key: &str,
+    ) -> Result<Vec<Artifact>, RenderError> {
+        // Sandbox the input .ly in a temp dir unique to THIS render call. The
+        // content key alone is not enough: two concurrent renders of the same
+        // source (threads, or parallel tests) would share the dir, and the first
+        // to finish would delete it out from under the other's LilyPond run.
+        static RENDER_SEQ: AtomicU64 = AtomicU64::new(0);
+        let seq = RENDER_SEQ.fetch_add(1, Ordering::Relaxed);
+        let work =
+            std::env::temp_dir().join(format!("hymn-render-{key}-{}-{seq}", std::process::id()));
+        std::fs::create_dir_all(&work)?;
+        let input = work.join(format!("{}.ly", req.basename));
+        std::fs::write(&input, src.as_str())?;
+        let out_base = req.out_dir.join(&req.basename);
+
+        // LilyPond's graphical backends are mutually exclusive per run (cairo for
+        // PDF/PNG, a separate backend for SVG), so we invoke it once per vector
+        // format. MIDI needs no backend — the `\midi` block writes it on any run
+        // — so a MIDI-only request still needs one default invocation.
+        let vector: Vec<Format> = formats
+            .iter()
+            .copied()
+            .filter(|f| *f != Format::Midi)
+            .collect();
+        let runs: Vec<Option<Format>> = if vector.is_empty() {
+            vec![None]
+        } else {
+            vector.into_iter().map(Some).collect()
+        };
+
+        for run in runs {
+            let mut cmd = Command::new(&self.bin);
+            // Reproducible-ish output: pin SOURCE_DATE_EPOCH so LilyPond does not
+            // bake the wall-clock time into artifacts.
+            cmd.env("SOURCE_DATE_EPOCH", "1420070400"); // 2015-01-01T00:00:00Z
+            cmd.arg("-dno-point-and-click");
+            if let Some(dpi) = req.resolution_dpi {
+                cmd.arg(format!("-dresolution={dpi}"));
+            }
+            if let Some(format) = run {
+                cmd.arg(format!("--formats={}", format.extension()));
+            }
+            cmd.arg("-o").arg(&out_base).arg(&input);
+
+            let output = cmd.output()?;
+            if !output.status.success() {
+                let raw_stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+                let _ = std::fs::remove_dir_all(&work);
+                return Err(RenderError::Compile {
+                    diagnostics: diag::parse(&raw_stderr),
+                    raw_stderr,
+                });
+            }
+        }
+
+        let artifacts = collect_artifacts(&req.out_dir, &req.basename, formats)?;
+        let _ = std::fs::remove_dir_all(&work);
+        Ok(artifacts)
+    }
+
+    fn try_cache_hit(
+        &self,
+        cache_dir: &Path,
+        key: &str,
+        formats: &[Format],
+        req: &RenderRequest,
+    ) -> Result<Option<Vec<Artifact>>, RenderError> {
+        let entry = cache_dir.join(key);
+        if !entry.is_dir() {
+            return Ok(None);
+        }
+        let mut artifacts = Vec::new();
+        for &format in formats {
+            let cached = entry.join(format!("output.{}", format.extension()));
+            if !cached.exists() {
+                return Ok(None); // incomplete cache entry — treat as a miss
+            }
+            let dest = req
+                .out_dir
+                .join(format!("{}.{}", req.basename, format.extension()));
+            std::fs::copy(&cached, &dest)?;
+            let bytes = std::fs::read(&dest)?;
+            artifacts.push(Artifact {
+                path: dest,
+                format,
+                hash: hash_hex(&bytes),
+            });
+        }
+        Ok(Some(artifacts))
+    }
+
+    fn populate_cache(
+        &self,
+        cache_dir: &Path,
+        key: &str,
+        artifacts: &[Artifact],
+    ) -> Result<(), RenderError> {
+        let entry = cache_dir.join(key);
+        std::fs::create_dir_all(&entry)?;
+        for artifact in artifacts {
+            let dest = entry.join(format!("output.{}", artifact.format.extension()));
+            std::fs::copy(&artifact.path, &dest)?;
+        }
+        Ok(())
+    }
+}
+
+/// Collect the expected artifact files LilyPond wrote for `basename`, hashing
+/// each. A missing single-page vector file falls back to the `-1` page suffix.
+fn collect_artifacts(
+    out_dir: &Path,
+    basename: &str,
+    formats: &[Format],
+) -> Result<Vec<Artifact>, RenderError> {
+    let mut artifacts = Vec::new();
+    for &format in formats {
+        let ext = format.extension();
+        let primary = out_dir.join(format!("{basename}.{ext}"));
+        let path = if primary.exists() {
+            primary
+        } else {
+            // LilyPond writes <base>-1.svg/png for the first page in some setups.
+            let paged = out_dir.join(format!("{basename}-1.{ext}"));
+            if paged.exists() {
+                paged
+            } else {
+                continue; // format not produced (e.g. no \midi block) — skip
+            }
+        };
+        let bytes = std::fs::read(&path)?;
+        artifacts.push(Artifact {
+            path,
+            format,
+            hash: hash_hex(&bytes),
+        });
+    }
+    Ok(artifacts)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // --- pure tests: always run, no binary needed ---
+
+    #[test]
+    fn version_parses_from_real_banner() {
+        let v = LilyVersionFound::parse("GNU LilyPond 2.24.3 (running Guile 3.0)").unwrap();
+        assert_eq!((v.major, v.minor, v.patch), (2, 24, Some(3)));
+        assert_eq!(v.raw, "2.24.3");
+    }
+
+    #[test]
+    fn version_parses_two_component_and_junk_patch() {
+        let v = LilyVersionFound::parse("GNU LilyPond 2.26 blah").unwrap();
+        assert_eq!((v.major, v.minor, v.patch), (2, 26, None));
+        assert!(LilyVersionFound::parse("no version here").is_none());
+    }
+
+    #[test]
+    fn newer_binary_satisfies_the_pinned_floor() {
+        // 2.26 renders 2.24-declared source (forward compatible).
+        let found = LilyVersionFound::parse("LilyPond 2.26.0").unwrap();
+        assert!(found.satisfies("2.24.0"));
+        // 2.20 does not satisfy a 2.24 floor.
+        let old = LilyVersionFound::parse("LilyPond 2.20.0").unwrap();
+        assert!(!old.satisfies("2.24.0"));
+        // exact match satisfies.
+        assert!(
+            LilyVersionFound::parse("LilyPond 2.24.0")
+                .unwrap()
+                .satisfies("2.24.0")
+        );
+    }
+
+    #[test]
+    fn formats_bitflags_compose_and_query() {
+        let f = Formats::PDF | Formats::MIDI;
+        assert!(f.contains(Formats::PDF));
+        assert!(f.contains(Formats::MIDI));
+        assert!(!f.contains(Formats::SVG));
+        assert!(Formats(0).is_empty());
+        assert_eq!(
+            requested_formats(Formats::PDF | Formats::SVG | Formats::MIDI),
+            vec![Format::Pdf, Format::Svg, Format::Midi]
+        );
+    }
+
+    #[test]
+    fn cache_key_is_stable_and_sensitive() {
+        use hymn_kernel::engrave::LilySource;
+        let version = LilyVersionFound::parse("LilyPond 2.24.0").unwrap();
+        // LilySource has no public constructor; go through engrave via a hymn.
+        let src = sample_source();
+        let req = |formats| RenderRequest {
+            formats,
+            out_dir: "out".into(),
+            basename: "x".into(),
+            cache: None,
+            resolution_dpi: None,
+        };
+        let k1 = cache_key(&src, &req(Formats::PDF), &version);
+        let k2 = cache_key(&src, &req(Formats::PDF), &version);
+        let k3 = cache_key(&src, &req(Formats::PDF | Formats::SVG), &version);
+        assert_eq!(k1, k2, "same inputs -> same key");
+        assert_ne!(k1, k3, "different formats -> different key");
+        // sanity: the source really is a LilySource
+        let _: &LilySource = &src;
+    }
+
+    fn sample_source() -> hymn_kernel::engrave::LilySource {
+        use hymn_kernel::engrave::{EngraveOptions, engrave};
+        use hymn_kernel::hymn::{PairingPolicy, pair};
+        // Build a minimal hymn from the codec seed so we don't reach into
+        // kernel-private test fixtures.
+        let text = hymn_kernel::codec::yaml::text_from_str(
+            "id: x\nincipit: X\nlanguage: en\nmeter: \"1\"\nstanzas:\n- - A\nrights: { public-domain: pre-1900 }\n",
+        )
+        .unwrap();
+        let tune = hymn_kernel::codec::yaml::tune_from_str(
+            "id: t\nname: T\nmelody:\n- - { pitch: C4, dur: \"4\" }\nrights: { public-domain: pre-1900 }\n",
+        )
+        .unwrap();
+        let arr = hymn_kernel::codec::yaml::arrangement_from_str(
+            "id: a\ntune: t\nkey: C major\ntime: 4/4\nvoices:\n  soprano:\n  - - { pitch: C4, dur: \"4\" }\nrights: { public-domain: pre-1900 }\n",
+        )
+        .unwrap();
+        let hymn = pair(
+            hymn_kernel::hymn::HymnId::new("x").unwrap(),
+            text,
+            tune,
+            arr,
+            PairingPolicy::Strict,
+        )
+        .unwrap();
+        engrave(&hymn, &EngraveOptions::default())
+    }
+}

@@ -11,8 +11,16 @@ multiple-versions = "allow"
 wildcards = "deny"
 
 deny = [
-    # Concrete serialization FORMATS (the `serde` trait itself is fine):
-    { name = "serde_yaml" },      # also: archived upstream — codec crate chosen in EPIC-04
+    # Concrete serialization FORMATS (the `serde` trait itself is fine). These
+    # are optional deps behind the `codec-yaml` feature, so they are absent from
+    # the DEFAULT-feature graph cargo-deny resolves — the ban only fires if one
+    # ever leaks into `default`.
+    { name = "serde_yaml" },      # archived upstream — superseded in EPIC-04
+    # The chosen codec crate: permitted only as hymn-kernel's own optional dep
+    # (the codec-yaml feature). `wrappers` allows that one edge and still bans
+    # any other crate pulling it in; `make check-purity` / CI assert it stays
+    # out of the no-default-features tree.
+    { name = "serde_yaml_ng", wrappers = ["hymn-kernel"] },
     { name = "serde_yaml_bw" },
     # Async runtimes:
     { name = "tokio" },
