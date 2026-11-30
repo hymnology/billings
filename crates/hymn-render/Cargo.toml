@@ -11,8 +11,8 @@ repository.workspace = true
 
 [dependencies]
 # Pure domain types in; no kernel features needed for the adapter itself.
-hymn-kernel = { path = "../hymn-kernel" }
+hymn-kernel = { path = "../hymn-kernel", version = "0.0.1" }
 
 [dev-dependencies]
 # The corpus-render example parses seed YAML, so tests/examples get the codec.
-hymn-kernel = { path = "../hymn-kernel", features = ["codec-yaml"] }
+hymn-kernel = { path = "../hymn-kernel", version = "0.0.1", features = ["codec-yaml"] }
