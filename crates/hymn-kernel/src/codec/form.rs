@@ -19,10 +19,7 @@ use crate::text::{
 use crate::tune::melody::{Event, Melody, Phrase, SlurFlag};
 use crate::tune::{Arrangement, ArrangementId, Tune, TuneId, TuneName, Voice, Voicing};
 
-use super::tokens::{
-    display_dur, display_key, display_pitch, display_time_sig, parse_dur, parse_key, parse_pitch,
-    parse_time_sig,
-};
+use super::tokens::Token;
 
 /// A phrase of events, then a melody of phrases — the authoring shape of a line.
 type MelodyForm = Vec<Vec<EventForm>>;
@@ -314,8 +311,8 @@ fn event_from_form(f: &EventForm) -> Result<Event, String> {
         (Some(pitch), None) => {
             let dur = f.dur.as_deref().ok_or("note needs a 'dur'")?;
             Ok(Event::Note {
-                pitch: parse_pitch(pitch)?,
-                dur: parse_dur(dur)?,
+                pitch: Token::parse_pitch(pitch)?,
+                dur: Token::parse_dur(dur)?,
                 tie: f.tie,
                 slur: match f.slur {
                     SlurForm::None => SlurFlag::None,
@@ -330,7 +327,7 @@ fn event_from_form(f: &EventForm) -> Result<Event, String> {
                 return Err("a rest carries only a duration".to_owned());
             }
             Ok(Event::Rest {
-                dur: parse_dur(rest)?,
+                dur: Token::parse_dur(rest)?,
             })
         }
         (Some(_), Some(_)) => Err("an event is either a 'pitch' or a 'rest', not both".to_owned()),
@@ -347,9 +344,9 @@ fn event_to_form(e: &Event) -> EventForm {
             slur,
             fermata,
         } => EventForm {
-            pitch: Some(display_pitch(pitch)),
+            pitch: Some(Token::display_pitch(pitch)),
             rest: None,
-            dur: Some(display_dur(dur)),
+            dur: Some(Token::display_dur(dur)),
             tie: *tie,
             slur: match slur {
                 SlurFlag::None => SlurForm::None,
@@ -359,7 +356,7 @@ fn event_to_form(e: &Event) -> EventForm {
             fermata: *fermata,
         },
         Event::Rest { dur } => EventForm {
-            rest: Some(display_dur(dur)),
+            rest: Some(Token::display_dur(dur)),
             ..Default::default()
         },
     }
@@ -588,8 +585,8 @@ pub(crate) fn arrangement_from_form(f: &ArrangementForm) -> Result<Arrangement, 
         id: ArrangementId::new(&f.id)
             .map_err(|e| format!("bad arrangement id '{}': {e:?}", f.id))?,
         tune: TuneId::new(&f.tune).map_err(|e| format!("bad tune id '{}': {e:?}", f.tune))?,
-        key: parse_key(&f.key)?,
-        time: parse_time_sig(&f.time)?,
+        key: Token::parse_key(&f.key)?,
+        time: Token::parse_time_sig(&f.time)?,
         voices: voicing_from_form(&f.voices)?,
         arranger: f
             .arranger
@@ -604,8 +601,8 @@ pub(crate) fn arrangement_to_form(a: &Arrangement) -> ArrangementForm {
     ArrangementForm {
         id: a.id.to_string(),
         tune: a.tune.to_string(),
-        key: display_key(&a.key),
-        time: display_time_sig(&a.time),
+        key: Token::display_key(&a.key),
+        time: Token::display_time_sig(&a.time),
         voices: voicing_to_form(&a.voices),
         arranger: a.arranger.iter().map(credit_to_person).collect(),
         rights: rights_to_form(&a.rights),

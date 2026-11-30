@@ -58,7 +58,7 @@ must *not* make a passing test fail.
 
 | Component | Target host | Status |
 |---|---|---|
-| `codec/tokens.rs` (token parse/display) | `Token` codec namespace (feature-gated) | Planned |
+| `codec/tokens.rs` (token parse/display) | `Token` codec namespace (feature-gated) | ✅ Done (Phase 1) |
 | `codec/yaml.rs` (document parse/emit) | `Yaml` codec namespace | Planned |
 | `codec/form.rs` (serde-form converters) | `impl From`/methods on `*Form` types | Planned |
 | `engrave/*` serializers | `Lily` engrave namespace | Planned |
@@ -283,10 +283,12 @@ subsystem to clean and watch the count fall to zero.
 
 ### Phase 1 — Token codec (`codec/tokens.rs`)
 
-- [ ] **1.** Introduce `pub struct Token;`; move the 10 `parse_*`/`display_*` and 3
+- [x] **1.** Introduce `pub struct Token;`; move the 10 `parse_*`/`display_*` and 3
   private helpers into `impl Token`. Update call sites in `codec/form.rs`.
-- [ ] **2.** Tests unchanged; `mod tests` in `tokens.rs` re-points to `Token::*`.
-  Assert round-trips still hold.
+- [x] **2.** Tests unchanged; `mod tests` in `tokens.rs` re-points to `Token::*`.
+  Assert round-trips still hold. *Done:* the one test helper
+  (`pitch_roundtrips`) is inlined into its only test. Guard: 142 → 129 code,
+  32 → 31 test.
 
 ### Phase 2 — Document codec (`codec/yaml.rs`, `codec/form.rs`)
 
