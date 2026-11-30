@@ -1,6 +1,6 @@
 //! # `engrave` — pure LilyPond source generation (EPIC-05)
 //!
-//! The most instructive purity cut in the repo: [`engrave`] turns a valid
+//! The most instructive purity cut in the repo: [`Lily::engrave`] turns a valid
 //! [`Hymn`] into LilyPond **source text** and nothing else. It writes no file,
 //! spawns no `lilypond`, knows no paths — compiling the source into PDF/SVG/MIDI
 //! is EPIC-06's adapter. This function needs no dependency, so the module is not
@@ -22,7 +22,15 @@ mod lyrics;
 mod pitchname;
 mod score;
 
-pub use book::{BookOptions, book};
+pub use book::BookOptions;
+
+/// Namespace for the LilyPond engraver: every hymn / hymnal → LilyPond source
+/// function, and the small serializers they share (pitches, durations, keys,
+/// escaping, headers, lyrics, score blocks).
+///
+/// Zero-sized. LilyPond is an output *format*, so these are associated
+/// functions on a namespace, never `Display` impls on the domain types.
+pub struct Lily;
 
 /// A complete LilyPond source document. A newtype so the pure text output has a
 /// name and cannot be confused with an arbitrary `String`.
@@ -32,7 +40,7 @@ pub struct LilySource(String);
 impl LilySource {
     /// Wrap an existing LilyPond source string — for a caller that has source
     /// from elsewhere (a hand-edited file, another emitter) and wants to hand it
-    /// to a renderer. [`engrave`] is the usual way to obtain one.
+    /// to a renderer. [`Lily::engrave`] is the usual way to obtain one.
     pub fn from_raw(source: impl Into<String>) -> LilySource {
         LilySource(source.into())
     }
@@ -102,7 +110,7 @@ pub enum CaptionStyle {
     None,
 }
 
-/// Options governing an [`engrave`] run. `Default` is the classic hymn plate:
+/// Options governing an [`Lily::engrave`] run. `Default` is the classic hymn plate:
 /// A4, all stanzas interlinear, no MIDI, tune-and-meter caption.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct EngraveOptions {
@@ -141,47 +149,49 @@ impl Default for EngraveOptions {
     }
 }
 
-/// Engrave a hymn as complete, compilable LilyPond source. Pure and
-/// deterministic: identical inputs yield byte-identical output.
-pub fn engrave(hymn: &Hymn, opts: &EngraveOptions) -> LilySource {
-    // Transpose in the kernel so the emitted notes are already in the key.
-    let arrangement = match opts.transpose {
-        Some(by) => hymn.arrangement().transpose(by),
-        None => hymn.arrangement().clone(),
-    };
+impl Lily {
+    /// Engrave a hymn as complete, compilable LilyPond source. Pure and
+    /// deterministic: identical inputs yield byte-identical output.
+    pub fn engrave(hymn: &Hymn, opts: &EngraveOptions) -> LilySource {
+        // Transpose in the kernel so the emitted notes are already in the key.
+        let arrangement = match opts.transpose {
+            Some(by) => hymn.arrangement().transpose(by),
+            None => hymn.arrangement().clone(),
+        };
 
-    let mut out = String::new();
-    out.push_str(&format!("\\version \"{}\"\n", opts.version));
-    out.push_str(&format!(
-        "#(set-default-paper-size \"{}\")\n\n",
-        opts.paper.ly_name()
-    ));
+        let mut out = String::new();
+        out.push_str(&format!("\\version \"{}\"\n", opts.version));
+        out.push_str(&format!(
+            "#(set-default-paper-size \"{}\")\n\n",
+            opts.paper.ly_name()
+        ));
 
-    out.push_str(&header::header(hymn, opts));
-    out.push('\n');
+        out.push_str(&Self::header(hymn, opts));
+        out.push('\n');
 
-    out.push_str(&format!(
-        "global = {{\n  \\key {}\n  \\time {}/{}\n}}\n\n",
-        pitchname::key(&arrangement.key),
-        arrangement.time.beats,
-        arrangement.time.unit
-    ));
+        out.push_str(&format!(
+            "global = {{\n  \\key {}\n  \\time {}/{}\n}}\n\n",
+            Self::key(&arrangement.key),
+            arrangement.time.beats,
+            arrangement.time.unit
+        ));
 
-    out.push_str(&score::voice_definitions(&arrangement, ""));
+        out.push_str(&Self::voice_definitions(&arrangement, ""));
 
-    let (lyric_defs, lyric_vars) = lyrics::lyric_definitions(hymn, opts, "");
-    out.push_str(&lyric_defs);
+        let (lyric_defs, lyric_vars) = Self::lyric_definitions(hymn, opts, "");
+        out.push_str(&lyric_defs);
 
-    let midi = opts.midi.then_some(opts.midi_tempo);
-    out.push_str(&score::score_block(
-        &arrangement,
-        &lyric_vars,
-        "",
-        opts.lyrics,
-        midi,
-    ));
+        let midi = opts.midi.then_some(opts.midi_tempo);
+        out.push_str(&Self::score_block(
+            &arrangement,
+            &lyric_vars,
+            "",
+            opts.lyrics,
+            midi,
+        ));
 
-    LilySource(out)
+        LilySource(out)
+    }
 }
 
 #[cfg(test)]
@@ -336,7 +346,7 @@ mod tests {
     fn golden_melisma() {
         assert_golden(
             include_str!("../../tests/golden/alleluia_melisma.ly"),
-            engrave(&alleluia_melisma(), &EngraveOptions::default()),
+            Lily::engrave(&alleluia_melisma(), &EngraveOptions::default()),
         );
     }
 
@@ -344,7 +354,7 @@ mod tests {
     fn golden_azmon_satb() {
         assert_golden(
             include_str!("../../tests/golden/azmon_satb.ly"),
-            engrave(&amazing_grace_hymn(), &EngraveOptions::default()),
+            Lily::engrave(&amazing_grace_hymn(), &EngraveOptions::default()),
         );
     }
 
@@ -352,7 +362,7 @@ mod tests {
     fn golden_winchester_unison() {
         assert_golden(
             include_str!("../../tests/golden/winchester_unison.ly"),
-            engrave(&while_shepherds_unison(), &EngraveOptions::default()),
+            Lily::engrave(&while_shepherds_unison(), &EngraveOptions::default()),
         );
     }
 
@@ -360,7 +370,7 @@ mod tests {
     fn golden_transposed_ef() {
         assert_golden(
             include_str!("../../tests/golden/azmon_satb_transposed_ef.ly"),
-            engrave(
+            Lily::engrave(
                 &amazing_grace_hymn(),
                 &EngraveOptions {
                     transpose: Some(down_to_ef()),
@@ -374,7 +384,7 @@ mod tests {
     fn golden_midi() {
         assert_golden(
             include_str!("../../tests/golden/azmon_satb_midi.ly"),
-            engrave(
+            Lily::engrave(
                 &amazing_grace_hymn(),
                 &EngraveOptions {
                     midi: true,
@@ -388,7 +398,7 @@ mod tests {
     fn golden_hostile_chars() {
         assert_golden(
             include_str!("../../tests/golden/hostile_chars.ly"),
-            engrave(&hostile_hymn(), &EngraveOptions::default()),
+            Lily::engrave(&hostile_hymn(), &EngraveOptions::default()),
         );
     }
 
@@ -396,12 +406,12 @@ mod tests {
     fn engrave_is_deterministic() {
         let hymn = amazing_grace_hymn();
         let opts = EngraveOptions::default();
-        assert_eq!(engrave(&hymn, &opts), engrave(&hymn, &opts));
+        assert_eq!(Lily::engrave(&hymn, &opts), Lily::engrave(&hymn, &opts));
     }
 
     #[test]
     fn source_has_the_expected_skeleton() {
-        let src = engrave(&amazing_grace_hymn(), &EngraveOptions::default()).into_string();
+        let src = Lily::engrave(&amazing_grace_hymn(), &EngraveOptions::default()).into_string();
         assert!(src.starts_with("\\version \"2.24.0\"\n"));
         assert!(src.contains("\\header {"));
         assert!(src.contains("title = \"Amazing Grace\""));
@@ -415,12 +425,12 @@ mod tests {
     #[test]
     fn transpose_option_changes_the_key_and_notes() {
         let hymn = amazing_grace_hymn();
-        let plain = engrave(&hymn, &EngraveOptions::default()).into_string();
+        let plain = Lily::engrave(&hymn, &EngraveOptions::default()).into_string();
         let up_major_second = Interval {
             generic: 1,
             chroma: 2,
         };
-        let moved = engrave(
+        let moved = Lily::engrave(
             &hymn,
             &EngraveOptions {
                 transpose: Some(up_major_second),
@@ -437,8 +447,8 @@ mod tests {
     #[test]
     fn midi_option_emits_a_midi_block() {
         let hymn = amazing_grace_hymn();
-        let without = engrave(&hymn, &EngraveOptions::default()).into_string();
-        let with = engrave(
+        let without = Lily::engrave(&hymn, &EngraveOptions::default()).into_string();
+        let with = Lily::engrave(
             &hymn,
             &EngraveOptions {
                 midi: true,
@@ -453,7 +463,7 @@ mod tests {
 
     #[test]
     fn block_below_places_lyrics_after_the_lower_staff() {
-        let src = engrave(
+        let src = Lily::engrave(
             &amazing_grace_hymn(),
             &EngraveOptions {
                 lyrics: LyricPlacement::BlockBelow,
@@ -474,7 +484,7 @@ mod tests {
         // Amazing Grace fixture has one stanza; selecting only stanza 5 yields
         // no verse blocks but still a valid score.
         let hymn = amazing_grace_hymn();
-        let src = engrave(
+        let src = Lily::engrave(
             &hymn,
             &EngraveOptions {
                 stanzas: StanzaSelection::Only(vec![5]),

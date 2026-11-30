@@ -622,7 +622,7 @@ mod tests {
     }
 
     fn sample_source() -> hymn_kernel::engrave::LilySource {
-        use hymn_kernel::engrave::{EngraveOptions, engrave};
+        use hymn_kernel::engrave::{EngraveOptions, Lily};
         use hymn_kernel::hymn::{PairingPolicy, pair};
         // Build a minimal hymn from the codec seed so we don't reach into
         // kernel-private test fixtures.
@@ -646,6 +646,6 @@ mod tests {
             PairingPolicy::Strict,
         )
         .unwrap();
-        engrave(&hymn, &EngraveOptions::default())
+        Lily::engrave(&hymn, &EngraveOptions::default())
     }
 }

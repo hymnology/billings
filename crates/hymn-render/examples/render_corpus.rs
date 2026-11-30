@@ -8,7 +8,7 @@
 //!   proving EPIC-05/09 source compiles under the installed LilyPond.
 
 use hymn_kernel::codec::Yaml;
-use hymn_kernel::engrave::{BookOptions, EngraveOptions, book, engrave};
+use hymn_kernel::engrave::{BookOptions, EngraveOptions, Lily};
 use hymn_kernel::hymn::{Hymn, HymnId, PairingRecord, pair};
 use hymn_kernel::hymnal::compose;
 use hymn_render::{Formats, Lilypond, RenderRequest};
@@ -98,7 +98,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     for record in all_pairings()? {
         let hymn = realize(&record)?;
-        let source = engrave(
+        let source = Lily::engrave(
             &hymn,
             &EngraveOptions {
                 midi: true,
@@ -145,7 +145,7 @@ fn render_book(lilypond: &Lilypond, out_dir: &str) -> Result<(), Box<dyn std::er
         hymnal.indices.metrical.len()
     );
 
-    let source = book(&hymnal, &BookOptions::default());
+    let source = Lily::book(&hymnal, &BookOptions::default());
     let rendered = lilypond.render(
         &source,
         &RenderRequest {

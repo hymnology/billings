@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use hymn_kernel::engrave::{EngraveOptions, LilySource, engrave};
+use hymn_kernel::engrave::{EngraveOptions, Lily, LilySource};
 use hymn_kernel::hymn::{HymnId, PairingPolicy, pair};
 use hymn_render::{Formats, Lilypond, RenderError, RenderRequest, Severity};
 
@@ -37,7 +37,7 @@ fn amazing_grace_source(midi: bool) -> LilySource {
         PairingPolicy::Strict,
     )
     .unwrap();
-    engrave(
+    Lily::engrave(
         &hymn,
         &EngraveOptions {
             midi,

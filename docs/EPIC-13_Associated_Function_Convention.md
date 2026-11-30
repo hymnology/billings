@@ -61,7 +61,7 @@ must *not* make a passing test fail.
 | `codec/tokens.rs` (token parse/display) | `Token` codec namespace (feature-gated) | ✅ Done (Phase 1) |
 | `codec/yaml.rs` (document parse/emit) | `Yaml` codec namespace | ✅ Done (Phase 2) |
 | `codec/form.rs` (serde-form converters) | `to_domain`/`from_domain` on `*Form` types | ✅ Done (Phase 2) |
-| `engrave/*` serializers | `Lily` engrave namespace | Planned |
+| `engrave/*` serializers | `Lily` engrave namespace | ✅ Done (Phase 3) |
 | `hymn/validate.rs`, `text/scan.rs` | methods on `Hymn` / `HymnText` | Planned |
 | `classify/{texture,matching}.rs` | methods on texture / tune types | Planned |
 | `hymn/{compat,alignment,mod}.rs` | methods on the pairing aggregate | Planned |
@@ -308,11 +308,15 @@ subsystem to clean and watch the count fall to zero.
 
 ### Phase 3 — Engrave (`engrave/*`)
 
-- [ ] **6.** `pub struct Lily;`; move `pitchname`, `escape`, `header`, `lyrics`,
+- [x] **6.** `pub struct Lily;`; move `pitchname`, `escape`, `header`, `lyrics`,
   `score`, `book`, and `engrave/mod.rs::engrave`/`book` into `impl Lily`
   (private helpers as private assoc. fns).
-- [ ] **7.** Golden LilyPond output byte-identical (`cargo test -p hymn-kernel`
+- [x] **7.** Golden LilyPond output byte-identical (`cargo test -p hymn-kernel`
   engrave goldens + `hymn-render` integration).
+  *Done:* `Lily` is declared in `engrave/mod.rs`; each submodule keeps its
+  functions in its own `impl Lily` block, at the same visibility as before.
+  `engrave::book` and `engrave::engrave` are now `Lily::book` /
+  `Lily::engrave`. Goldens unchanged. Guard: 83 → 59 code.
 
 ### Phase 4 — Kernel domain operations
 
