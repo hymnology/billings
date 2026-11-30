@@ -10,7 +10,6 @@
 //! and metrical scanning (report, never panic, never fix).
 
 use hymn_kernel::text::meter::Meter;
-use hymn_kernel::text::scan::scan;
 use hymn_kernel::text::{
     Credit, CreditRole, HymnText, Language, Line, PdBasis, Rights, ScriptureRef, SourceRef, Stanza,
     Syllable, TextAttribution, TextId, Topic, YearRange,
@@ -52,13 +51,13 @@ fn main() {
     println!("  author: {newton}   rights: {}", hymn.rights);
 
     section("3. Scanning — report violations, never panic, never fix");
-    println!("  scan(clean Amazing Grace)          ->  {:?}", scan(&hymn));
+    println!("  scan(clean Amazing Grace)          ->  {:?}", hymn.scan());
 
     let mut short = hymn.clone();
     short.stanzas[0].lines[0].syllables.pop(); // drop "sound": 8 -> 7 in CM
     println!(
         "  scan(line 0 with 7 syllables)      ->  {:?}",
-        scan(&short)
+        short.scan()
     );
 
     let mut extra = hymn.clone();
@@ -67,14 +66,14 @@ fn main() {
     });
     println!(
         "  scan(a 5th line in a 4-line CM)    ->  {:?}",
-        scan(&extra)
+        extra.scan()
     );
 
     let mut irregular = hymn.clone();
     irregular.meter = Meter::Irregular;
     println!(
         "  scan(declared Irregular)           ->  {:?}",
-        scan(&irregular)
+        irregular.scan()
     );
 
     println!();

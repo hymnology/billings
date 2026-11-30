@@ -62,10 +62,10 @@ must *not* make a passing test fail.
 | `codec/yaml.rs` (document parse/emit) | `Yaml` codec namespace | ✅ Done (Phase 2) |
 | `codec/form.rs` (serde-form converters) | `to_domain`/`from_domain` on `*Form` types | ✅ Done (Phase 2) |
 | `engrave/*` serializers | `Lily` engrave namespace | ✅ Done (Phase 3) |
-| `hymn/validate.rs`, `text/scan.rs` | methods on `Hymn` / `HymnText` | Planned |
-| `classify/{texture,matching}.rs` | methods on texture / tune types | Planned |
-| `hymn/{compat,alignment,mod}.rs` | methods on the pairing aggregate | Planned |
-| `hymnal/{mod,indices}.rs` (compose/index) | methods on `HymnalPlan` / `Hymnal` | Planned |
+| `hymn/validate.rs`, `text/scan.rs` | methods on `Hymn` / `HymnText` | ✅ Done (Phase 4) |
+| `classify/{texture,matching}.rs` | methods on texture / tune types | ✅ Done (Phase 4) |
+| `hymn/{compat,alignment,mod}.rs` | methods on the pairing aggregate | ✅ Done (Phase 4) |
+| `hymnal/{mod,indices}.rs` (compose/index) | methods on `HymnalPlan` / `Hymnal` | ✅ Done (Phase 4) |
 | `tune/fixtures.rs`, `text/fixtures.rs` | associated ctors on `Tune` / `HymnText` | Planned |
 | private helpers (`gcd64`, `fnv1a`, …) | nested / assoc const fns | Planned |
 | `hymn-render` (`diag.rs`, `lib.rs`) | methods on `Diagnostic` / render types | Planned |
@@ -320,12 +320,19 @@ subsystem to clean and watch the count fall to zero.
 
 ### Phase 4 — Kernel domain operations
 
-- [ ] **8.** `Hymn::validate`, `HymnText::scan`, `Hymn::pair` (assoc. ctor),
+- [x] **8.** `Hymn::validate`, `HymnText::scan`, `Hymn::pair` (assoc. ctor),
   `Alignment::of`, `align_with_overrides` → method.
-- [ ] **9.** `TextTexture::fits`/`fit_kind`, `match_tune` → assoc.,
+- [x] **9.** `TextTexture::fits`/`fit_kind`, `match_tune` → assoc.,
   `refrain_counts`/`meter_fit` → methods.
-- [ ] **10.** `Hymnal::compose` (assoc. ctor); `hymnal/indices.rs` builders →
+- [x] **10.** `Hymnal::compose` (assoc. ctor); `hymnal/indices.rs` builders →
   assoc. fns on the index/`Hymnal` types.
+  *Done:* `hymn.validate()`, `text.scan()`, `Hymn::pair(…)`,
+  `Alignment::of` / `Alignment::of_with_overrides`, `text.refrain_counts()`,
+  `meter.fit(refrain, capacity)` (was `meter_fit`), `texture.fits(&tune)` /
+  `fit_kind`, `Match::rank` (was `match_tune`), `Hymnal::compose`. Private
+  helpers went onto the same types (`Hymn::rights_coherent`,
+  `Alignment::align_stanza`, `Indices::sort_key`, …). Doc links updated.
+  Guard: 59 → 37 code.
 
 ### Phase 5 — `hymn-render`
 

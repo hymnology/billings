@@ -1,7 +1,7 @@
 //! # `text::scan` — metrical scanning (EPIC-01)
 //!
 //! The kernel's first total validation function: does every stanza match the
-//! declared [`Meter`](super::meter::Meter)? Scanning **reports** violations and
+//! declared [`Meter`]? Scanning **reports** violations and
 //! never panics, never "fixes". An empty result means the text scans clean.
 
 use super::HymnText;
@@ -40,43 +40,45 @@ pub enum ScanViolation {
     IrregularUnchecked,
 }
 
-/// Scan every stanza of `text` against its declared meter, returning all
-/// violations found (empty = scans clean). Total and pure: never panics.
-pub fn scan(text: &HymnText) -> Vec<ScanViolation> {
-    let signature = match &text.meter {
-        Meter::Irregular => return vec![ScanViolation::IrregularUnchecked],
-        Meter::Measured(signature) => signature,
-    };
-    let expected = signature.stanza_counts();
+impl HymnText {
+    /// Scan every stanza of `text` against its declared meter, returning all
+    /// violations found (empty = scans clean). Total and pure: never panics.
+    pub fn scan(&self) -> Vec<ScanViolation> {
+        let signature = match &self.meter {
+            Meter::Irregular => return vec![ScanViolation::IrregularUnchecked],
+            Meter::Measured(signature) => signature,
+        };
+        let expected = signature.stanza_counts();
 
-    let mut violations = Vec::new();
-    for (s, stanza) in text.stanzas.iter().enumerate() {
-        if stanza.lines.is_empty() {
-            violations.push(ScanViolation::EmptyStanza { stanza: s });
-            continue;
-        }
-        if stanza.lines.len() != expected.len() {
-            violations.push(ScanViolation::LineCount {
-                stanza: s,
-                expected: expected.len(),
-                found: stanza.lines.len(),
-            });
-        }
-        for (l, line) in stanza.lines.iter().enumerate() {
-            let Some(&want) = expected.get(l) else { break };
-            let want = usize::from(want);
-            let found = line.syllable_count();
-            if found != want {
-                violations.push(ScanViolation::Syllables {
+        let mut violations = Vec::new();
+        for (s, stanza) in self.stanzas.iter().enumerate() {
+            if stanza.lines.is_empty() {
+                violations.push(ScanViolation::EmptyStanza { stanza: s });
+                continue;
+            }
+            if stanza.lines.len() != expected.len() {
+                violations.push(ScanViolation::LineCount {
                     stanza: s,
-                    line: l,
-                    expected: want,
-                    found,
+                    expected: expected.len(),
+                    found: stanza.lines.len(),
                 });
             }
+            for (l, line) in stanza.lines.iter().enumerate() {
+                let Some(&want) = expected.get(l) else { break };
+                let want = usize::from(want);
+                let found = line.syllable_count();
+                if found != want {
+                    violations.push(ScanViolation::Syllables {
+                        stanza: s,
+                        line: l,
+                        expected: want,
+                        found,
+                    });
+                }
+            }
         }
+        violations
     }
-    violations
 }
 
 #[cfg(test)]
@@ -87,7 +89,7 @@ mod tests {
 
     #[test]
     fn amazing_grace_scans_clean() {
-        assert_eq!(scan(&fixtures::amazing_grace()), vec![]);
+        assert_eq!(HymnText::scan(&fixtures::amazing_grace()), vec![]);
     }
 
     #[test]
@@ -96,7 +98,7 @@ mod tests {
         // Drop "sound": line 0 now has 7 syllables where CM wants 8.
         ag.stanzas[0].lines[0].syllables.pop();
         assert_eq!(
-            scan(&ag),
+            ag.scan(),
             vec![ScanViolation::Syllables {
                 stanza: 0,
                 line: 0,
@@ -113,7 +115,7 @@ mod tests {
         ag.stanzas[0].lines.push(Line {
             syllables: vec![Syllable::word("extra")],
         });
-        assert!(scan(&ag).contains(&ScanViolation::LineCount {
+        assert!(ag.scan().contains(&ScanViolation::LineCount {
             stanza: 0,
             expected: 4,
             found: 5,
@@ -124,19 +126,19 @@ mod tests {
     fn empty_stanza_reported() {
         let mut ag = fixtures::amazing_grace();
         ag.stanzas[0].lines.clear();
-        assert_eq!(scan(&ag), vec![ScanViolation::EmptyStanza { stanza: 0 }]);
+        assert_eq!(ag.scan(), vec![ScanViolation::EmptyStanza { stanza: 0 }]);
     }
 
     #[test]
     fn irregular_reports_unchecked() {
         let mut ag = fixtures::amazing_grace();
         ag.meter = Meter::Irregular;
-        assert_eq!(scan(&ag), vec![ScanViolation::IrregularUnchecked]);
+        assert_eq!(ag.scan(), vec![ScanViolation::IrregularUnchecked]);
     }
 
     #[test]
     fn while_shepherds_watched_scans_clean() {
-        assert_eq!(scan(&fixtures::while_shepherds_watched()), vec![]);
+        assert_eq!(HymnText::scan(&fixtures::while_shepherds_watched()), vec![]);
     }
 
     #[test]
@@ -145,7 +147,7 @@ mod tests {
         // its *true* count, not a value clamped to 255.
         let mut ag = fixtures::amazing_grace();
         ag.stanzas[0].lines[0].syllables = (0..256).map(|_| Syllable::word("la")).collect();
-        assert!(scan(&ag).contains(&ScanViolation::Syllables {
+        assert!(ag.scan().contains(&ScanViolation::Syllables {
             stanza: 0,
             line: 0,
             expected: 8,

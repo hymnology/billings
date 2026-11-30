@@ -145,13 +145,13 @@ impl Lily {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hymn::{HymnId, PairingPolicy, pair};
-    use crate::hymnal::{HymnalPlan, NumberingPlan, SectionPlan, XrefPolicy, compose};
+    use crate::hymn::{Hymn, HymnId, PairingPolicy};
+    use crate::hymnal::{HymnalPlan, NumberingPlan, SectionPlan, XrefPolicy};
     use crate::text::fixtures as texts;
     use crate::tune::fixtures as tunes;
 
     fn seed_booklet() -> Hymnal {
-        let ag = pair(
+        let ag = Hymn::pair(
             HymnId::new("amazing-grace-azmon").unwrap(),
             texts::amazing_grace(),
             tunes::azmon(),
@@ -159,7 +159,7 @@ mod tests {
             PairingPolicy::Strict,
         )
         .unwrap();
-        let ws = pair(
+        let ws = Hymn::pair(
             HymnId::new("while-shepherds-winchester").unwrap(),
             texts::while_shepherds_watched(),
             tunes::winchester_old(),
@@ -179,7 +179,7 @@ mod tests {
             numbering: NumberingPlan::Sequential { start: 1 },
             cross_reference: XrefPolicy::Omit,
         };
-        compose(&plan, vec![ag, ws]).unwrap()
+        Hymnal::compose(&plan, vec![ag, ws]).unwrap()
     }
 
     #[test]

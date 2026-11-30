@@ -2,7 +2,7 @@
 //!
 //! Where the domain's central dynamic becomes executable: a [`Hymn`] is the
 //! triple *text ⋈ tune @ arrangement* plus the syllable-to-note alignment that
-//! makes it singable. A hymn is constructible only via [`pair`], so an
+//! makes it singable. A hymn is constructible only via [`Hymn::pair`], so an
 //! incompatible one is unrepresentable downstream — the smart-constructor
 //! pattern that makes this the kernel's trustworthy transition surface (the
 //! seam EPIC-10's WIT world exposes).
@@ -20,8 +20,8 @@ pub mod alignment;
 pub mod compat;
 pub mod validate;
 
-use alignment::{AlignError, Alignment, align};
-use compat::{MeterClash, meter_fit, refrain_counts};
+use alignment::{AlignError, Alignment};
+use compat::MeterClash;
 
 /// A validated slug identifying a [`Hymn`], e.g. `amazing-grace-azmon`.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
@@ -51,9 +51,9 @@ impl fmt::Display for HymnId {
     }
 }
 
-/// How strictly [`pair`] enforces compatibility. `Force` builds a hymn past the
+/// How strictly [`Hymn::pair`] enforces compatibility. `Force` builds a hymn past the
 /// meter gate (and past an alignment failure), recording *why*; the override is
-/// then surfaced by [`validate::validate`], never hidden.
+/// then surfaced by [`Hymn::validate`], never hidden.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum PairingPolicy {
     /// Reject any incompatibility.
@@ -68,7 +68,7 @@ pub enum PairingPolicy {
 
 /// The corpus form of a pairing: the id-triple plus policy, as authored in a
 /// `corpus/pairings/*.yaml` file. It is *not* a [`Hymn`] — adapters
-/// (EPIC-07/08) load the three referenced aggregates and call [`pair`] to
+/// (EPIC-07/08) load the three referenced aggregates and call [`Hymn::pair`] to
 /// realize one. Alignment overrides are deferred until the corpus needs them.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct PairingRecord {
@@ -84,7 +84,7 @@ pub struct PairingRecord {
     pub policy: PairingPolicy,
 }
 
-/// Why a [`pair`] attempt failed. Incompatibility is a value, never a panic.
+/// Why a [`Hymn::pair`] attempt failed. Incompatibility is a value, never a panic.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum PairError {
     /// The text's meter and the tune's capacity do not fit.
@@ -152,10 +152,10 @@ impl core::error::Error for PairError {
 
 /// The **Hymn** aggregate: *text ⋈ tune @ arrangement* plus alignment. Its
 /// fields are private and there is no other public constructor, so every
-/// `Hymn` value in existence came through [`pair`] and is compatible by
+/// `Hymn` value in existence came through [`Hymn::pair`] and is compatible by
 /// construction (any *forced* pairing carries its reason for [`validate`]).
 ///
-/// [`validate`]: validate::validate
+/// [`validate`]: Hymn::validate
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Hymn {
     id: HymnId,
@@ -252,74 +252,78 @@ impl<'a> PartView<'a> {
     }
 }
 
-/// Construct a [`Hymn`] from a text, a tune, and one of the tune's
-/// arrangements. The only way to make a `Hymn`.
-///
-/// The steps, in order: the arrangement must set this tune; the text's meter
-/// (plus any refrain) must fit the tune's capacity (unless `Force`); and every
-/// stanza must align (unless `Force`, which stores an empty alignment for
-/// [`validate`] to surface).
-///
-/// [`validate`]: validate::validate
-pub fn pair(
-    id: HymnId,
-    text: HymnText,
-    tune: Tune,
-    arrangement: Arrangement,
-    policy: PairingPolicy,
-) -> Result<Hymn, PairError> {
-    if arrangement.tune != tune.id {
-        return Err(PairError::ArrangementNotOfTune {
-            arrangement: arrangement.id.clone(),
-            arrangement_tune: arrangement.tune.clone(),
-            tune: tune.id.clone(),
-        });
-    }
+impl Hymn {
+    /// Construct a [`Hymn`] from a text, a tune, and one of the tune's
+    /// arrangements. The only way to make a `Hymn`.
+    ///
+    /// The steps, in order: the arrangement must set this tune; the text's meter
+    /// (plus any refrain) must fit the tune's capacity (unless `Force`); and every
+    /// stanza must align (unless `Force`, which stores an empty alignment for
+    /// [`validate`] to surface).
+    ///
+    /// [`validate`]: Hymn::validate
+    pub fn pair(
+        id: HymnId,
+        text: HymnText,
+        tune: Tune,
+        arrangement: Arrangement,
+        policy: PairingPolicy,
+    ) -> Result<Hymn, PairError> {
+        if arrangement.tune != tune.id {
+            return Err(PairError::ArrangementNotOfTune {
+                arrangement: arrangement.id.clone(),
+                arrangement_tune: arrangement.tune.clone(),
+                tune: tune.id.clone(),
+            });
+        }
 
-    let capacity = tune.melody.lyric_capacity();
-    let refrain = refrain_counts(&text);
-    if let Err(clash) = meter_fit(&text.meter, &refrain, &capacity) {
-        match policy {
-            PairingPolicy::Force { .. } => {} // bypass the gate; surfaced by validate
-            PairingPolicy::Strict => {
-                return Err(match clash {
-                    MeterClash::RefrainUncarried { .. } => PairError::RefrainMismatch,
-                    MeterClash::CountMismatch { capacity, .. } => PairError::MeterMismatch {
-                        text: text.meter.clone(),
-                        capacity,
-                    },
-                    MeterClash::IrregularNeedsForce => PairError::MeterMismatch {
-                        text: text.meter.clone(),
-                        capacity,
-                    },
-                });
+        let capacity = tune.melody.lyric_capacity();
+        let refrain = text.refrain_counts();
+        if let Err(clash) = text.meter.fit(&refrain, &capacity) {
+            match policy {
+                PairingPolicy::Force { .. } => {} // bypass the gate; surfaced by validate
+                PairingPolicy::Strict => {
+                    return Err(match clash {
+                        MeterClash::RefrainUncarried { .. } => PairError::RefrainMismatch,
+                        MeterClash::CountMismatch { capacity, .. } => PairError::MeterMismatch {
+                            text: text.meter.clone(),
+                            capacity,
+                        },
+                        MeterClash::IrregularNeedsForce => PairError::MeterMismatch {
+                            text: text.meter.clone(),
+                            capacity,
+                        },
+                    });
+                }
             }
         }
+
+        let alignment = match Alignment::of(&text, &tune.melody) {
+            Ok(alignment) => alignment,
+            Err((stanza, detail)) => match policy {
+                // Force means "build anyway"; the unalignable stanza is surfaced by
+                // validate rather than blocking construction.
+                PairingPolicy::Force { .. } => Alignment::default(),
+                PairingPolicy::Strict => {
+                    return Err(PairError::UnalignableStanza { stanza, detail });
+                }
+            },
+        };
+
+        Ok(Hymn {
+            id,
+            text,
+            tune,
+            arrangement,
+            alignment,
+            policy,
+        })
     }
-
-    let alignment = match align(&text, &tune.melody) {
-        Ok(alignment) => alignment,
-        Err((stanza, detail)) => match policy {
-            // Force means "build anyway"; the unalignable stanza is surfaced by
-            // validate rather than blocking construction.
-            PairingPolicy::Force { .. } => Alignment::default(),
-            PairingPolicy::Strict => return Err(PairError::UnalignableStanza { stanza, detail }),
-        },
-    };
-
-    Ok(Hymn {
-        id,
-        text,
-        tune,
-        arrangement,
-        alignment,
-        policy,
-    })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::validate::{Violation, validate};
+    use super::validate::Violation;
     use super::*;
     use crate::text::fixtures as texts;
     use crate::text::scan::ScanViolation;
@@ -334,7 +338,7 @@ mod tests {
 
     #[test]
     fn amazing_grace_to_azmon_pairs() {
-        let hymn = pair(
+        let hymn = Hymn::pair(
             hid("amazing-grace-azmon"),
             texts::amazing_grace(),
             tunes::azmon(),
@@ -347,7 +351,7 @@ mod tests {
     #[test]
     fn while_shepherds_to_azmon_pairs() {
         // The many-texts-one-tune case: a second CM text sings to AZMON too.
-        let hymn = pair(
+        let hymn = Hymn::pair(
             hid("while-shepherds-azmon"),
             texts::while_shepherds_watched(),
             tunes::azmon(),
@@ -382,7 +386,7 @@ mod tests {
 
         for (t_slug, text) in texts {
             for (u_slug, tune, arr) in tunes {
-                let hymn = pair(
+                let hymn = Hymn::pair(
                     hid(&format!("{t_slug}-{u_slug}")),
                     text(),
                     tune(),
@@ -397,7 +401,7 @@ mod tests {
     #[test]
     fn arrangement_not_of_tune_is_error() {
         // Pair AZMON the tune with WINCHESTER OLD's arrangement.
-        let err = pair(
+        let err = Hymn::pair(
             hid("mismatched"),
             texts::amazing_grace(),
             tunes::azmon(),
@@ -413,7 +417,7 @@ mod tests {
         // A CM text declared as LM cannot fit an AZMON (CM) tune.
         let mut ag = texts::amazing_grace();
         ag.meter = "LM".parse().unwrap();
-        let err = pair(
+        let err = Hymn::pair(
             hid("bad-meter"),
             ag,
             tunes::azmon(),
@@ -438,7 +442,7 @@ mod tests {
         carol.meter = crate::text::meter::Meter::Irregular;
 
         assert!(matches!(
-            pair(
+            Hymn::pair(
                 hid("forced"),
                 carol.clone(),
                 tunes::azmon(),
@@ -448,7 +452,7 @@ mod tests {
             Err(PairError::MeterMismatch { .. })
         ));
 
-        let hymn = pair(
+        let hymn = Hymn::pair(
             hid("forced"),
             carol,
             tunes::azmon(),
@@ -464,7 +468,7 @@ mod tests {
     // --- Phase 3b: validate() taxonomy, every variant mutation-tested ---
 
     fn well_formed() -> Hymn {
-        pair(
+        Hymn::pair(
             hid("amazing-grace-azmon"),
             texts::amazing_grace(),
             tunes::azmon(),
@@ -476,7 +480,7 @@ mod tests {
 
     #[test]
     fn well_formed_hymn_validates_clean() {
-        assert_eq!(validate(&well_formed()), vec![]);
+        assert_eq!(well_formed().validate(), vec![]);
     }
 
     #[test]
@@ -485,7 +489,7 @@ mod tests {
         // (Text) and the forced override.
         let mut carol = texts::amazing_grace();
         carol.meter = crate::text::meter::Meter::Irregular;
-        let hymn = pair(
+        let hymn = Hymn::pair(
             hid("forced"),
             carol,
             tunes::azmon(),
@@ -495,7 +499,7 @@ mod tests {
             },
         )
         .unwrap();
-        let violations = validate(&hymn);
+        let violations = hymn.validate();
         assert!(violations.contains(&Violation::Text(ScanViolation::IrregularUnchecked)));
         assert!(violations.iter().any(|v| matches!(
             v,
@@ -512,7 +516,7 @@ mod tests {
         bass.phrases.pop();
         broken.voices = broken.voices.with(Voice::Bass, bass);
 
-        let hymn = pair(
+        let hymn = Hymn::pair(
             hid("h"),
             texts::amazing_grace(),
             tunes::azmon(),
@@ -520,7 +524,7 @@ mod tests {
             PairingPolicy::Strict,
         )
         .unwrap();
-        assert!(validate(&hymn).iter().any(|v| matches!(
+        assert!(hymn.validate().iter().any(|v| matches!(
             v,
             Violation::Arrangement(ArrangementViolation::PhraseCountMismatch { .. })
         )));
@@ -534,7 +538,7 @@ mod tests {
         ag.stanzas[0].lines[0]
             .syllables
             .push(crate::text::Syllable::word("extra"));
-        let hymn = pair(
+        let hymn = Hymn::pair(
             hid("h"),
             ag,
             tunes::azmon(),
@@ -544,7 +548,7 @@ mod tests {
             },
         )
         .unwrap();
-        assert!(validate(&hymn).iter().any(|v| matches!(
+        assert!(hymn.validate().iter().any(|v| matches!(
             v,
             Violation::Alignment {
                 stanza: 0,
@@ -560,7 +564,7 @@ mod tests {
         arr.rights = crate::common::Rights::Copyrighted {
             holder: "Hope Publishing".to_owned(),
         };
-        let hymn = pair(
+        let hymn = Hymn::pair(
             hid("h"),
             texts::amazing_grace(),
             tunes::azmon(),
@@ -568,7 +572,7 @@ mod tests {
             PairingPolicy::Strict,
         )
         .unwrap();
-        assert!(validate(&hymn).contains(&Violation::RightsIncoherent));
+        assert!(hymn.validate().contains(&Violation::RightsIncoherent));
     }
 
     // --- Phase 3c: part() composes projection + alignment ---
@@ -623,7 +627,7 @@ mod tests {
 
     #[test]
     fn unison_arrangement_has_no_inner_voices() {
-        let hymn = pair(
+        let hymn = Hymn::pair(
             hid("ws-winchester"),
             texts::while_shepherds_watched(),
             tunes::winchester_old(),

@@ -1,14 +1,14 @@
-//! The total audit function over a whole [`Hymn`](super::Hymn): it re-runs the
+//! The total audit function over a whole [`Hymn`]: it re-runs the
 //! component checks (text scan, arrangement well-formedness) *in context* and
 //! adds the cross-cutting ones only the triple can see — alignment, forced
 //! pairings surfaced for review, and rights coherence. Corpus CI (EPIC-07)
 //! runs this on every hymn. Never panics.
 
 use crate::common::Rights;
-use crate::text::scan::{ScanViolation, scan};
+use crate::text::scan::ScanViolation;
 use crate::tune::ArrangementViolation;
 
-use super::alignment::{AlignError, align};
+use super::alignment::{AlignError, Alignment};
 use super::{Hymn, PairingPolicy};
 
 /// One way a hymn is not well-formed. Component violations are re-surfaced;
@@ -38,49 +38,51 @@ pub enum Violation {
     RightsIncoherent,
 }
 
-fn is_public_domain(rights: &Rights) -> bool {
-    matches!(rights, Rights::PublicDomain { .. })
-}
-
-/// Whether the triple's rights states are uniform (all public-domain or all
-/// copyrighted). A mix is flagged for review.
-fn rights_coherent(hymn: &Hymn) -> bool {
-    let parts = [
-        &hymn.text().rights,
-        &hymn.tune().rights,
-        &hymn.arrangement().rights,
-    ];
-    let any_pd = parts.iter().any(|r| is_public_domain(r));
-    let any_copyright = parts.iter().any(|r| !is_public_domain(r));
-    !(any_pd && any_copyright)
-}
-
-/// Audit `hymn`, returning every violation found. An empty vec means the hymn
-/// is well-formed on every axis. Total and pure.
-pub fn validate(hymn: &Hymn) -> Vec<Violation> {
-    let mut out = Vec::new();
-
-    out.extend(scan(hymn.text()).into_iter().map(Violation::Text));
-    out.extend(
-        hymn.arrangement()
-            .check()
-            .into_iter()
-            .map(Violation::Arrangement),
-    );
-
-    if let Err((stanza, detail)) = align(hymn.text(), &hymn.tune().melody) {
-        out.push(Violation::Alignment { stanza, detail });
+impl Hymn {
+    fn is_public_domain(rights: &Rights) -> bool {
+        matches!(rights, Rights::PublicDomain { .. })
     }
 
-    if let PairingPolicy::Force { reason } = hymn.policy() {
-        out.push(Violation::ForcedPairing {
-            reason: reason.clone(),
-        });
+    /// Whether the triple's rights states are uniform (all public-domain or all
+    /// copyrighted). A mix is flagged for review.
+    fn rights_coherent(&self) -> bool {
+        let parts = [
+            &self.text().rights,
+            &self.tune().rights,
+            &self.arrangement().rights,
+        ];
+        let any_pd = parts.iter().any(|r| Self::is_public_domain(r));
+        let any_copyright = parts.iter().any(|r| !Self::is_public_domain(r));
+        !(any_pd && any_copyright)
     }
 
-    if !rights_coherent(hymn) {
-        out.push(Violation::RightsIncoherent);
-    }
+    /// Audit `hymn`, returning every violation found. An empty vec means the hymn
+    /// is well-formed on every axis. Total and pure.
+    pub fn validate(&self) -> Vec<Violation> {
+        let mut out = Vec::new();
 
-    out
+        out.extend(self.text().scan().into_iter().map(Violation::Text));
+        out.extend(
+            self.arrangement()
+                .check()
+                .into_iter()
+                .map(Violation::Arrangement),
+        );
+
+        if let Err((stanza, detail)) = Alignment::of(self.text(), &self.tune().melody) {
+            out.push(Violation::Alignment { stanza, detail });
+        }
+
+        if let PairingPolicy::Force { reason } = self.policy() {
+            out.push(Violation::ForcedPairing {
+                reason: reason.clone(),
+            });
+        }
+
+        if !self.rights_coherent() {
+            out.push(Violation::RightsIncoherent);
+        }
+
+        out
+    }
 }

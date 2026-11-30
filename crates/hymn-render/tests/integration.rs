@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use hymn_kernel::engrave::{EngraveOptions, Lily, LilySource};
-use hymn_kernel::hymn::{HymnId, PairingPolicy, pair};
+use hymn_kernel::hymn::{Hymn, HymnId, PairingPolicy};
 use hymn_render::{Formats, Lilypond, RenderError, RenderRequest, Severity};
 
 const TEXT: &str = include_str!("../../../corpus/texts/amazing-grace.yaml");
@@ -29,7 +29,7 @@ fn amazing_grace_source(midi: bool) -> LilySource {
     let text = hymn_kernel::codec::Yaml::text_from_str(TEXT).unwrap();
     let tune = hymn_kernel::codec::Yaml::tune_from_str(TUNE).unwrap();
     let arr = hymn_kernel::codec::Yaml::arrangement_from_str(ARR).unwrap();
-    let hymn = pair(
+    let hymn = Hymn::pair(
         HymnId::new("amazing-grace-azmon").unwrap(),
         text,
         tune,

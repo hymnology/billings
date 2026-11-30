@@ -6,7 +6,7 @@
 //! is EPIC-06's adapter. This function needs no dependency, so the module is not
 //! feature-gated and the default graph stays empty.
 //!
-//! Transposition is applied *in the kernel* (via [`Arrangement::transpose`]),
+//! Transposition is applied *in the kernel* (via [`Arrangement::transpose`](crate::tune::Arrangement::transpose)),
 //! not by emitting `\transpose`: the emitted notes are already in the target
 //! key, so the source is WYSIWYG and the goldens are diffable.
 
@@ -120,7 +120,7 @@ pub struct EngraveOptions {
     /// Paper size.
     pub paper: Paper,
     /// Optional spelled transposition, applied to the arrangement before
-    /// emission (delegates to [`Arrangement::transpose`]).
+    /// emission (delegates to [`Arrangement::transpose`](crate::tune::Arrangement::transpose)).
     pub transpose: Option<Interval>,
     /// Which stanzas to print.
     pub stanzas: StanzaSelection,
@@ -197,12 +197,12 @@ impl Lily {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hymn::{PairingPolicy, pair};
+    use crate::hymn::PairingPolicy;
     use crate::text::fixtures as texts;
     use crate::tune::fixtures as tunes;
 
     fn amazing_grace_hymn() -> Hymn {
-        pair(
+        Hymn::pair(
             crate::hymn::HymnId::new("amazing-grace-azmon").unwrap(),
             texts::amazing_grace(),
             tunes::azmon(),
@@ -213,7 +213,7 @@ mod tests {
     }
 
     fn while_shepherds_unison() -> Hymn {
-        pair(
+        Hymn::pair(
             crate::hymn::HymnId::new("while-shepherds-winchester").unwrap(),
             texts::while_shepherds_watched(),
             tunes::winchester_old(),
@@ -232,7 +232,7 @@ mod tests {
         text.attribution.credits[0].name = r#"O'Brien & "Co." \x"#.to_owned();
         // Replace one syllable with a comma-bearing token.
         text.stanzas[0].lines[0].syllables[3].text = "sound,".to_owned();
-        pair(
+        Hymn::pair(
             crate::hymn::HymnId::new("hostile").unwrap(),
             text,
             tunes::azmon(),
@@ -315,7 +315,7 @@ mod tests {
                 basis: crate::common::PdBasis::PublishedBefore(1900),
             },
         };
-        pair(
+        Hymn::pair(
             crate::hymn::HymnId::new("alleluia").unwrap(),
             text,
             tune,

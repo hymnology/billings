@@ -9,8 +9,8 @@
 
 use hymn_kernel::codec::Yaml;
 use hymn_kernel::engrave::{BookOptions, EngraveOptions, Lily};
-use hymn_kernel::hymn::{Hymn, HymnId, PairingRecord, pair};
-use hymn_kernel::hymnal::compose;
+use hymn_kernel::hymn::{Hymn, HymnId, PairingRecord};
+use hymn_kernel::hymnal::Hymnal;
 use hymn_render::{Formats, Lilypond, RenderRequest};
 
 // The seed corpus, embedded at compile time (kernel stays path-free).
@@ -61,7 +61,7 @@ fn realize(record: &PairingRecord) -> Result<Hymn, Box<dyn std::error::Error>> {
     let tune = Yaml::tune_from_str(lookup(TUNES, record.tune.as_str())?)?;
     let arrangement =
         Yaml::arrangement_from_str(lookup(ARRANGEMENTS, record.arrangement.as_str())?)?;
-    Ok(pair(
+    Ok(Hymn::pair(
         record.id.clone(),
         text,
         tune,
@@ -137,7 +137,7 @@ fn render_book(lilypond: &Lilypond, out_dir: &str) -> Result<(), Box<dyn std::er
             hymns.push(realize(&record)?);
         }
     }
-    let hymnal = compose(&plan, hymns)?;
+    let hymnal = Hymnal::compose(&plan, hymns)?;
     println!(
         "Composed \"{}\": {} entr(ies), {} metrical group(s)",
         hymnal.title,

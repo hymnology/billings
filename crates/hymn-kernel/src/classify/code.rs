@@ -156,12 +156,12 @@ impl core::error::Error for ClassCodeError {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hymn::{HymnId, PairingPolicy, pair};
+    use crate::hymn::{HymnId, PairingPolicy};
     use crate::text::fixtures as texts;
     use crate::tune::fixtures as tunes;
 
     fn amazing_grace_hymn() -> Hymn {
-        pair(
+        Hymn::pair(
             HymnId::new("amazing-grace-azmon").unwrap(),
             texts::amazing_grace(),
             tunes::azmon(),
@@ -208,7 +208,7 @@ mod tests {
         // AZMON + Amazing Grace vs AZMON + While Shepherds: same socket, same
         // tune identity, different text key — dedup sees one tune, two texts.
         let ag = amazing_grace_hymn();
-        let ws = pair(
+        let ws = Hymn::pair(
             HymnId::new("while-shepherds-azmon").unwrap(),
             texts::while_shepherds_watched(),
             tunes::azmon(),

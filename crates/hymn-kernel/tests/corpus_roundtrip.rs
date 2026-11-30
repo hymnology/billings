@@ -8,8 +8,7 @@
 #![cfg(feature = "codec-yaml")]
 
 use hymn_kernel::codec::Yaml;
-use hymn_kernel::hymn::pair;
-use hymn_kernel::hymn::validate::validate;
+use hymn_kernel::hymn::Hymn;
 
 const AMAZING_GRACE: &str = include_str!("../../../corpus/texts/amazing-grace.yaml");
 const WHILE_SHEPHERDS: &str = include_str!("../../../corpus/texts/while-shepherds-watched.yaml");
@@ -56,6 +55,6 @@ fn pairing_record_realizes_into_a_valid_hymn() {
     assert_eq!(record.tune, tune.id);
     assert_eq!(record.arrangement, arrangement.id);
 
-    let hymn = pair(record.id, text, tune, arrangement, record.policy).expect("pairs");
-    assert_eq!(validate(&hymn), vec![]);
+    let hymn = Hymn::pair(record.id, text, tune, arrangement, record.policy).expect("pairs");
+    assert_eq!(hymn.validate(), vec![]);
 }

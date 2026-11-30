@@ -623,7 +623,7 @@ mod tests {
 
     fn sample_source() -> hymn_kernel::engrave::LilySource {
         use hymn_kernel::engrave::{EngraveOptions, Lily};
-        use hymn_kernel::hymn::{PairingPolicy, pair};
+        use hymn_kernel::hymn::{Hymn, PairingPolicy};
         // Build a minimal hymn from the codec seed so we don't reach into
         // kernel-private test fixtures.
         let text = hymn_kernel::codec::Yaml::text_from_str(
@@ -638,7 +638,7 @@ mod tests {
             "id: a\ntune: t\nkey: C major\ntime: 4/4\nvoices:\n  soprano:\n  - - { pitch: C4, dur: \"4\" }\nrights: { public-domain: pre-1900 }\n",
         )
         .unwrap();
-        let hymn = pair(
+        let hymn = Hymn::pair(
             hymn_kernel::hymn::HymnId::new("x").unwrap(),
             text,
             tune,
