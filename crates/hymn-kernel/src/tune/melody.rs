@@ -94,7 +94,7 @@ impl Phrase {
     /// continuations nor tied-into continuations. Rests never count.
     ///
     /// Saturates at [`u8::MAX`] — hymn phrases are short, and the return type
-    /// mirrors [`crate::text::MeterSignature::stanza_counts`].
+    /// mirrors [`MeterSignature::stanza_counts`](crate::text::meter::MeterSignature::stanza_counts).
     pub fn lyric_capacity(&self) -> u8 {
         let mut count: u16 = 0;
         // Whether the *previous* note tied into this one.

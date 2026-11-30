@@ -1,6 +1,6 @@
 //! The [`Yaml`] codec namespace — `<aggregate>_{from_str,to_string}` pairs — plus
 //! the `x-` extension handling. Each takes/returns plain strings and a
-//! [`CodecError`](super::CodecError); no path, no format-crate type crosses the
+//! [`CodecError`]; no path, no format-crate type crosses the
 //! boundary.
 
 use serde::Serialize;

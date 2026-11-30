@@ -22,13 +22,13 @@ pub use crate::common::{Credit, CreditRole, PdBasis, Rights, SourceRef, YearRang
 use crate::common::{Slug, SlugError};
 
 /// A human-meaningful, validated slug identifying a [`HymnText`],
-/// e.g. `while-shepherds-watched`. See [`Slug`](crate::common::Slug) for the
+/// e.g. `while-shepherds-watched`. See [`Slug`] for the
 /// grammar.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
 pub struct TextId(Slug);
 
 /// Why a candidate string is not a valid [`TextId`] slug. Alias of
-/// [`SlugError`](crate::common::SlugError).
+/// [`SlugError`].
 pub type TextIdError = SlugError;
 
 impl TextId {
