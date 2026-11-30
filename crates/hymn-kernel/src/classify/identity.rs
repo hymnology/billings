@@ -16,42 +16,44 @@ pub const INCIPIT_LEN: usize = 15;
 // Shared note-stream extraction
 // ---------------------------------------------------------------------------
 
-/// The pitches of the syllable-bearing notes, in order — melisma continuations
-/// (slur `Continue`, tied-into) and rests skipped, exactly as `lyric_capacity`
-/// counts them. This is "the note stream" identity codes are built over.
-fn lyric_pitches(melody: &Melody) -> Vec<Pitch> {
-    let mut out = Vec::new();
-    for phrase in &melody.phrases {
-        let mut prev_tie = false;
-        for ev in &phrase.events {
-            match ev {
-                Event::Rest { .. } => prev_tie = false,
-                Event::Note {
-                    pitch, tie, slur, ..
-                } => {
-                    let continuation = prev_tie || matches!(slur, SlurFlag::Continue);
-                    if !continuation {
-                        out.push(*pitch);
+impl Melody {
+    /// The pitches of the syllable-bearing notes, in order — melisma continuations
+    /// (slur `Continue`, tied-into) and rests skipped, exactly as `lyric_capacity`
+    /// counts them. This is "the note stream" identity codes are built over.
+    fn lyric_pitches(&self) -> Vec<Pitch> {
+        let mut out = Vec::new();
+        for phrase in &self.phrases {
+            let mut prev_tie = false;
+            for ev in &phrase.events {
+                match ev {
+                    Event::Rest { .. } => prev_tie = false,
+                    Event::Note {
+                        pitch, tie, slur, ..
+                    } => {
+                        let continuation = prev_tie || matches!(slur, SlurFlag::Continue);
+                        if !continuation {
+                            out.push(*pitch);
+                        }
+                        prev_tie = *tie;
                     }
-                    prev_tie = *tie;
                 }
             }
         }
+        out
     }
-    out
-}
 
-/// The final sounding note — the keynote of an HTI incipit.
-fn final_note(melody: &Melody) -> Option<Pitch> {
-    let mut last = None;
-    for phrase in &melody.phrases {
-        for ev in &phrase.events {
-            if let Event::Note { pitch, .. } = ev {
-                last = Some(*pitch);
+    /// The final sounding note — the keynote of an HTI incipit.
+    fn final_note(&self) -> Option<Pitch> {
+        let mut last = None;
+        for phrase in &self.phrases {
+            for ev in &phrase.events {
+                if let Event::Note { pitch, .. } = ev {
+                    last = Some(*pitch);
+                }
             }
         }
+        last
     }
-    last
 }
 
 // ---------------------------------------------------------------------------
@@ -132,11 +134,12 @@ impl DegreeIncipit {
     /// Derive from a melody: keynote = final note; the first [`INCIPIT_LEN`]
     /// lyric-bearing notes as degrees.
     pub fn of(melody: &Melody) -> DegreeIncipit {
-        let Some(keynote) = final_note(melody) else {
+        let Some(keynote) = melody.final_note() else {
             return DegreeIncipit(Vec::new());
         };
         DegreeIncipit(
-            lyric_pitches(melody)
+            melody
+                .lyric_pitches()
                 .into_iter()
                 .take(INCIPIT_LEN)
                 .map(|p| Degree::between(&keynote, &p))
@@ -208,7 +211,7 @@ pub struct Contour(Vec<Move>);
 impl Contour {
     /// Derive from a melody's lyric note stream.
     pub fn of(melody: &Melody) -> Contour {
-        let pitches = lyric_pitches(melody);
+        let pitches = melody.lyric_pitches();
         Contour(
             pitches
                 .windows(2)
@@ -266,47 +269,7 @@ impl FromStr for Contour {
 // TextKey
 // ---------------------------------------------------------------------------
 
-/// Fold a common Latin diacritic to ASCII. A curated table (not full Unicode
-/// NFKD — the kernel takes no dependency), sufficient for the English / German
-/// / Latin repertoire; unlisted marks fall through unchanged.
-fn fold_diacritic(c: char) -> Option<&'static str> {
-    Some(match c {
-        'à' | 'á' | 'â' | 'ä' | 'ã' | 'å' | 'À' | 'Á' | 'Â' | 'Ä' | 'Ã' | 'Å' => "a",
-        'è' | 'é' | 'ê' | 'ë' | 'È' | 'É' | 'Ê' | 'Ë' => "e",
-        'ì' | 'í' | 'î' | 'ï' | 'Ì' | 'Í' | 'Î' | 'Ï' => "i",
-        'ò' | 'ó' | 'ô' | 'ö' | 'õ' | 'Ò' | 'Ó' | 'Ô' | 'Ö' | 'Õ' => "o",
-        'ù' | 'ú' | 'û' | 'ü' | 'Ù' | 'Ú' | 'Û' | 'Ü' => "u",
-        'ç' | 'Ç' => "c",
-        'ñ' | 'Ñ' => "n",
-        'ý' | 'ÿ' | 'Ý' => "y",
-        'ß' => "ss",
-        'æ' | 'Æ' => "ae",
-        'œ' | 'Œ' => "oe",
-        _ => return None,
-    })
-}
-
 const LEADING_ARTICLES: [&str; 5] = ["the", "a", "an", "o", "oh"];
-
-/// Fold a first line to a normalized key: diacritics stripped, lowercased,
-/// punctuation → spaces, leading articles and `O`/`Oh` dropped.
-fn fold_line(line: &str) -> String {
-    let mut cleaned = String::new();
-    for c in line.chars() {
-        if let Some(rep) = fold_diacritic(c) {
-            cleaned.push_str(rep);
-        } else if c.is_alphanumeric() {
-            cleaned.extend(c.to_lowercase());
-        } else {
-            cleaned.push(' ');
-        }
-    }
-    let mut words: Vec<&str> = cleaned.split_whitespace().collect();
-    while words.first().is_some_and(|w| LEADING_ARTICLES.contains(w)) {
-        words.remove(0);
-    }
-    words.join(" ")
-}
 
 /// A folded text identity: language tag plus the normalized first line. Two
 /// texts with the same `TextKey` are the same text up to spelling/article
@@ -324,7 +287,7 @@ impl TextKey {
     pub fn of(text: &HymnText) -> TextKey {
         TextKey {
             language: text.language.clone(),
-            folded: fold_line(&text.incipit),
+            folded: TextKey::fold_line(&text.incipit),
         }
     }
 
@@ -352,18 +315,71 @@ impl fmt::Display for IdentityParseError {
 
 impl core::error::Error for IdentityParseError {}
 
+impl TextKey {
+    /// Fold a common Latin diacritic to ASCII. A curated table (not full Unicode
+    /// NFKD — the kernel takes no dependency), sufficient for the English / German
+    /// / Latin repertoire; unlisted marks fall through unchanged.
+    fn fold_diacritic(c: char) -> Option<&'static str> {
+        Some(match c {
+            'à' | 'á' | 'â' | 'ä' | 'ã' | 'å' | 'À' | 'Á' | 'Â' | 'Ä' | 'Ã' | 'Å' => {
+                "a"
+            }
+            'è' | 'é' | 'ê' | 'ë' | 'È' | 'É' | 'Ê' | 'Ë' => "e",
+            'ì' | 'í' | 'î' | 'ï' | 'Ì' | 'Í' | 'Î' | 'Ï' => "i",
+            'ò' | 'ó' | 'ô' | 'ö' | 'õ' | 'Ò' | 'Ó' | 'Ô' | 'Ö' | 'Õ' => "o",
+            'ù' | 'ú' | 'û' | 'ü' | 'Ù' | 'Ú' | 'Û' | 'Ü' => "u",
+            'ç' | 'Ç' => "c",
+            'ñ' | 'Ñ' => "n",
+            'ý' | 'ÿ' | 'Ý' => "y",
+            'ß' => "ss",
+            'æ' | 'Æ' => "ae",
+            'œ' | 'Œ' => "oe",
+            _ => return None,
+        })
+    }
+
+    /// Fold a first line to a normalized key: diacritics stripped, lowercased,
+    /// punctuation → spaces, leading articles and `O`/`Oh` dropped.
+    fn fold_line(line: &str) -> String {
+        let mut cleaned = String::new();
+        for c in line.chars() {
+            if let Some(rep) = Self::fold_diacritic(c) {
+                cleaned.push_str(rep);
+            } else if c.is_alphanumeric() {
+                cleaned.extend(c.to_lowercase());
+            } else {
+                cleaned.push(' ');
+            }
+        }
+        let mut words: Vec<&str> = cleaned.split_whitespace().collect();
+        while words.first().is_some_and(|w| LEADING_ARTICLES.contains(w)) {
+            words.remove(0);
+        }
+        words.join(" ")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tune::fixtures as tunes;
+    use crate::tune::Tune;
     use crate::tune::pitch::Interval;
+
+    /// Shared builders for these tests.
+    struct Fixture;
+
+    impl Fixture {
+        fn key(incipit: &str) -> String {
+            TextKey::fold_line(incipit)
+        }
+    }
 
     // --- Phase 2a: DegreeIncipit ---
 
     #[test]
     fn incipit_is_transposition_invariant() {
         // The OMR-dedup promise: the same melody in two keys codes identically.
-        let azmon = tunes::azmon();
+        let azmon = Tune::azmon();
         let up_major_second = Interval {
             generic: 1,
             chroma: 2,
@@ -385,7 +401,7 @@ mod tests {
     fn incipit_keynote_is_the_final_note() {
         // AZMON ends on G (the tonic in G major), so the final note codes as
         // degree 1.
-        let azmon = tunes::azmon();
+        let azmon = Tune::azmon();
         let degrees = DegreeIncipit::of(&azmon.melody);
         // The first note D5 is a perfect fifth above the final G4 -> degree 5,
         // within the central octave (G4..F5), so no octave mark.
@@ -426,7 +442,7 @@ mod tests {
 
     #[test]
     fn incipit_display_round_trips() {
-        let incipit = DegreeIncipit::of(&tunes::azmon().melody);
+        let incipit = DegreeIncipit::of(&Tune::azmon().melody);
         let text = incipit.to_string();
         assert_eq!(text.parse::<DegreeIncipit>().unwrap(), incipit);
         // Human form is space-separated.
@@ -464,46 +480,41 @@ mod tests {
 
     #[test]
     fn contour_round_trips() {
-        let contour = Contour::of(&tunes::azmon().melody);
+        let contour = Contour::of(&Tune::azmon().melody);
         assert_eq!(contour.to_string().parse::<Contour>().unwrap(), contour);
     }
 
     // --- Phase 2c: TextKey folding, rule by rule ---
 
-    fn key(incipit: &str) -> String {
-        fold_line(incipit)
-    }
-
     #[test]
     fn o_and_oh_and_punctuation_fold_together() {
         assert_eq!(
-            key("O for a Thousand Tongues to Sing"),
-            key("Oh, for a thousand tongues to sing!")
+            Fixture::key("O for a Thousand Tongues to Sing"),
+            Fixture::key("Oh, for a thousand tongues to sing!")
         );
         // Only the *leading* article/interjection is dropped; the interior "a" stays.
         assert_eq!(
-            key("O for a Thousand Tongues to Sing"),
+            Fixture::key("O for a Thousand Tongues to Sing"),
             "for a thousand tongues to sing"
         );
     }
 
     #[test]
     fn leading_articles_are_dropped() {
-        assert_eq!(key("The King of Love"), "king of love");
-        assert_eq!(key("A Mighty Fortress"), "mighty fortress");
+        assert_eq!(Fixture::key("The King of Love"), "king of love");
+        assert_eq!(Fixture::key("A Mighty Fortress"), "mighty fortress");
     }
 
     #[test]
     fn diacritics_fold_to_ascii() {
-        assert_eq!(key("Café Crème"), "cafe creme");
-        assert_eq!(key("Stille Nacht"), "stille nacht");
-        assert_eq!(key("Grüße"), "grusse"); // ü->u, ß->ss
+        assert_eq!(Fixture::key("Café Crème"), "cafe creme");
+        assert_eq!(Fixture::key("Stille Nacht"), "stille nacht");
+        assert_eq!(Fixture::key("Grüße"), "grusse"); // ü->u, ß->ss
     }
 
     #[test]
     fn text_key_carries_language_and_is_url_safe() {
-        use crate::text::fixtures as texts;
-        let k = TextKey::of(&texts::amazing_grace());
+        let k = TextKey::of(&HymnText::amazing_grace());
         assert_eq!(k.language.as_str(), "en");
         assert_eq!(k.folded, "amazing grace how sweet the sound");
         assert_eq!(k.url_safe(), "amazing-grace-how-sweet-the-sound");

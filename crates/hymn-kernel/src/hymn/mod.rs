@@ -325,13 +325,27 @@ impl Hymn {
 mod tests {
     use super::validate::Violation;
     use super::*;
-    use crate::text::fixtures as texts;
     use crate::text::scan::ScanViolation;
-    use crate::tune::fixtures as tunes;
     use crate::tune::{ArrangementViolation, Voice};
 
-    fn hid(s: &str) -> HymnId {
-        HymnId::new(s).unwrap()
+    /// Shared builders for these tests.
+    struct Fixture;
+
+    impl Fixture {
+        fn hid(s: &str) -> HymnId {
+            HymnId::new(s).unwrap()
+        }
+
+        fn well_formed() -> Hymn {
+            Hymn::pair(
+                Self::hid("amazing-grace-azmon"),
+                HymnText::amazing_grace(),
+                Tune::azmon(),
+                Arrangement::azmon_satb(),
+                PairingPolicy::Strict,
+            )
+            .unwrap()
+        }
     }
 
     // --- Phase 3a: pair() and the 2x2 fixture matrix ---
@@ -339,10 +353,10 @@ mod tests {
     #[test]
     fn amazing_grace_to_azmon_pairs() {
         let hymn = Hymn::pair(
-            hid("amazing-grace-azmon"),
-            texts::amazing_grace(),
-            tunes::azmon(),
-            tunes::azmon_satb(),
+            Fixture::hid("amazing-grace-azmon"),
+            HymnText::amazing_grace(),
+            Tune::azmon(),
+            Arrangement::azmon_satb(),
             PairingPolicy::Strict,
         );
         assert!(hymn.is_ok());
@@ -352,10 +366,10 @@ mod tests {
     fn while_shepherds_to_azmon_pairs() {
         // The many-texts-one-tune case: a second CM text sings to AZMON too.
         let hymn = Hymn::pair(
-            hid("while-shepherds-azmon"),
-            texts::while_shepherds_watched(),
-            tunes::azmon(),
-            tunes::azmon_satb(),
+            Fixture::hid("while-shepherds-azmon"),
+            HymnText::while_shepherds_watched(),
+            Tune::azmon(),
+            Arrangement::azmon_satb(),
             PairingPolicy::Strict,
         );
         assert!(hymn.is_ok());
@@ -372,22 +386,22 @@ mod tests {
             fn() -> crate::tune::Arrangement,
         );
         let texts: [TextCell; 2] = [
-            ("amazing-grace", texts::amazing_grace),
-            ("while-shepherds", texts::while_shepherds_watched),
+            ("amazing-grace", HymnText::amazing_grace),
+            ("while-shepherds", HymnText::while_shepherds_watched),
         ];
         let tunes: [TuneCell; 2] = [
-            ("azmon", tunes::azmon, tunes::azmon_satb),
+            ("azmon", Tune::azmon, Arrangement::azmon_satb),
             (
                 "winchester-old",
-                tunes::winchester_old,
-                tunes::winchester_old_unison,
+                Tune::winchester_old,
+                Arrangement::winchester_old_unison,
             ),
         ];
 
         for (t_slug, text) in texts {
             for (u_slug, tune, arr) in tunes {
                 let hymn = Hymn::pair(
-                    hid(&format!("{t_slug}-{u_slug}")),
+                    Fixture::hid(&format!("{t_slug}-{u_slug}")),
                     text(),
                     tune(),
                     arr(),
@@ -402,10 +416,10 @@ mod tests {
     fn arrangement_not_of_tune_is_error() {
         // Pair AZMON the tune with WINCHESTER OLD's arrangement.
         let err = Hymn::pair(
-            hid("mismatched"),
-            texts::amazing_grace(),
-            tunes::azmon(),
-            tunes::winchester_old_unison(),
+            Fixture::hid("mismatched"),
+            HymnText::amazing_grace(),
+            Tune::azmon(),
+            Arrangement::winchester_old_unison(),
             PairingPolicy::Strict,
         )
         .unwrap_err();
@@ -415,13 +429,13 @@ mod tests {
     #[test]
     fn mismatch_is_error_not_panic() {
         // A CM text declared as LM cannot fit an AZMON (CM) tune.
-        let mut ag = texts::amazing_grace();
+        let mut ag = HymnText::amazing_grace();
         ag.meter = "LM".parse().unwrap();
         let err = Hymn::pair(
-            hid("bad-meter"),
+            Fixture::hid("bad-meter"),
             ag,
-            tunes::azmon(),
-            tunes::azmon_satb(),
+            Tune::azmon(),
+            Arrangement::azmon_satb(),
             PairingPolicy::Strict,
         )
         .unwrap_err();
@@ -438,25 +452,25 @@ mod tests {
     fn force_records_reason() {
         // An irregular-meter text whose counts nonetheless align: Strict rejects
         // it, Force builds it and records why.
-        let mut carol = texts::amazing_grace();
+        let mut carol = HymnText::amazing_grace();
         carol.meter = crate::text::meter::Meter::Irregular;
 
         assert!(matches!(
             Hymn::pair(
-                hid("forced"),
+                Fixture::hid("forced"),
                 carol.clone(),
-                tunes::azmon(),
-                tunes::azmon_satb(),
+                Tune::azmon(),
+                Arrangement::azmon_satb(),
                 PairingPolicy::Strict,
             ),
             Err(PairError::MeterMismatch { .. })
         ));
 
         let hymn = Hymn::pair(
-            hid("forced"),
+            Fixture::hid("forced"),
             carol,
-            tunes::azmon(),
-            tunes::azmon_satb(),
+            Tune::azmon(),
+            Arrangement::azmon_satb(),
             PairingPolicy::Force {
                 reason: "carol sung to AZMON by long custom".to_owned(),
             },
@@ -467,33 +481,22 @@ mod tests {
 
     // --- Phase 3b: validate() taxonomy, every variant mutation-tested ---
 
-    fn well_formed() -> Hymn {
-        Hymn::pair(
-            hid("amazing-grace-azmon"),
-            texts::amazing_grace(),
-            tunes::azmon(),
-            tunes::azmon_satb(),
-            PairingPolicy::Strict,
-        )
-        .unwrap()
-    }
-
     #[test]
     fn well_formed_hymn_validates_clean() {
-        assert_eq!(well_formed().validate(), vec![]);
+        assert_eq!(Fixture::well_formed().validate(), vec![]);
     }
 
     #[test]
     fn validate_surfaces_text_scan_and_forced_pairing() {
         // A forced irregular pairing: validate surfaces both the vacuous scan
         // (Text) and the forced override.
-        let mut carol = texts::amazing_grace();
+        let mut carol = HymnText::amazing_grace();
         carol.meter = crate::text::meter::Meter::Irregular;
         let hymn = Hymn::pair(
-            hid("forced"),
+            Fixture::hid("forced"),
             carol,
-            tunes::azmon(),
-            tunes::azmon_satb(),
+            Tune::azmon(),
+            Arrangement::azmon_satb(),
             PairingPolicy::Force {
                 reason: "custom".to_owned(),
             },
@@ -511,15 +514,15 @@ mod tests {
     fn validate_surfaces_arrangement_violation() {
         // Break the arrangement (drop a bass phrase) before pairing; pair still
         // succeeds (it checks text-vs-tune), and validate catches the arrangement.
-        let mut broken = tunes::azmon_satb();
+        let mut broken = Arrangement::azmon_satb();
         let mut bass = broken.part(Voice::Bass).unwrap().clone();
         bass.phrases.pop();
         broken.voices = broken.voices.with(Voice::Bass, bass);
 
         let hymn = Hymn::pair(
-            hid("h"),
-            texts::amazing_grace(),
-            tunes::azmon(),
+            Fixture::hid("h"),
+            HymnText::amazing_grace(),
+            Tune::azmon(),
             broken,
             PairingPolicy::Strict,
         )
@@ -534,15 +537,15 @@ mod tests {
     fn validate_surfaces_alignment_violation() {
         // Force a text with a surplus syllable: pair stores an empty alignment,
         // and validate re-runs the alignment and reports the failure.
-        let mut ag = texts::amazing_grace();
+        let mut ag = HymnText::amazing_grace();
         ag.stanzas[0].lines[0]
             .syllables
             .push(crate::text::Syllable::word("extra"));
         let hymn = Hymn::pair(
-            hid("h"),
+            Fixture::hid("h"),
             ag,
-            tunes::azmon(),
-            tunes::azmon_satb(),
+            Tune::azmon(),
+            Arrangement::azmon_satb(),
             PairingPolicy::Force {
                 reason: "test".to_owned(),
             },
@@ -560,14 +563,14 @@ mod tests {
     #[test]
     fn validate_surfaces_rights_incoherence() {
         // A public-domain text and tune under a copyrighted arrangement.
-        let mut arr = tunes::azmon_satb();
+        let mut arr = Arrangement::azmon_satb();
         arr.rights = crate::common::Rights::Copyrighted {
             holder: "Hope Publishing".to_owned(),
         };
         let hymn = Hymn::pair(
-            hid("h"),
-            texts::amazing_grace(),
-            tunes::azmon(),
+            Fixture::hid("h"),
+            HymnText::amazing_grace(),
+            Tune::azmon(),
             arr,
             PairingPolicy::Strict,
         )
@@ -579,7 +582,7 @@ mod tests {
 
     #[test]
     fn alto_part_carries_stanza_one_syllables_exactly() {
-        let hymn = well_formed();
+        let hymn = Fixture::well_formed();
         let alto = hymn.part(Voice::Alto).expect("alto present");
         let carried: Vec<&str> = alto
             .stanza_syllables(0)
@@ -588,7 +591,7 @@ mod tests {
             .collect();
 
         // Exactly the syllables of Amazing Grace stanza 1, in order.
-        let ag = texts::amazing_grace();
+        let ag = HymnText::amazing_grace();
         let expected: Vec<&str> = ag.stanzas[0]
             .lines
             .iter()
@@ -601,7 +604,7 @@ mod tests {
 
     #[test]
     fn part_projects_the_requested_voice() {
-        let hymn = well_formed();
+        let hymn = Fixture::well_formed();
         let tenor = hymn.part(Voice::Tenor).unwrap();
         assert_eq!(tenor.voice(), Voice::Tenor);
         assert_eq!(Some(tenor.melody()), hymn.arrangement().part(Voice::Tenor));
@@ -628,10 +631,10 @@ mod tests {
     #[test]
     fn unison_arrangement_has_no_inner_voices() {
         let hymn = Hymn::pair(
-            hid("ws-winchester"),
-            texts::while_shepherds_watched(),
-            tunes::winchester_old(),
-            tunes::winchester_old_unison(),
+            Fixture::hid("ws-winchester"),
+            HymnText::while_shepherds_watched(),
+            Tune::winchester_old(),
+            Arrangement::winchester_old_unison(),
             PairingPolicy::Strict,
         )
         .unwrap();

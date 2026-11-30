@@ -563,6 +563,39 @@ impl Artifact {
 mod tests {
     use super::*;
 
+    /// Shared builders for these tests.
+    struct Fixture;
+
+    impl Fixture {
+        fn sample_source() -> hymn_kernel::engrave::LilySource {
+            use hymn_kernel::engrave::{EngraveOptions, Lily};
+            use hymn_kernel::hymn::{Hymn, PairingPolicy};
+            // Build a minimal hymn from the codec seed so we don't reach into
+            // kernel-private test fixtures.
+            let text = hymn_kernel::codec::Yaml::text_from_str(
+                "id: x\nincipit: X\nlanguage: en\nmeter: \"1\"\nstanzas:\n- - A\nrights: { public-domain: pre-1900 }\n",
+            )
+            .unwrap();
+            let tune = hymn_kernel::codec::Yaml::tune_from_str(
+                "id: t\nname: T\nmelody:\n- - { pitch: C4, dur: \"4\" }\nrights: { public-domain: pre-1900 }\n",
+            )
+            .unwrap();
+            let arr = hymn_kernel::codec::Yaml::arrangement_from_str(
+                "id: a\ntune: t\nkey: C major\ntime: 4/4\nvoices:\n  soprano:\n  - - { pitch: C4, dur: \"4\" }\nrights: { public-domain: pre-1900 }\n",
+            )
+            .unwrap();
+            let hymn = Hymn::pair(
+                hymn_kernel::hymn::HymnId::new("x").unwrap(),
+                text,
+                tune,
+                arr,
+                PairingPolicy::Strict,
+            )
+            .unwrap();
+            Lily::engrave(&hymn, &EngraveOptions::default())
+        }
+    }
+
     // --- pure tests: always run, no binary needed ---
 
     #[test]
@@ -613,7 +646,7 @@ mod tests {
         use hymn_kernel::engrave::LilySource;
         let version = LilyVersionFound::parse("LilyPond 2.24.0").unwrap();
         // LilySource has no public constructor; go through engrave via a hymn.
-        let src = sample_source();
+        let src = Fixture::sample_source();
         let req = |formats| RenderRequest {
             formats,
             out_dir: "out".into(),
@@ -628,33 +661,5 @@ mod tests {
         assert_ne!(k1, k3, "different formats -> different key");
         // sanity: the source really is a LilySource
         let _: &LilySource = &src;
-    }
-
-    fn sample_source() -> hymn_kernel::engrave::LilySource {
-        use hymn_kernel::engrave::{EngraveOptions, Lily};
-        use hymn_kernel::hymn::{Hymn, PairingPolicy};
-        // Build a minimal hymn from the codec seed so we don't reach into
-        // kernel-private test fixtures.
-        let text = hymn_kernel::codec::Yaml::text_from_str(
-            "id: x\nincipit: X\nlanguage: en\nmeter: \"1\"\nstanzas:\n- - A\nrights: { public-domain: pre-1900 }\n",
-        )
-        .unwrap();
-        let tune = hymn_kernel::codec::Yaml::tune_from_str(
-            "id: t\nname: T\nmelody:\n- - { pitch: C4, dur: \"4\" }\nrights: { public-domain: pre-1900 }\n",
-        )
-        .unwrap();
-        let arr = hymn_kernel::codec::Yaml::arrangement_from_str(
-            "id: a\ntune: t\nkey: C major\ntime: 4/4\nvoices:\n  soprano:\n  - - { pitch: C4, dur: \"4\" }\nrights: { public-domain: pre-1900 }\n",
-        )
-        .unwrap();
-        let hymn = Hymn::pair(
-            hymn_kernel::hymn::HymnId::new("x").unwrap(),
-            text,
-            tune,
-            arr,
-            PairingPolicy::Strict,
-        )
-        .unwrap();
-        Lily::engrave(&hymn, &EngraveOptions::default())
     }
 }

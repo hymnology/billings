@@ -16,7 +16,7 @@ use hymn_kernel::text::{
 };
 
 fn main() {
-    section("1. Meter — aliases are sugar over ONE canonical signature");
+    Tour::section("1. Meter — aliases are sugar over ONE canonical signature");
     let cm: Meter = "CM".parse().unwrap();
     let dotted: Meter = "8.6.8.6".parse().unwrap();
     println!(
@@ -37,8 +37,8 @@ fn main() {
         );
     }
 
-    section("2. Text structure — a line is SYLLABLES; display text is a fold");
-    let hymn = amazing_grace();
+    Tour::section("2. Text structure — a line is SYLLABLES; display text is a fold");
+    let hymn = Tour::amazing_grace();
     println!("  {}  [{}]", hymn.incipit, hymn.meter);
     for (i, line) in hymn.stanzas[0].lines.iter().enumerate() {
         println!(
@@ -50,7 +50,7 @@ fn main() {
     let newton = hymn.attribution.authors().next().unwrap();
     println!("  author: {newton}   rights: {}", hymn.rights);
 
-    section("3. Scanning — report violations, never panic, never fix");
+    Tour::section("3. Scanning — report violations, never panic, never fix");
     println!("  scan(clean Amazing Grace)          ->  {:?}", hymn.scan());
 
     let mut short = hymn.clone();
@@ -79,68 +79,72 @@ fn main() {
     println!();
 }
 
-fn section(title: &str) {
-    println!("\n== {title} ==");
-}
+/// Helpers for this tour: section banners and an "Amazing Grace" built from
+/// the public API (it mirrors the test fixture).
+struct Tour;
 
-// --- Build "Amazing Grace" v1 from the public API (mirrors the test fixture) ---
-
-fn syllabify(word: &str) -> Vec<Syllable> {
-    let mut parts = word.split('-');
-    let mut out = Vec::new();
-    if let Some(first) = parts.next() {
-        out.push(Syllable::word(first));
+impl Tour {
+    fn section(title: &str) {
+        println!("\n== {title} ==");
     }
-    for part in parts {
-        out.push(Syllable::cont(part));
-    }
-    out
-}
 
-fn line(words: &[&str]) -> Line {
-    Line {
-        syllables: words.iter().flat_map(|w| syllabify(w)).collect(),
+    fn syllabify(word: &str) -> Vec<Syllable> {
+        let mut parts = word.split('-');
+        let mut out = Vec::new();
+        if let Some(first) = parts.next() {
+            out.push(Syllable::word(first));
+        }
+        for part in parts {
+            out.push(Syllable::cont(part));
+        }
+        out
     }
-}
 
-fn amazing_grace() -> HymnText {
-    HymnText {
-        id: TextId::new("amazing-grace").unwrap(),
-        incipit: "Amazing grace how sweet the sound".to_owned(),
-        title: Some("Amazing Grace".to_owned()),
-        language: Language::new("en"),
-        meter: "CM".parse().unwrap(),
-        stanzas: vec![Stanza {
-            lines: vec![
-                line(&["A-maz-ing", "grace", "how", "sweet", "the", "sound"]),
-                line(&["That", "saved", "a", "wretch", "like", "me"]),
-                line(&["I", "once", "was", "lost", "but", "now", "am", "found"]),
-                line(&["Was", "blind", "but", "now", "I", "see"]),
-            ],
-        }],
-        refrain: None,
-        attribution: TextAttribution {
-            credits: vec![Credit {
-                name: "John Newton".to_owned(),
-                years: Some(YearRange {
-                    start: 1725,
-                    end: Some(1807),
-                }),
-                role: CreditRole::Author,
+    fn line(words: &[&str]) -> Line {
+        Line {
+            syllables: words.iter().flat_map(|w| Self::syllabify(w)).collect(),
+        }
+    }
+
+    fn amazing_grace() -> HymnText {
+        HymnText {
+            id: TextId::new("amazing-grace").unwrap(),
+            incipit: "Amazing grace how sweet the sound".to_owned(),
+            title: Some("Amazing Grace".to_owned()),
+            language: Language::new("en"),
+            meter: "CM".parse().unwrap(),
+            stanzas: vec![Stanza {
+                lines: vec![
+                    Self::line(&["A-maz-ing", "grace", "how", "sweet", "the", "sound"]),
+                    Self::line(&["That", "saved", "a", "wretch", "like", "me"]),
+                    Self::line(&["I", "once", "was", "lost", "but", "now", "am", "found"]),
+                    Self::line(&["Was", "blind", "but", "now", "I", "see"]),
+                ],
             }],
-        },
-        origin: vec![SourceRef {
-            collection: "Olney Hymns".to_owned(),
-            year: Some(1779),
-            page: None,
-        }],
-        topics: vec![Topic("Grace".to_owned())],
-        scripture: vec![ScriptureRef {
-            book: "1 Chronicles".to_owned(),
-            verses: "17:16-17".to_owned(),
-        }],
-        rights: Rights::PublicDomain {
-            basis: PdBasis::PublishedBefore(1928),
-        },
+            refrain: None,
+            attribution: TextAttribution {
+                credits: vec![Credit {
+                    name: "John Newton".to_owned(),
+                    years: Some(YearRange {
+                        start: 1725,
+                        end: Some(1807),
+                    }),
+                    role: CreditRole::Author,
+                }],
+            },
+            origin: vec![SourceRef {
+                collection: "Olney Hymns".to_owned(),
+                year: Some(1779),
+                page: None,
+            }],
+            topics: vec![Topic("Grace".to_owned())],
+            scripture: vec![ScriptureRef {
+                book: "1 Chronicles".to_owned(),
+                verses: "17:16-17".to_owned(),
+            }],
+            rights: Rights::PublicDomain {
+                basis: PdBasis::PublishedBefore(1928),
+            },
+        }
     }
 }

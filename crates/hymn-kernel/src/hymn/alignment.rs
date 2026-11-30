@@ -196,14 +196,13 @@ impl Alignment {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::text::fixtures as text_fixtures;
-    use crate::tune::fixtures as tune_fixtures;
+    use crate::tune::Tune;
     use crate::tune::melody::{Phrase, SlurFlag};
 
     #[test]
     fn exact_cm_fit_maps_every_syllable_to_one_note() {
-        let ag = text_fixtures::amazing_grace();
-        let azmon = tune_fixtures::azmon();
+        let ag = HymnText::amazing_grace();
+        let azmon = Tune::azmon();
         let alignment = Alignment::of(&ag, &azmon.melody).unwrap();
 
         assert_eq!(alignment.stanzas.len(), 1);
@@ -240,7 +239,7 @@ mod tests {
         ])]);
 
         // One-syllable, one-line text.
-        let mut text = text_fixtures::amazing_grace();
+        let mut text = HymnText::amazing_grace();
         text.meter = "1".parse().unwrap();
         text.stanzas = vec![crate::text::Stanza {
             lines: vec![crate::text::Line {
@@ -255,12 +254,12 @@ mod tests {
 
     #[test]
     fn syllable_surplus_is_unalignable() {
-        let mut ag = text_fixtures::amazing_grace();
+        let mut ag = HymnText::amazing_grace();
         // Add a ninth syllable to line 0 (AZMON phrase 0 has 8).
         ag.stanzas[0].lines[0]
             .syllables
             .push(crate::text::Syllable::word("extra"));
-        let azmon = tune_fixtures::azmon();
+        let azmon = Tune::azmon();
         assert_eq!(
             Alignment::of(&ag, &azmon.melody),
             Err((
@@ -276,9 +275,9 @@ mod tests {
 
     #[test]
     fn syllable_deficit_is_unalignable() {
-        let mut ag = text_fixtures::amazing_grace();
+        let mut ag = HymnText::amazing_grace();
         ag.stanzas[0].lines[0].syllables.pop(); // 7 where AZMON wants 8
-        let azmon = tune_fixtures::azmon();
+        let azmon = Tune::azmon();
         assert!(matches!(
             Alignment::of(&ag, &azmon.melody),
             Err((0, AlignError::SyllableCountMismatch { line: 0, .. }))
@@ -288,9 +287,9 @@ mod tests {
     #[test]
     fn override_is_consumed_and_mechanical_elsewhere() {
         // Two-stanza text; stanza 0 overridden, stanza 1 aligned mechanically.
-        let mut ag = text_fixtures::amazing_grace();
+        let mut ag = HymnText::amazing_grace();
         ag.stanzas.push(ag.stanzas[0].clone());
-        let azmon = tune_fixtures::azmon();
+        let azmon = Tune::azmon();
 
         // A distinctive override the mechanical path would never produce.
         let sentinel = StanzaAlignment {

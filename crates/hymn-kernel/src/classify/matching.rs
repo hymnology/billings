@@ -76,22 +76,26 @@ impl Match {
 mod tests {
     use super::*;
     use crate::tune::Tune;
-    use crate::tune::fixtures as tunes;
     use crate::tune::pitch::Interval;
 
-    fn known_of(tune: &Tune) -> (TuneId, DegreeIncipit, Contour) {
-        (
-            tune.id.clone(),
-            DegreeIncipit::of(&tune.melody),
-            Contour::of(&tune.melody),
-        )
+    /// Shared builders for these tests.
+    struct Fixture;
+
+    impl Fixture {
+        fn known_of(tune: &Tune) -> (TuneId, DegreeIncipit, Contour) {
+            (
+                tune.id.clone(),
+                DegreeIncipit::of(&tune.melody),
+                Contour::of(&tune.melody),
+            )
+        }
     }
 
     #[test]
     fn exact_match_wins_even_across_transposition() {
-        let azmon = tunes::azmon();
-        let winchester = tunes::winchester_old();
-        let known = [known_of(&azmon), known_of(&winchester)];
+        let azmon = Tune::azmon();
+        let winchester = Tune::winchester_old();
+        let known = [Fixture::known_of(&azmon), Fixture::known_of(&winchester)];
 
         // A rekeyed AZMON still matches AZMON exactly (incipit is invariant).
         let rekeyed = azmon.melody.transpose(Interval {
@@ -119,7 +123,7 @@ mod tests {
             slur: crate::tune::melody::SlurFlag::None,
             fermata: false,
         }])]);
-        let known = [known_of(&tunes::azmon())];
+        let known = [Fixture::known_of(&Tune::azmon())];
         // One-note candidate: no 4-degree prefix, contour empty vs AZMON's — no match.
         assert!(Match::rank(&single, &known).is_empty());
     }

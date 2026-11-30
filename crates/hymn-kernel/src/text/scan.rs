@@ -83,18 +83,17 @@ impl HymnText {
 
 #[cfg(test)]
 mod tests {
-    use super::super::fixtures;
     use super::super::{Line, Syllable};
     use super::*;
 
     #[test]
     fn amazing_grace_scans_clean() {
-        assert_eq!(HymnText::scan(&fixtures::amazing_grace()), vec![]);
+        assert_eq!(HymnText::scan(&HymnText::amazing_grace()), vec![]);
     }
 
     #[test]
     fn seven_syllable_line_in_cm_reported() {
-        let mut ag = fixtures::amazing_grace();
+        let mut ag = HymnText::amazing_grace();
         // Drop "sound": line 0 now has 7 syllables where CM wants 8.
         ag.stanzas[0].lines[0].syllables.pop();
         assert_eq!(
@@ -110,7 +109,7 @@ mod tests {
 
     #[test]
     fn stanza_line_count_mismatch_reported() {
-        let mut ag = fixtures::amazing_grace();
+        let mut ag = HymnText::amazing_grace();
         // A fifth line where CM wants four.
         ag.stanzas[0].lines.push(Line {
             syllables: vec![Syllable::word("extra")],
@@ -124,28 +123,28 @@ mod tests {
 
     #[test]
     fn empty_stanza_reported() {
-        let mut ag = fixtures::amazing_grace();
+        let mut ag = HymnText::amazing_grace();
         ag.stanzas[0].lines.clear();
         assert_eq!(ag.scan(), vec![ScanViolation::EmptyStanza { stanza: 0 }]);
     }
 
     #[test]
     fn irregular_reports_unchecked() {
-        let mut ag = fixtures::amazing_grace();
+        let mut ag = HymnText::amazing_grace();
         ag.meter = Meter::Irregular;
         assert_eq!(ag.scan(), vec![ScanViolation::IrregularUnchecked]);
     }
 
     #[test]
     fn while_shepherds_watched_scans_clean() {
-        assert_eq!(HymnText::scan(&fixtures::while_shepherds_watched()), vec![]);
+        assert_eq!(HymnText::scan(&HymnText::while_shepherds_watched()), vec![]);
     }
 
     #[test]
     fn syllable_count_above_255_reported_exactly() {
         // A pathological line with more syllables than a u8 can hold must report
         // its *true* count, not a value clamped to 255.
-        let mut ag = fixtures::amazing_grace();
+        let mut ag = HymnText::amazing_grace();
         ag.stanzas[0].lines[0].syllables = (0..256).map(|_| Syllable::word("la")).collect();
         assert!(ag.scan().contains(&ScanViolation::Syllables {
             stanza: 0,

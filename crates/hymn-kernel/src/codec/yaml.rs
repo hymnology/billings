@@ -142,35 +142,33 @@ impl Yaml {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::text::fixtures as texts;
-    use crate::tune::fixtures as tunes;
 
     // --- Phase 2a: semantic-identity round trips, all four aggregates ---
 
     #[test]
     fn text_round_trips() {
-        let original = texts::amazing_grace();
+        let original = HymnText::amazing_grace();
         let yaml = Yaml::text_to_string(&original).unwrap();
         assert_eq!(Yaml::text_from_str(&yaml).unwrap(), original);
     }
 
     #[test]
     fn text_with_refrain_and_no_title_round_trips() {
-        let original = texts::while_shepherds_watched();
+        let original = HymnText::while_shepherds_watched();
         let yaml = Yaml::text_to_string(&original).unwrap();
         assert_eq!(Yaml::text_from_str(&yaml).unwrap(), original);
     }
 
     #[test]
     fn tune_round_trips() {
-        let original = tunes::azmon();
+        let original = Tune::azmon();
         let yaml = Yaml::tune_to_string(&original).unwrap();
         assert_eq!(Yaml::tune_from_str(&yaml).unwrap(), original);
     }
 
     #[test]
     fn arrangement_round_trips() {
-        let original = tunes::azmon_satb();
+        let original = Arrangement::azmon_satb();
         let yaml = Yaml::arrangement_to_string(&original).unwrap();
         assert_eq!(Yaml::arrangement_from_str(&yaml).unwrap(), original);
     }
@@ -228,7 +226,7 @@ mod tests {
     #[test]
     fn x_prefixed_extension_fields_are_ignored() {
         // The same document but with an `x-note` extension parses fine.
-        let original = texts::amazing_grace();
+        let original = HymnText::amazing_grace();
         let mut yaml = Yaml::text_to_string(&original).unwrap();
         yaml.push_str("x-note: authored by hand for the test\n");
         assert_eq!(Yaml::text_from_str(&yaml).unwrap(), original);
@@ -237,7 +235,7 @@ mod tests {
     #[test]
     fn unknown_field_alongside_extension_still_rejected() {
         // An `x-` key present must not mask a real typo elsewhere.
-        let mut yaml = Yaml::text_to_string(&texts::amazing_grace()).unwrap();
+        let mut yaml = Yaml::text_to_string(&HymnText::amazing_grace()).unwrap();
         yaml.push_str("x-ok: fine\nbogus-field: nope\n");
         assert!(Yaml::text_from_str(&yaml).is_err());
     }

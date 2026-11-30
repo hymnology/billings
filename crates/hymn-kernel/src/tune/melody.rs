@@ -168,23 +168,58 @@ mod tests {
     use super::super::pitch::Step;
     use super::*;
 
-    fn note(step: Step, slur: SlurFlag, tie: bool) -> Event {
-        Event::Note {
-            pitch: Pitch {
-                step,
-                alter: 0,
-                octave: 4,
-            },
-            dur: Dur::quarter(),
-            tie,
-            slur,
-            fermata: false,
-        }
-    }
+    /// Shared builders for these tests.
+    struct Fixture;
 
-    fn rest() -> Event {
-        Event::Rest {
-            dur: Dur::quarter(),
+    impl Fixture {
+        fn note(step: Step, slur: SlurFlag, tie: bool) -> Event {
+            Event::Note {
+                pitch: Pitch {
+                    step,
+                    alter: 0,
+                    octave: 4,
+                },
+                dur: Dur::quarter(),
+                tie,
+                slur,
+                fermata: false,
+            }
+        }
+
+        fn rest() -> Event {
+            Event::Rest {
+                dur: Dur::quarter(),
+            }
+        }
+
+        // Phase 2b: lyric_capacity is invariant under transposition. This is the
+        // EPIC-03 bridge — meter compatibility must not depend on key — so pin it
+        // over arbitrary melodies (any spelling of note/rest, slur, and tie).
+        fn arb_event() -> impl proptest::strategy::Strategy<Value = Event> {
+            use proptest::prelude::*;
+            prop_oneof![
+                // notes: any pitch, any slur/tie flags
+                (0i8..7, -2i8..=2, 2i8..=6, any::<bool>(), 0u8..3).prop_map(
+                    |(step, alter, octave, tie, slur)| Event::Note {
+                        pitch: Pitch {
+                            step: Step::from_index(step),
+                            alter,
+                            octave,
+                        },
+                        dur: Dur::quarter(),
+                        tie,
+                        slur: match slur {
+                            0 => SlurFlag::None,
+                            1 => SlurFlag::Start,
+                            _ => SlurFlag::Continue,
+                        },
+                        fermata: false,
+                    }
+                ),
+                Just(Event::Rest {
+                    dur: Dur::quarter()
+                }),
+            ]
         }
     }
 
@@ -192,10 +227,10 @@ mod tests {
     fn capacity_counts_notes_not_rests() {
         // three notes with a rest interleaved -> three syllables.
         let p = Phrase::new(vec![
-            note(Step::C, SlurFlag::None, false),
-            rest(),
-            note(Step::D, SlurFlag::None, false),
-            note(Step::E, SlurFlag::None, false),
+            Fixture::note(Step::C, SlurFlag::None, false),
+            Fixture::rest(),
+            Fixture::note(Step::D, SlurFlag::None, false),
+            Fixture::note(Step::E, SlurFlag::None, false),
         ]);
         assert_eq!(p.lyric_capacity(), 3);
     }
@@ -204,8 +239,8 @@ mod tests {
     fn melisma_two_notes_one_syllable() {
         // a slurred pair carries a single syllable.
         let p = Phrase::new(vec![
-            note(Step::C, SlurFlag::Start, false),
-            note(Step::D, SlurFlag::Continue, false),
+            Fixture::note(Step::C, SlurFlag::Start, false),
+            Fixture::note(Step::D, SlurFlag::Continue, false),
         ]);
         assert_eq!(p.lyric_capacity(), 1);
     }
@@ -214,8 +249,8 @@ mod tests {
     fn tied_note_is_continuation() {
         // first note ties into the second; they share one syllable.
         let p = Phrase::new(vec![
-            note(Step::C, SlurFlag::None, true),
-            note(Step::C, SlurFlag::None, false),
+            Fixture::note(Step::C, SlurFlag::None, true),
+            Fixture::note(Step::C, SlurFlag::None, false),
         ]);
         assert_eq!(p.lyric_capacity(), 1);
     }
@@ -223,9 +258,9 @@ mod tests {
     #[test]
     fn three_note_melisma_is_one_syllable() {
         let p = Phrase::new(vec![
-            note(Step::C, SlurFlag::Start, false),
-            note(Step::D, SlurFlag::Continue, false),
-            note(Step::E, SlurFlag::Continue, false),
+            Fixture::note(Step::C, SlurFlag::Start, false),
+            Fixture::note(Step::D, SlurFlag::Continue, false),
+            Fixture::note(Step::E, SlurFlag::Continue, false),
         ]);
         assert_eq!(p.lyric_capacity(), 1);
     }
@@ -239,17 +274,17 @@ mod tests {
     fn melody_capacity_is_per_phrase_vec() {
         let cm = Melody::new(vec![
             Phrase::new(vec![
-                note(Step::C, SlurFlag::None, false),
-                note(Step::D, SlurFlag::None, false),
+                Fixture::note(Step::C, SlurFlag::None, false),
+                Fixture::note(Step::D, SlurFlag::None, false),
             ]),
-            Phrase::new(vec![note(Step::E, SlurFlag::None, false)]),
+            Phrase::new(vec![Fixture::note(Step::E, SlurFlag::None, false)]),
         ]);
         assert_eq!(cm.lyric_capacity(), vec![2, 1]);
     }
 
     #[test]
     fn transpose_moves_pitches_but_not_durations() {
-        let m = Melody::new(vec![Phrase::new(vec![note(
+        let m = Melody::new(vec![Phrase::new(vec![Fixture::note(
             Step::D,
             SlurFlag::None,
             false,
@@ -277,39 +312,12 @@ mod tests {
 
     #[test]
     fn duration_sums_notes_and_rests() {
-        let p = Phrase::new(vec![note(Step::C, SlurFlag::None, false), rest()]);
+        let p = Phrase::new(vec![
+            Fixture::note(Step::C, SlurFlag::None, false),
+            Fixture::rest(),
+        ]);
         // two quarters = one half.
         assert_eq!(p.duration(), Dur::new(1, 2).unwrap());
-    }
-
-    // Phase 2b: lyric_capacity is invariant under transposition. This is the
-    // EPIC-03 bridge — meter compatibility must not depend on key — so pin it
-    // over arbitrary melodies (any spelling of note/rest, slur, and tie).
-    fn arb_event() -> impl proptest::strategy::Strategy<Value = Event> {
-        use proptest::prelude::*;
-        prop_oneof![
-            // notes: any pitch, any slur/tie flags
-            (0i8..7, -2i8..=2, 2i8..=6, any::<bool>(), 0u8..3).prop_map(
-                |(step, alter, octave, tie, slur)| Event::Note {
-                    pitch: Pitch {
-                        step: Step::from_index(step),
-                        alter,
-                        octave,
-                    },
-                    dur: Dur::quarter(),
-                    tie,
-                    slur: match slur {
-                        0 => SlurFlag::None,
-                        1 => SlurFlag::Start,
-                        _ => SlurFlag::Continue,
-                    },
-                    fermata: false,
-                }
-            ),
-            Just(Event::Rest {
-                dur: Dur::quarter()
-            }),
-        ]
     }
 
     use proptest::strategy::Strategy as _;
@@ -318,7 +326,7 @@ mod tests {
         #[test]
         fn transpose_preserves_lyric_capacity(
             phrases in proptest::collection::vec(
-                proptest::collection::vec(arb_event(), 0..8usize).prop_map(Phrase::new),
+                proptest::collection::vec(Fixture::arb_event(), 0..8usize).prop_map(Phrase::new),
                 1..5usize,
             ),
             generic in -7i8..=7,

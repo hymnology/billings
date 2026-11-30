@@ -119,22 +119,27 @@ impl Lily {
 mod tests {
     use super::*;
 
-    fn p(step: Step, alter: i8, octave: i8) -> Pitch {
-        Pitch {
-            step,
-            alter,
-            octave,
+    /// Shared builders for these tests.
+    struct Fixture;
+
+    impl Fixture {
+        fn p(step: Step, alter: i8, octave: i8) -> Pitch {
+            Pitch {
+                step,
+                alter,
+                octave,
+            }
         }
     }
 
     #[test]
     fn pitch_names_use_dutch_accidentals_and_octaves() {
-        assert_eq!(Lily::pitch(&p(Step::F, 1, 4)), "fis'"); // F#4
-        assert_eq!(Lily::pitch(&p(Step::B, -1, 3)), "bes"); // Bb3 = octave 3, no mark
-        assert_eq!(Lily::pitch(&p(Step::C, 0, 4)), "c'"); // middle C
-        assert_eq!(Lily::pitch(&p(Step::C, 0, 5)), "c''");
-        assert_eq!(Lily::pitch(&p(Step::G, 0, 2)), "g,");
-        assert_eq!(Lily::pitch(&p(Step::E, -2, 4)), "eeses'"); // E double-flat
+        assert_eq!(Lily::pitch(&Fixture::p(Step::F, 1, 4)), "fis'"); // F#4
+        assert_eq!(Lily::pitch(&Fixture::p(Step::B, -1, 3)), "bes"); // Bb3 = octave 3, no mark
+        assert_eq!(Lily::pitch(&Fixture::p(Step::C, 0, 4)), "c'"); // middle C
+        assert_eq!(Lily::pitch(&Fixture::p(Step::C, 0, 5)), "c''");
+        assert_eq!(Lily::pitch(&Fixture::p(Step::G, 0, 2)), "g,");
+        assert_eq!(Lily::pitch(&Fixture::p(Step::E, -2, 4)), "eeses'"); // E double-flat
     }
 
     #[test]
@@ -148,7 +153,7 @@ mod tests {
     #[test]
     fn note_carries_tie_slur_and_fermata_syntax() {
         let tied = Event::Note {
-            pitch: p(Step::C, 0, 4),
+            pitch: Fixture::p(Step::C, 0, 4),
             dur: Dur::quarter(),
             tie: true,
             slur: SlurFlag::None,
@@ -157,7 +162,7 @@ mod tests {
         assert_eq!(Lily::event(&tied, false), "c'4~");
 
         let slur_start = Event::Note {
-            pitch: p(Step::C, 0, 4),
+            pitch: Fixture::p(Step::C, 0, 4),
             dur: Dur::quarter(),
             tie: false,
             slur: SlurFlag::Start,
@@ -166,7 +171,7 @@ mod tests {
         assert_eq!(Lily::event(&slur_start, false), "c'4(");
 
         let slur_end = Event::Note {
-            pitch: p(Step::D, 0, 4),
+            pitch: Fixture::p(Step::D, 0, 4),
             dur: Dur::new(1, 2).unwrap(),
             tie: false,
             slur: SlurFlag::Continue,

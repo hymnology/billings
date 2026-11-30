@@ -147,44 +147,50 @@ mod tests {
     use super::*;
     use crate::hymn::{Hymn, HymnId, PairingPolicy};
     use crate::hymnal::{HymnalPlan, NumberingPlan, SectionPlan, XrefPolicy};
-    use crate::text::fixtures as texts;
-    use crate::tune::fixtures as tunes;
+    use crate::text::HymnText;
+    use crate::tune::Arrangement;
+    use crate::tune::Tune;
 
-    fn seed_booklet() -> Hymnal {
-        let ag = Hymn::pair(
-            HymnId::new("amazing-grace-azmon").unwrap(),
-            texts::amazing_grace(),
-            tunes::azmon(),
-            tunes::azmon_satb(),
-            PairingPolicy::Strict,
-        )
-        .unwrap();
-        let ws = Hymn::pair(
-            HymnId::new("while-shepherds-winchester").unwrap(),
-            texts::while_shepherds_watched(),
-            tunes::winchester_old(),
-            tunes::winchester_old_unison(),
-            PairingPolicy::Strict,
-        )
-        .unwrap();
-        let plan = HymnalPlan {
-            title: "Seed Booklet".to_owned(),
-            sections: vec![SectionPlan {
-                name: "Hymns".to_owned(),
-                hymns: vec![
-                    HymnId::new("amazing-grace-azmon").unwrap(),
-                    HymnId::new("while-shepherds-winchester").unwrap(),
-                ],
-            }],
-            numbering: NumberingPlan::Sequential { start: 1 },
-            cross_reference: XrefPolicy::Omit,
-        };
-        Hymnal::compose(&plan, vec![ag, ws]).unwrap()
+    /// Shared builders for these tests.
+    struct Fixture;
+
+    impl Fixture {
+        fn seed_booklet() -> Hymnal {
+            let ag = Hymn::pair(
+                HymnId::new("amazing-grace-azmon").unwrap(),
+                HymnText::amazing_grace(),
+                Tune::azmon(),
+                Arrangement::azmon_satb(),
+                PairingPolicy::Strict,
+            )
+            .unwrap();
+            let ws = Hymn::pair(
+                HymnId::new("while-shepherds-winchester").unwrap(),
+                HymnText::while_shepherds_watched(),
+                Tune::winchester_old(),
+                Arrangement::winchester_old_unison(),
+                PairingPolicy::Strict,
+            )
+            .unwrap();
+            let plan = HymnalPlan {
+                title: "Seed Booklet".to_owned(),
+                sections: vec![SectionPlan {
+                    name: "Hymns".to_owned(),
+                    hymns: vec![
+                        HymnId::new("amazing-grace-azmon").unwrap(),
+                        HymnId::new("while-shepherds-winchester").unwrap(),
+                    ],
+                }],
+                numbering: NumberingPlan::Sequential { start: 1 },
+                cross_reference: XrefPolicy::Omit,
+            };
+            Hymnal::compose(&plan, vec![ag, ws]).unwrap()
+        }
     }
 
     #[test]
     fn book_has_the_expected_skeleton() {
-        let src = Lily::book(&seed_booklet(), &BookOptions::default()).into_string();
+        let src = Lily::book(&Fixture::seed_booklet(), &BookOptions::default()).into_string();
         assert!(src.starts_with("\\version \"2.24.0\"\n"));
         assert!(src.contains("\\book {"));
         assert!(src.contains("title = \"Seed Booklet\""));
@@ -203,7 +209,7 @@ mod tests {
 
     #[test]
     fn book_is_deterministic() {
-        let hymnal = seed_booklet();
+        let hymnal = Fixture::seed_booklet();
         let opts = BookOptions::default();
         assert_eq!(Lily::book(&hymnal, &opts), Lily::book(&hymnal, &opts));
     }
@@ -213,7 +219,7 @@ mod tests {
         // The whole \book, pinned diff-by-diff (compiles under LilyPond — see
         // hymn-render's `render_corpus --book`).
         let golden = include_str!("../../tests/golden/seed_booklet.ly");
-        let src = Lily::book(&seed_booklet(), &BookOptions::default());
+        let src = Lily::book(&Fixture::seed_booklet(), &BookOptions::default());
         assert_eq!(src.as_str().trim_end(), golden.trim_end());
     }
 }

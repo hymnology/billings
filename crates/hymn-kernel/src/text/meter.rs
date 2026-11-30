@@ -128,29 +128,11 @@ impl MeterAlias {
     /// The base line counts this alias expands to (before doubling).
     fn signature(self) -> MeterSignature {
         match self {
-            MeterAlias::Common => sig(&[8, 6, 8, 6], false),
-            MeterAlias::Long => sig(&[8, 8, 8, 8], false),
-            MeterAlias::Short => sig(&[6, 6, 8, 6], false),
-            MeterAlias::CommonDoubled => sig(&[8, 6, 8, 6], true),
+            MeterAlias::Common => MeterSignature::of(&[8, 6, 8, 6], false),
+            MeterAlias::Long => MeterSignature::of(&[8, 8, 8, 8], false),
+            MeterAlias::Short => MeterSignature::of(&[6, 6, 8, 6], false),
+            MeterAlias::CommonDoubled => MeterSignature::of(&[8, 6, 8, 6], true),
         }
-    }
-}
-
-fn sig(lines: &[u8], doubled: bool) -> MeterSignature {
-    MeterSignature {
-        lines: lines.to_vec(),
-        doubled,
-    }
-}
-
-/// Match a case-insensitive alias token to its [`MeterAlias`].
-fn alias_from_token(token: &str) -> Option<MeterAlias> {
-    match token.to_ascii_uppercase().as_str() {
-        "CM" => Some(MeterAlias::Common),
-        "LM" => Some(MeterAlias::Long),
-        "SM" => Some(MeterAlias::Short),
-        "CMD" | "DCM" => Some(MeterAlias::CommonDoubled),
-        _ => None,
     }
 }
 
@@ -165,7 +147,7 @@ impl FromStr for Meter {
         if s.eq_ignore_ascii_case("irregular") {
             return Ok(Meter::Irregular);
         }
-        if let Some(alias) = alias_from_token(s) {
+        if let Some(alias) = MeterAlias::from_token(s) {
             return Ok(Meter::Measured(alias.signature()));
         }
 
@@ -216,20 +198,50 @@ impl fmt::Display for MeterAlias {
     }
 }
 
+impl MeterSignature {
+    fn of(lines: &[u8], doubled: bool) -> MeterSignature {
+        MeterSignature {
+            lines: lines.to_vec(),
+            doubled,
+        }
+    }
+}
+
+impl MeterAlias {
+    /// Match a case-insensitive alias token to its [`MeterAlias`].
+    fn from_token(token: &str) -> Option<MeterAlias> {
+        match token.to_ascii_uppercase().as_str() {
+            "CM" => Some(MeterAlias::Common),
+            "LM" => Some(MeterAlias::Long),
+            "SM" => Some(MeterAlias::Short),
+            "CMD" | "DCM" => Some(MeterAlias::CommonDoubled),
+            _ => None,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn measured(s: &str) -> MeterSignature {
-        match s.parse::<Meter>().unwrap() {
-            Meter::Measured(sig) => sig,
-            Meter::Irregular => panic!("expected measured meter for {s:?}"),
+    /// Shared builders for these tests.
+    struct Fixture;
+
+    impl Fixture {
+        fn measured(s: &str) -> MeterSignature {
+            match s.parse::<Meter>().unwrap() {
+                Meter::Measured(sig) => sig,
+                Meter::Irregular => panic!("expected measured meter for {s:?}"),
+            }
         }
     }
 
     #[test]
     fn parses_dotted() {
-        assert_eq!(measured("8.7.8.7").stanza_counts(), vec![8, 7, 8, 7]);
+        assert_eq!(
+            Fixture::measured("8.7.8.7").stanza_counts(),
+            vec![8, 7, 8, 7]
+        );
     }
 
     #[test]
@@ -253,7 +265,7 @@ mod tests {
 
     #[test]
     fn doubled_expands_stanza_counts() {
-        let sig = measured("CMD");
+        let sig = Fixture::measured("CMD");
         assert_eq!(sig.dotted(), "8.6.8.6.D");
         assert_eq!(sig.stanza_counts(), vec![8, 6, 8, 6, 8, 6, 8, 6]);
     }

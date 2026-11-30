@@ -126,20 +126,25 @@ impl Meter {
 mod tests {
     use super::*;
 
-    fn cm() -> Meter {
-        "CM".parse().unwrap()
+    /// Shared builders for these tests.
+    struct Fixture;
+
+    impl Fixture {
+        fn cm() -> Meter {
+            "CM".parse().unwrap()
+        }
     }
 
     #[test]
     fn exact_cm_over_cm_tune_ok() {
-        assert_eq!(cm().fit(&[], &[8, 6, 8, 6]), Ok(MeterFit::Exact));
+        assert_eq!(Fixture::cm().fit(&[], &[8, 6, 8, 6]), Ok(MeterFit::Exact));
     }
 
     #[test]
     fn exact_mismatch_rejected() {
         // A CM text over an LM (8.8.8.8) tune is a plain count mismatch.
         assert_eq!(
-            cm().fit(&[], &[8, 8, 8, 8]),
+            Fixture::cm().fit(&[], &[8, 8, 8, 8]),
             Err(MeterClash::CountMismatch {
                 expected: vec![8, 6, 8, 6],
                 capacity: vec![8, 8, 8, 8],
@@ -168,14 +173,17 @@ mod tests {
     #[test]
     fn refrain_carried_is_exact() {
         // Tune capacity covers stanza (8.6.8.6) plus a two-line refrain (7.7).
-        assert_eq!(cm().fit(&[7, 7], &[8, 6, 8, 6, 7, 7]), Ok(MeterFit::Exact));
+        assert_eq!(
+            Fixture::cm().fit(&[7, 7], &[8, 6, 8, 6, 7, 7]),
+            Ok(MeterFit::Exact)
+        );
     }
 
     #[test]
     fn refrain_missing_rejected() {
         // Text has a refrain the tune (stanza-only capacity) does not carry.
         assert_eq!(
-            cm().fit(&[7, 7], &[8, 6, 8, 6]),
+            Fixture::cm().fit(&[7, 7], &[8, 6, 8, 6]),
             Err(MeterClash::RefrainUncarried {
                 refrain: vec![7, 7],
                 capacity: vec![8, 6, 8, 6],

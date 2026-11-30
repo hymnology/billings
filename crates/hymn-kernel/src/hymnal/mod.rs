@@ -244,63 +244,71 @@ impl Hymnal {
 mod tests {
     use super::*;
     use crate::hymn::PairingPolicy;
-    use crate::text::fixtures as texts;
-    use crate::tune::fixtures as tunes;
+    use crate::text::HymnText;
+    use crate::tune::Arrangement;
+    use crate::tune::Tune;
 
-    fn ag_hymn(id: &str) -> Hymn {
-        Hymn::pair(
-            HymnId::new(id).unwrap(),
-            texts::amazing_grace(),
-            tunes::azmon(),
-            tunes::azmon_satb(),
-            PairingPolicy::Strict,
-        )
-        .unwrap()
-    }
+    /// Shared builders for these tests.
+    struct Fixture;
 
-    fn ws_hymn(id: &str) -> Hymn {
-        Hymn::pair(
-            HymnId::new(id).unwrap(),
-            texts::while_shepherds_watched(),
-            tunes::winchester_old(),
-            tunes::winchester_old_unison(),
-            PairingPolicy::Strict,
-        )
-        .unwrap()
-    }
+    impl Fixture {
+        fn ag_hymn(id: &str) -> Hymn {
+            Hymn::pair(
+                HymnId::new(id).unwrap(),
+                HymnText::amazing_grace(),
+                Tune::azmon(),
+                Arrangement::azmon_satb(),
+                PairingPolicy::Strict,
+            )
+            .unwrap()
+        }
 
-    fn two_section_plan(numbering: NumberingPlan) -> HymnalPlan {
-        HymnalPlan {
-            title: "Test Booklet".to_owned(),
-            sections: vec![
-                SectionPlan {
-                    name: "Grace".to_owned(),
-                    hymns: vec![HymnId::new("ag").unwrap()],
-                },
-                SectionPlan {
-                    name: "Christmas".to_owned(),
-                    hymns: vec![HymnId::new("ws").unwrap()],
-                },
-            ],
-            numbering,
-            cross_reference: XrefPolicy::Omit,
+        fn ws_hymn(id: &str) -> Hymn {
+            Hymn::pair(
+                HymnId::new(id).unwrap(),
+                HymnText::while_shepherds_watched(),
+                Tune::winchester_old(),
+                Arrangement::winchester_old_unison(),
+                PairingPolicy::Strict,
+            )
+            .unwrap()
+        }
+
+        fn two_section_plan(numbering: NumberingPlan) -> HymnalPlan {
+            HymnalPlan {
+                title: "Test Booklet".to_owned(),
+                sections: vec![
+                    SectionPlan {
+                        name: "Grace".to_owned(),
+                        hymns: vec![HymnId::new("ag").unwrap()],
+                    },
+                    SectionPlan {
+                        name: "Christmas".to_owned(),
+                        hymns: vec![HymnId::new("ws").unwrap()],
+                    },
+                ],
+                numbering,
+                cross_reference: XrefPolicy::Omit,
+            }
         }
     }
 
     #[test]
     fn sequential_numbering_runs_across_sections() {
-        let plan = two_section_plan(NumberingPlan::Sequential { start: 1 });
-        let book = Hymnal::compose(&plan, vec![ag_hymn("ag"), ws_hymn("ws")]).unwrap();
+        let plan = Fixture::two_section_plan(NumberingPlan::Sequential { start: 1 });
+        let book =
+            Hymnal::compose(&plan, vec![Fixture::ag_hymn("ag"), Fixture::ws_hymn("ws")]).unwrap();
         let nums: Vec<u16> = book.entries().map(|e| e.number.0).collect();
         assert_eq!(nums, vec![1, 2]);
     }
 
     #[test]
     fn section_blocks_restart_each_section() {
-        let plan = two_section_plan(NumberingPlan::SectionBlocks {
+        let plan = Fixture::two_section_plan(NumberingPlan::SectionBlocks {
             starts: vec![1, 100],
         });
-        let book = Hymnal::compose(&plan, vec![ag_hymn("ag"), ws_hymn("ws")]).unwrap();
+        let book =
+            Hymnal::compose(&plan, vec![Fixture::ag_hymn("ag"), Fixture::ws_hymn("ws")]).unwrap();
         let nums: Vec<u16> = book.entries().map(|e| e.number.0).collect();
         assert_eq!(nums, vec![1, 100]);
     }
@@ -308,13 +316,13 @@ mod tests {
     #[test]
     fn preserve_source_reads_provenance_numbers() {
         // Give each text a numeric source page to preserve.
-        let mut ag_text = texts::amazing_grace();
+        let mut ag_text = HymnText::amazing_grace();
         ag_text.origin[0].page = Some("42".to_owned());
         let ag = Hymn::pair(
             HymnId::new("ag").unwrap(),
             ag_text,
-            tunes::azmon(),
-            tunes::azmon_satb(),
+            Tune::azmon(),
+            Arrangement::azmon_satb(),
             PairingPolicy::Strict,
         )
         .unwrap();
@@ -333,33 +341,37 @@ mod tests {
 
     #[test]
     fn compose_is_deterministic() {
-        let plan = two_section_plan(NumberingPlan::Sequential { start: 1 });
-        let a = Hymnal::compose(&plan, vec![ag_hymn("ag"), ws_hymn("ws")]).unwrap();
+        let plan = Fixture::two_section_plan(NumberingPlan::Sequential { start: 1 });
+        let a =
+            Hymnal::compose(&plan, vec![Fixture::ag_hymn("ag"), Fixture::ws_hymn("ws")]).unwrap();
         // Same plan, hymns supplied in a different order -> same book.
-        let b = Hymnal::compose(&plan, vec![ws_hymn("ws"), ag_hymn("ag")]).unwrap();
+        let b =
+            Hymnal::compose(&plan, vec![Fixture::ws_hymn("ws"), Fixture::ag_hymn("ag")]).unwrap();
         assert_eq!(a, b);
     }
 
     #[test]
     fn unknown_hymn_is_an_error() {
-        let plan = two_section_plan(NumberingPlan::Sequential { start: 1 });
-        let err = Hymnal::compose(&plan, vec![ag_hymn("ag")]).unwrap_err(); // missing "ws"
+        let plan = Fixture::two_section_plan(NumberingPlan::Sequential { start: 1 });
+        let err = Hymnal::compose(&plan, vec![Fixture::ag_hymn("ag")]).unwrap_err(); // missing "ws"
         assert_eq!(err, ComposeError::UnknownHymn(HymnId::new("ws").unwrap()));
     }
 
     #[test]
     fn empty_section_is_an_error() {
-        let mut plan = two_section_plan(NumberingPlan::Sequential { start: 1 });
+        let mut plan = Fixture::two_section_plan(NumberingPlan::Sequential { start: 1 });
         plan.sections[1].hymns.clear();
-        let err = Hymnal::compose(&plan, vec![ag_hymn("ag"), ws_hymn("ws")]).unwrap_err();
+        let err = Hymnal::compose(&plan, vec![Fixture::ag_hymn("ag"), Fixture::ws_hymn("ws")])
+            .unwrap_err();
         assert_eq!(err, ComposeError::SectionEmpty("Christmas".to_owned()));
     }
 
     #[test]
     fn duplicate_number_is_an_error() {
         // Two section blocks that collide on number 1.
-        let plan = two_section_plan(NumberingPlan::SectionBlocks { starts: vec![1, 1] });
-        let err = Hymnal::compose(&plan, vec![ag_hymn("ag"), ws_hymn("ws")]).unwrap_err();
+        let plan = Fixture::two_section_plan(NumberingPlan::SectionBlocks { starts: vec![1, 1] });
+        let err = Hymnal::compose(&plan, vec![Fixture::ag_hymn("ag"), Fixture::ws_hymn("ws")])
+            .unwrap_err();
         assert_eq!(err, ComposeError::DuplicateNumber(HymnNumber(1)));
     }
 
@@ -375,7 +387,7 @@ mod tests {
             numbering: NumberingPlan::PreserveSource,
             cross_reference: XrefPolicy::Omit,
         };
-        let err = Hymnal::compose(&plan, vec![ag_hymn("ag")]).unwrap_err();
+        let err = Hymnal::compose(&plan, vec![Fixture::ag_hymn("ag")]).unwrap_err();
         assert_eq!(
             err,
             ComposeError::SourceNumberMissing(HymnId::new("ag").unwrap())

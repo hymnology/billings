@@ -128,8 +128,28 @@ impl TextTexture {
 mod tests {
     use super::*;
     use crate::hymn::{Hymn, HymnId, PairingPolicy};
-    use crate::text::fixtures as texts;
-    use crate::tune::fixtures as tunes;
+    use crate::tune::Arrangement;
+
+    /// Shared builders for these tests.
+    struct Fixture;
+
+    impl Fixture {
+        fn arb_meter() -> impl Strategy<Value = Meter> {
+            (proptest::collection::vec(1u8..=20, 1..=6), any::<bool>()).prop_map(
+                |(lines, doubled)| {
+                    let mut s = lines
+                        .iter()
+                        .map(u8::to_string)
+                        .collect::<Vec<_>>()
+                        .join(".");
+                    if doubled {
+                        s.push_str(".D");
+                    }
+                    s.parse().unwrap()
+                },
+            )
+        }
+    }
 
     // --- Phase 1a: the texture layer reproduces EPIC-03's pairing results ---
 
@@ -142,15 +162,15 @@ mod tests {
             fn() -> crate::tune::Arrangement,
         );
         let text_fixtures: [TextF; 2] = [
-            ("amazing-grace", texts::amazing_grace),
-            ("while-shepherds", texts::while_shepherds_watched),
+            ("amazing-grace", HymnText::amazing_grace),
+            ("while-shepherds", HymnText::while_shepherds_watched),
         ];
         let tune_fixtures: [TuneF; 2] = [
-            ("azmon", tunes::azmon, tunes::azmon_satb),
+            ("azmon", Tune::azmon, Arrangement::azmon_satb),
             (
                 "winchester-old",
-                tunes::winchester_old,
-                tunes::winchester_old_unison,
+                Tune::winchester_old,
+                Arrangement::winchester_old_unison,
             ),
         ];
 
@@ -178,7 +198,7 @@ mod tests {
 
     #[test]
     fn irregular_text_has_no_texture() {
-        let mut text = texts::amazing_grace();
+        let mut text = HymnText::amazing_grace();
         text.meter = Meter::Irregular;
         assert!(TextTexture::of(&text).is_none());
     }
@@ -187,8 +207,8 @@ mod tests {
     fn two_cm_texts_share_a_texture() {
         // The swappability point: two different CM texts have equal TextTexture,
         // so they are interchangeable over any tune either one fits.
-        let a = TextTexture::of(&texts::amazing_grace()).unwrap();
-        let b = TextTexture::of(&texts::while_shepherds_watched()).unwrap();
+        let a = TextTexture::of(&HymnText::amazing_grace()).unwrap();
+        let b = TextTexture::of(&HymnText::while_shepherds_watched()).unwrap();
         assert_eq!(a, b);
     }
 
@@ -196,24 +216,10 @@ mod tests {
 
     use proptest::prelude::*;
 
-    fn arb_meter() -> impl Strategy<Value = Meter> {
-        (proptest::collection::vec(1u8..=20, 1..=6), any::<bool>()).prop_map(|(lines, doubled)| {
-            let mut s = lines
-                .iter()
-                .map(u8::to_string)
-                .collect::<Vec<_>>()
-                .join(".");
-            if doubled {
-                s.push_str(".D");
-            }
-            s.parse().unwrap()
-        })
-    }
-
     proptest! {
         #[test]
         fn texture_fit_iff_meter_fit(
-            meter in arb_meter(),
+            meter in Fixture::arb_meter(),
             refrain in proptest::collection::vec(1u8..=20, 0..=3),
             capacity in proptest::collection::vec(1u8..=20, 1..=8),
         ) {
@@ -234,8 +240,8 @@ mod tests {
         // identically, so v1 would call them swappable. When v2 adds a stress
         // skeleton to TextTexture, these must differ. Until then this documents
         // the counterexample and fails on purpose (hence #[ignore]).
-        let iambic = TextTexture::of(&texts::amazing_grace()).unwrap();
-        let trochaic = TextTexture::of(&texts::while_shepherds_watched()).unwrap();
+        let iambic = TextTexture::of(&HymnText::amazing_grace()).unwrap();
+        let trochaic = TextTexture::of(&HymnText::while_shepherds_watched()).unwrap();
         assert_ne!(
             iambic, trochaic,
             "v2 must distinguish metrical stress; v1 does not"
