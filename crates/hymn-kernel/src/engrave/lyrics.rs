@@ -72,7 +72,7 @@ impl Lily {
     /// The `verseX = \lyricmode { … }` definitions and the variable names to
     /// reference from the score, in stanza order. `suffix` namespaces the variable
     /// names for a book (empty for a standalone hymn).
-    pub fn lyric_definitions(
+    pub(crate) fn lyric_definitions(
         hymn: &Hymn,
         opts: &EngraveOptions,
         suffix: &str,

@@ -31,7 +31,7 @@ impl Lily {
     }
 
     /// A pitch class as a LilyPond note name without octave: `g`, `fis`, `bes`.
-    pub fn pitch_class(pc: &PitchClass) -> String {
+    pub(crate) fn pitch_class(pc: &PitchClass) -> String {
         format!(
             "{}{}",
             Self::letter(pc.step),
@@ -51,7 +51,7 @@ impl Lily {
     }
 
     /// A pitch as a LilyPond note name with octave: `fis'`, `c''`, `g,`.
-    pub fn pitch(p: &Pitch) -> String {
+    pub(crate) fn pitch(p: &Pitch) -> String {
         format!(
             "{}{}{}",
             Self::letter(p.step),
@@ -62,7 +62,7 @@ impl Lily {
 
     /// A duration as a LilyPond token: `1`, `2`, `4`, `4.`, or a `4*2/3`-style
     /// fraction when it is not a dotted power of two (which hymnody never needs).
-    pub fn duration(d: &Dur) -> String {
+    pub(crate) fn duration(d: &Dur) -> String {
         let (num, den) = (d.num(), d.den());
         for dots in 0..=4u32 {
             let want_num = (1u32 << (dots + 1)) - 1;
@@ -76,7 +76,7 @@ impl Lily {
     }
 
     /// A key signature body: `g \major`, `ees \minor`.
-    pub fn key(k: &Key) -> String {
+    pub(crate) fn key(k: &Key) -> String {
         let mode = match k.mode {
             Mode::Major => "\\major",
             Mode::Minor => "\\minor",
@@ -86,7 +86,7 @@ impl Lily {
 
     /// Render one event as a LilyPond token, given whether it ends an open slur.
     /// `slur_closes_here` is supplied by the caller, which has the lookahead.
-    pub fn event(e: &Event, slur_closes_here: bool) -> String {
+    pub(crate) fn event(e: &Event, slur_closes_here: bool) -> String {
         match e {
             Event::Note {
                 pitch: p,

@@ -30,6 +30,13 @@ pub use book::BookOptions;
 ///
 /// Zero-sized. LilyPond is an output *format*, so these are associated
 /// functions on a namespace, never `Display` impls on the domain types.
+///
+/// Only [`Lily::engrave`] and [`Lily::book`] are public. The serializers they
+/// share are crate-internal, so they are not frozen as API:
+///
+/// ```compile_fail
+/// let _ = hymn_kernel::engrave::Lily::quoted("x");
+/// ```
 pub struct Lily;
 
 /// A complete LilyPond source document. A newtype so the pure text output has a

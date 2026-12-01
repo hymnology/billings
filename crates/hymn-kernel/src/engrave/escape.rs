@@ -7,7 +7,7 @@ use super::Lily;
 impl Lily {
     /// A LilyPond quoted string literal: wraps `s` in `"…"`, escaping `"` and `\`.
     /// Used for header fields and any text that may contain spaces or punctuation.
-    pub fn quoted(s: &str) -> String {
+    pub(crate) fn quoted(s: &str) -> String {
         let mut out = String::with_capacity(s.len() + 2);
         out.push('"');
         for c in s.chars() {
@@ -25,7 +25,7 @@ impl Lily {
     /// bare; anything with a space, hyphen, digit-adjacent punctuation, `#`, `"`,
     /// `\`, or other markup-significant character is quoted so `\lyricmode` cannot
     /// misread it.
-    pub fn lyric_syllable(s: &str) -> String {
+    pub(crate) fn lyric_syllable(s: &str) -> String {
         let safe_bare = !s.is_empty()
             && s.chars()
                 .all(|c| c.is_alphabetic() || c == '\'' || c == '\u{2019}');

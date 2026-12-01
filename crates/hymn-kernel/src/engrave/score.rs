@@ -53,7 +53,7 @@ impl Lily {
     /// The `soprano = { … }` … music variable definitions, one per present voice.
     /// `suffix` namespaces the variable names so a book can hold many entries
     /// (empty for a standalone hymn).
-    pub fn voice_definitions(arr: &Arrangement, suffix: &str) -> String {
+    pub(crate) fn voice_definitions(arr: &Arrangement, suffix: &str) -> String {
         let mut out = String::new();
         for (voice, name) in VOICES {
             if let Some(m) = arr.part(voice) {
@@ -68,7 +68,7 @@ impl Lily {
 
     /// The `\score { }` block referencing the (suffixed) voice, `global`, and lyric
     /// variables. `midi` carries the tempo when a `\midi` block is wanted.
-    pub fn score_block(
+    pub(crate) fn score_block(
         arr: &Arrangement,
         lyric_vars: &[String],
         suffix: &str,

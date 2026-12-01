@@ -18,7 +18,7 @@ impl Lily {
 
     /// Build the `\header` block for a hymn. Empty fields are omitted; the default
     /// LilyPond footer is suppressed with `tagline = ##f`.
-    pub fn header(hymn: &Hymn, opts: &EngraveOptions) -> String {
+    pub(crate) fn header(hymn: &Hymn, opts: &EngraveOptions) -> String {
         let text = hymn.text();
         let mut fields: Vec<(&str, String)> = Vec::new();
 
