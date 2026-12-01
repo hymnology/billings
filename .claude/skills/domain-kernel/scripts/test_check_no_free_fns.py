@@ -104,6 +104,31 @@ class ScanSource(unittest.TestCase):
         src = 'pub const fn a() {}\npub unsafe fn b() {}\npub extern "C" fn c() {}\n'
         self.assertEqual(names(src), [("a", False), ("b", False), ("c", False)])
 
+    def test_cfg_not_test_is_not_test_code(self):
+        src = "#[cfg(not(test))]\nmod real {\n    pub fn x() {}\n}\n"
+        self.assertEqual(names(src), [("x", False)])
+
+    def test_semicolons_inside_brackets_keep_the_impl_header(self):
+        src = (
+            "impl Tr for [u8; 4] { fn m() {} }\n"
+            "impl<T> S<T> where T: Fn() -> [u8; 2] { fn a() {} }\n"
+        )
+        self.assertEqual(names(src), [])
+
+    def test_test_attributes_with_arguments_and_test_frameworks_are_exempt(self):
+        src = (
+            '#[tokio::test(flavor = "multi_thread")]\nasync fn t1() {}\n'
+            "#[rstest]\nfn t2() {}\n"
+            "#[test_case(1)]\nfn t3(x: u8) {}\n"
+        )
+        self.assertEqual(names(src), [])
+
+    def test_main_is_only_exempt_in_binary_roots(self):
+        self.assertEqual(names("fn main() {}\n", "src/lib.rs"), [("main", False)])
+        self.assertEqual(names("fn main() {}\n", "src/bin/tool.rs"), [])
+        self.assertEqual(names("fn main() {}\n", "examples/tour.rs"), [])
+        self.assertEqual(names("fn main() {}\n", "build.rs"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

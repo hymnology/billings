@@ -6,8 +6,10 @@ an `impl` block, a `trait`, or another `fn` body. A `fn` inside a nested `mod`
 still counts — the module is not a type.
 
 Allowed, so never reported:
-- `fn main`, at the top level of a file.
-- `#[test]` (and `#[<path>::test]`) functions — the harness needs them free.
+- `fn main`, at the top level of a binary root (`main.rs`, `build.rs`, or a
+  file under `bin/`, `examples/` or `benches/`).
+- `#[test]`, `#[<path>::test(…)]`, `#[rstest]` and `#[test_case(…)]`
+  functions — the harness needs them free.
 - `serialize` / `deserialize` inside a nested `mod` (a serde `with = "…"` module).
 - `#[deprecated]` wrappers kept for one release after a function moves.
 - Anything inside a `macro_rules!` body or an `extern { … }` block.
@@ -35,8 +37,10 @@ from pathlib import Path
 
 SKIP_DIRS = {"target", ".git", "node_modules", "vendor"}
 TEST_DIRS = {"tests", "benches"}
-TEST_ATTR = re.compile(r"^(?:\w+::)*test$")
+TEST_ATTR = re.compile(r"^(?:\w+::)*(?:test|rstest|test_case)(?:\(.*\))?$")
 CFG_TEST_ATTR = re.compile(r"^cfg\(.*\btest\b")
+MAIN_FILES = {"main.rs", "build.rs"}
+MAIN_DIRS = {"bin", "examples", "benches"}
 SERDE_WITH_FNS = {"serialize", "deserialize"}
 # Frames in which a `fn` item is not module-level.
 HOSTING = {"impl", "trait", "fn", "opaque"}
@@ -123,6 +127,16 @@ def is_test_path(path: Path) -> bool:
     return any(part in TEST_DIRS for part in path.parts)
 
 
+def is_cfg_test(attr: str) -> bool:
+    """`cfg(test)` or `cfg(any(test, …))`, but not `cfg(not(test))`."""
+    return bool(CFG_TEST_ATTR.match(attr)) and "not(" not in attr
+
+
+def is_binary_root(path: Path) -> bool:
+    """A file whose top-level `fn main` is a program entry point."""
+    return path.name in MAIN_FILES or bool(MAIN_DIRS.intersection(path.parts))
+
+
 def scan_source(src: str, path: Path) -> list[Finding]:
     toks = tokenize(src)
     findings: list[Finding] = []
@@ -132,9 +146,13 @@ def scan_source(src: str, path: Path) -> list[Finding]:
     file_test = is_test_path(path)
     i, n = 0, len(toks)
 
+    nest = 0  # `[`/`(` depth inside the current header: `[u8; 4]` is not an item end
+
     def reset() -> None:
+        nonlocal nest
         header.clear()
         attrs.clear()
+        nest = 0
 
     while i < n:
         t = toks[i]
@@ -151,7 +169,7 @@ def scan_source(src: str, path: Path) -> list[Finding]:
                     k += 1
                 text = "".join(x.text for x in toks[j + 1 : k])
                 if inner:
-                    if not stack and CFG_TEST_ATTR.match(text):
+                    if not stack and is_cfg_test(text):
                         file_test = True
                 else:
                     attrs.append(text)
@@ -164,9 +182,13 @@ def scan_source(src: str, path: Path) -> list[Finding]:
             if stack:
                 stack.pop()
             reset()
-        elif t.text == ";":
+        elif t.text == ";" and nest == 0:
             reset()
         else:
+            if t.text in "[(":
+                nest += 1
+            elif t.text in "])" and nest:
+                nest -= 1
             if (
                 t.text == "fn"
                 and i + 1 < n
@@ -178,7 +200,7 @@ def scan_source(src: str, path: Path) -> list[Finding]:
                 exempt = (
                     any(TEST_ATTR.match(a) for a in attrs)
                     or any(a.startswith("deprecated") for a in attrs)
-                    or (name == "main" and not stack)
+                    or (name == "main" and not stack and is_binary_root(path))
                     or (
                         name in SERDE_WITH_FNS
                         and any(s in ("mod", "test_mod") for s in stack)
@@ -206,7 +228,7 @@ def frame_kind(header: list[Tok], attrs: list[str], stack: list[str]) -> str:
     if "trait" in words:
         return "trait"
     if "mod" in words:
-        if "test_mod" in stack or any(CFG_TEST_ATTR.match(a) for a in attrs):
+        if "test_mod" in stack or any(is_cfg_test(a) for a in attrs):
             return "test_mod"
         return "mod"
     if "extern" in words and texts[-1:] != ["="]:
