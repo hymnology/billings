@@ -56,6 +56,9 @@ must *not* make a passing test fail.
 
 ## Status
 
+**Done 2026-11-30.** All phases complete; `make no-free-fns` reports 0 in
+code and 0 in tests.
+
 | Component | Target host | Status |
 |---|---|---|
 | `codec/tokens.rs` (token parse/display) | `Token` codec namespace (feature-gated) | ✅ Done (Phase 1) |
@@ -368,8 +371,9 @@ subsystem to clean and watch the count fall to zero.
 
 ### Phase 7 — Docs
 
-- [ ] **15.** Add this EPIC's row to `docs/ROADMAP.md`; note the convention +
+- [x] **15.** Add this EPIC's row to `docs/ROADMAP.md`; note the convention +
   guard in `docs/TECHNICAL_DEBT.md` (close the item this EPIC pays down).
+  *Done:* ROADMAP row + spine note; TECHNICAL_DEBT closing note; BACKLOG row.
 
 ---
 

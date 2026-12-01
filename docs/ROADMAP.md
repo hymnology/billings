@@ -55,6 +55,7 @@ Sub-letters (`NNa`) mark children/tangents of a base EPIC.
 | [10](EPIC-10_WIT_Boundary.md) | WIT Boundary & WASM Component | hymn-component | boundary | Planned |
 | [11](EPIC-11_Web_Hymnal_Delivery.md) | Web Hymnal Delivery (the songbook reborn) | hymn-web | adapter | 🔒 Gated (design only) |
 | [12](EPIC-12_Classification_And_Identity.md) | Classification & Identity (textures, incipits) | hymn-kernel | pure kernel | **Done** (kernel; 07/08/09 ripples pending) |
+| [13](EPIC-13_Associated_Function_Convention.md) | Associated-Function Convention (no free functions) | hymn-kernel, hymn-render | refactor | **Done** (guard enforcing in CI) |
 | [66](EPIC-66_Kernel_Error_Traits.md) | *Sidequest:* kernel error types impl `std::error::Error` | hymn-kernel | pure kernel | **Done** |
 
 ## Dependency spine
@@ -72,7 +73,9 @@ Build order = number order, with 07/08 parallelizable after 04, and 09
 startable any time after 03. EPIC-12 (classification) also needs only
 01–03 and pays off most if it lands *before* 07/08 harvest its dedup and
 texture queries — slot it anywhere after 03. EPIC-11 stays design-gated
-until 05, 06, 09, and 10 have shipped.
+until 05, 06, 09, and 10 have shipped. EPIC-13 (no free functions) is a
+cross-cutting refactor outside the spine; it landed before 07/08/10 so those
+crates start on the `Type::method` API, and `make no-free-fns` keeps it so.
 
 ## Purity ledger
 
