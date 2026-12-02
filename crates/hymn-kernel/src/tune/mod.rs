@@ -332,36 +332,33 @@ mod tests {
         let crate::text::meter::Meter::Measured(sig) = cm else {
             panic!("CM parses as a measured meter");
         };
-        assert_eq!(fixtures::azmon().lyric_capacity(), sig.stanza_counts());
-        assert_eq!(fixtures::azmon().lyric_capacity(), vec![8, 6, 8, 6]);
+        assert_eq!(Tune::azmon().lyric_capacity(), sig.stanza_counts());
+        assert_eq!(Tune::azmon().lyric_capacity(), vec![8, 6, 8, 6]);
     }
 
     #[test]
     fn winchester_old_is_also_cm() {
         // The many-tunes side: a second, independent CM tune with the same
         // capacity, so both can carry the same CM text.
-        assert_eq!(
-            fixtures::winchester_old().lyric_capacity(),
-            vec![8, 6, 8, 6]
-        );
+        assert_eq!(Tune::winchester_old().lyric_capacity(), vec![8, 6, 8, 6]);
     }
 
     #[test]
     fn well_formed_satb_passes_check() {
-        assert_eq!(fixtures::azmon_satb().check(), vec![]);
+        assert_eq!(Arrangement::azmon_satb().check(), vec![]);
     }
 
     #[test]
     fn part_projects_tenor() {
         // The projection invariant: `part(Tenor)` yields exactly the tenor line.
-        let arr = fixtures::azmon_satb();
+        let arr = Arrangement::azmon_satb();
         let tenor = arr.part(Voice::Tenor).expect("tenor present");
         assert_eq!(tenor.lyric_capacity(), vec![8, 6, 8, 6]);
         // It is the tenor's melody, distinct from the soprano's.
         assert_ne!(Some(tenor), arr.part(Voice::Soprano));
         // A voice not in this setting projects to nothing.
         let unison = Arrangement {
-            voices: Voicing::new().with(Voice::Soprano, fixtures::azmon().melody),
+            voices: Voicing::new().with(Voice::Soprano, Tune::azmon().melody),
             ..arr
         };
         assert_eq!(unison.part(Voice::Tenor), None);
@@ -371,7 +368,7 @@ mod tests {
     fn transpose_arrangement_moves_all_voices() {
         // Up a major second: every voice's soprano-relative shape survives, the
         // key moves G -> A, and capacity (the EPIC-03 bridge) is unchanged.
-        let arr = fixtures::azmon_satb();
+        let arr = Arrangement::azmon_satb();
         let up = pitch::Interval {
             generic: 1,
             chroma: 2,
@@ -400,7 +397,7 @@ mod tests {
     fn voices_duration_agreement_violation() {
         // Drop the tenor's last note: it now runs short, so `check()` reports a
         // DurationMismatch against the soprano reference.
-        let mut arr = fixtures::azmon_satb();
+        let mut arr = Arrangement::azmon_satb();
         let mut tenor = arr.part(Voice::Tenor).unwrap().clone();
         tenor.phrases.last_mut().unwrap().events.pop();
         arr.voices = arr.voices.with(Voice::Tenor, tenor);
@@ -421,7 +418,7 @@ mod tests {
     #[test]
     fn phrase_count_mismatch_violation() {
         // Drop the bass's last whole phrase: fewer phrases than the reference.
-        let mut arr = fixtures::azmon_satb();
+        let mut arr = Arrangement::azmon_satb();
         let mut bass = arr.part(Voice::Bass).unwrap().clone();
         bass.phrases.pop();
         arr.voices = arr.voices.with(Voice::Bass, bass);
@@ -444,7 +441,7 @@ mod tests {
     fn empty_voicing_violation() {
         let arr = Arrangement {
             voices: Voicing::new(),
-            ..fixtures::azmon_satb()
+            ..Arrangement::azmon_satb()
         };
         assert_eq!(arr.check(), vec![ArrangementViolation::EmptyVoicing]);
     }
@@ -452,7 +449,7 @@ mod tests {
     #[test]
     fn voicing_keeps_score_order_regardless_of_insertion() {
         // Insert out of order; iteration is still S, A, T, B.
-        let m = fixtures::azmon().melody;
+        let m = Tune::azmon().melody;
         let v = Voicing::new()
             .with(Voice::Bass, m.clone())
             .with(Voice::Soprano, m.clone())

@@ -10,9 +10,9 @@
 text, tune, pairing, YAML codec, LilyPond engraving, hymnal composition and
 classification are all **Done**, and `hymn-render` turns the seed booklet into a
 real PDF. What remains is (a) the **adapter/boundary** EPICs (07, 08, 10, 11),
-(b) **EPIC-13**, a codebase-wide refactor to the `CLAUDE.md` no-free-functions
-rule, and (c) a few deferred phases. There are no source `TODO`/`FIXME` markers,
-no CHANGELOG, and no open GitHub issues or PRs.
+(b) ~~EPIC-13~~ (done 2026-11-30: the no-free-functions refactor), and (c) a
+few deferred phases. There are no source `TODO`/`FIXME` markers, no CHANGELOG,
+and no open GitHub issues or PRs.
 
 ## EPICs / Features (build-order = number-order)
 
@@ -33,7 +33,7 @@ Legend: ✅ done · ▶ unblocked, ready · ⏳ blocked on a prerequisite · �
 | 10 | [WIT Boundary & WASM Component](docs/EPIC-10_WIT_Boundary.md) | hymn-component | ▶ Ready | 6 | — (09 done) |
 | 11 | [Web Hymnal Delivery](docs/EPIC-11_Web_Hymnal_Delivery.md) | hymn-web | 🔒 Gated (design only) | 6 | 10 |
 | 12 | [Classification & Identity](docs/EPIC-12_Classification_And_Identity.md) | hymn-kernel | ✅ Kernel done; ripples open | 3 (4a–4c) | 4a → 08, 4b → 07, 4c → none |
-| 13 | [Associated-Function Convention](docs/EPIC-13_Associated_Function_Convention.md) | hymn-kernel, hymn-render | ▶ Ready, not started | 17 | — |
+| 13 | [Associated-Function Convention](docs/EPIC-13_Associated_Function_Convention.md) | hymn-kernel, hymn-render | ✅ Done (2026-11-30) | — | — |
 | 66 | [*Sidequest:* kernel error traits](docs/EPIC-66_Kernel_Error_Traits.md) | hymn-kernel | ✅ Done | — | — |
 
 **Dependency spine** (from [ROADMAP](docs/ROADMAP.md)):
@@ -51,16 +51,13 @@ With 05, 06 and 09 shipped, **EPIC-11's only remaining gate is EPIC-10.**
 
 ### Suggested order
 
-1. **EPIC-13** — the `CLAUDE.md` rule is in force but ~90 module-level functions
-   still violate it. Doing it *before* 07/08/10 means those crates are written
-   against the final `Type::method` API (EPIC-10's WIT surface especially), not
-   migrated twice.
+1. ~~**EPIC-13**~~ — done 2026-11-30; the guard now enforces the rule.
 2. **EPIC-10** — unblocks EPIC-11 (the songbook reborn), the project's heritage goal.
 3. **EPIC-08**, then **EPIC-07** — 08 absorbs EPIC-12 ripple 4a; 07 absorbs 4b.
 
 ## Refactor
 
-- [ ] **EPIC-13 — no free functions.** Move codec, engrave, domain-operation,
+- [x] **EPIC-13 — no free functions.** *(Done 2026-11-30; guard enforcing.)* Move codec, engrave, domain-operation,
   fixture and helper functions onto `Token` / `Yaml` / `Lily` namespaces and
   their aggregates; add a convention guard. Byte-identical goldens required.
   ([EPIC-13](docs/EPIC-13_Associated_Function_Convention.md), Phases 0–6.)

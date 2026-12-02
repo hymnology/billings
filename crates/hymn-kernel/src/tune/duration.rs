@@ -5,15 +5,6 @@ use core::ops::Add;
 
 use super::pitch::PitchClass;
 
-fn gcd64(mut a: u64, mut b: u64) -> u64 {
-    while b != 0 {
-        let t = b;
-        b = a % b;
-        a = t;
-    }
-    a
-}
-
 /// An exact rational note duration, in whole-note units (`1/4` = quarter).
 /// Always stored reduced with a non-zero denominator.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -31,7 +22,7 @@ impl Dur {
         if num == 0 {
             return Some(Dur { num: 0, den: 1 });
         }
-        let g = gcd64(u64::from(num), u64::from(den)).max(1);
+        let g = Dur::gcd64(u64::from(num), u64::from(den)).max(1);
         Some(Dur {
             num: u32::try_from(u64::from(num) / g).unwrap_or(num),
             den: u32::try_from(u64::from(den) / g).unwrap_or(den),
@@ -72,7 +63,7 @@ impl Add for Dur {
         let num =
             u64::from(self.num) * u64::from(rhs.den) + u64::from(rhs.num) * u64::from(self.den);
         let den = u64::from(self.den) * u64::from(rhs.den);
-        let g = gcd64(num, den).max(1);
+        let g = Dur::gcd64(num, den).max(1);
         Dur {
             num: u32::try_from(num / g).unwrap_or(u32::MAX),
             den: u32::try_from(den / g).unwrap_or(1),
@@ -119,6 +110,17 @@ pub struct Key {
     pub tonic: PitchClass,
     /// Major or minor.
     pub mode: Mode,
+}
+
+impl Dur {
+    fn gcd64(mut a: u64, mut b: u64) -> u64 {
+        while b != 0 {
+            let t = b;
+            b = a % b;
+            a = t;
+        }
+        a
+    }
 }
 
 #[cfg(test)]

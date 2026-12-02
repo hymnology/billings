@@ -2,12 +2,12 @@
 //!
 //! A [`TextTexture`] is what any compatible tune must offer; a [`TuneTexture`]
 //! is what a tune offers a text. The load-bearing invariant is that
-//! [`fits`] agrees with EPIC-03's Strict `pair()` — and it stays honest because
+//! [`TextTexture::fits`] agrees with EPIC-03's Strict `pair()` — and it stays honest because
 //! `fits` **delegates to the same rule table** (`hymn::compat::meter_fit`)
 //! rather than re-deriving it. Forking that logic is the named failure mode the
 //! equivalence theorem test guards against.
 
-use crate::hymn::compat::{MeterFit, meter_fit, refrain_counts};
+use crate::hymn::compat::MeterFit;
 use crate::text::HymnText;
 use crate::text::meter::Meter;
 use crate::tune::Tune;
@@ -28,7 +28,7 @@ impl TextTexture {
         if matches!(text.meter, Meter::Irregular) {
             return None;
         }
-        let refrain = refrain_counts(text);
+        let refrain = text.refrain_counts();
         Some(TextTexture {
             meter: text.meter.clone(),
             refrain: (!refrain.is_empty()).then_some(refrain),
@@ -105,32 +105,51 @@ impl TuneTexture {
     }
 }
 
-/// **The invariant of this EPIC**: `fits(TextTexture::of(t), TuneTexture::of(u))`
-/// equals `pair(t, u, arr, Strict).is_ok()` for all well-scanning values.
-///
-/// Implemented by calling EPIC-03's `meter_fit` — one source of truth. The
-/// classified outcome (`Exact` vs `TuneDoubled`) is available via
-/// [`fit_kind`]; `fits` collapses it to a yes/no.
-pub fn fits(text: &TextTexture, tune: &TuneTexture) -> bool {
-    fit_kind(text, tune).is_some()
-}
+impl TextTexture {
+    /// **The invariant of this EPIC**: `Self::fits(TextTexture::of(t), TuneTexture::of(u))`
+    /// equals `pair(t, u, arr, Strict).is_ok()` for all well-scanning values.
+    ///
+    /// Implemented by calling EPIC-03's `meter_fit` — one source of truth. The
+    /// classified outcome (`Exact` vs `TuneDoubled`) is available via
+    /// [`TextTexture::fit_kind`]; `fits` collapses it to a yes/no.
+    pub fn fits(&self, tune: &TuneTexture) -> bool {
+        self.fit_kind(tune).is_some()
+    }
 
-/// The kind of fit, or `None` when the two textures are incompatible.
-pub fn fit_kind(text: &TextTexture, tune: &TuneTexture) -> Option<MeterFit> {
-    meter_fit(
-        &text.meter,
-        text.refrain.as_deref().unwrap_or(&[]),
-        &tune.capacity,
-    )
-    .ok()
+    /// The kind of fit, or `None` when the two textures are incompatible.
+    pub fn fit_kind(&self, tune: &TuneTexture) -> Option<MeterFit> {
+        self.meter
+            .fit(self.refrain.as_deref().unwrap_or(&[]), &tune.capacity)
+            .ok()
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hymn::{HymnId, PairingPolicy, pair};
-    use crate::text::fixtures as texts;
-    use crate::tune::fixtures as tunes;
+    use crate::hymn::{Hymn, HymnId, PairingPolicy};
+    use crate::tune::Arrangement;
+
+    /// Shared builders for these tests.
+    struct Fixture;
+
+    impl Fixture {
+        fn arb_meter() -> impl Strategy<Value = Meter> {
+            (proptest::collection::vec(1u8..=20, 1..=6), any::<bool>()).prop_map(
+                |(lines, doubled)| {
+                    let mut s = lines
+                        .iter()
+                        .map(u8::to_string)
+                        .collect::<Vec<_>>()
+                        .join(".");
+                    if doubled {
+                        s.push_str(".D");
+                    }
+                    s.parse().unwrap()
+                },
+            )
+        }
+    }
 
     // --- Phase 1a: the texture layer reproduces EPIC-03's pairing results ---
 
@@ -143,15 +162,15 @@ mod tests {
             fn() -> crate::tune::Arrangement,
         );
         let text_fixtures: [TextF; 2] = [
-            ("amazing-grace", texts::amazing_grace),
-            ("while-shepherds", texts::while_shepherds_watched),
+            ("amazing-grace", HymnText::amazing_grace),
+            ("while-shepherds", HymnText::while_shepherds_watched),
         ];
         let tune_fixtures: [TuneF; 2] = [
-            ("azmon", tunes::azmon, tunes::azmon_satb),
+            ("azmon", Tune::azmon, Arrangement::azmon_satb),
             (
                 "winchester-old",
-                tunes::winchester_old,
-                tunes::winchester_old_unison,
+                Tune::winchester_old,
+                Arrangement::winchester_old_unison,
             ),
         ];
 
@@ -159,8 +178,9 @@ mod tests {
             for (u_slug, tune_fn, arr_fn) in tune_fixtures {
                 let text = text_fn();
                 let tune = tune_fn();
-                let texture_fits = fits(&TextTexture::of(&text).unwrap(), &TuneTexture::of(&tune));
-                let pair_ok = pair(
+                let texture_fits =
+                    TextTexture::fits(&TextTexture::of(&text).unwrap(), &TuneTexture::of(&tune));
+                let pair_ok = Hymn::pair(
                     HymnId::new(&format!("{t_slug}-{u_slug}")).unwrap(),
                     text,
                     tune,
@@ -178,7 +198,7 @@ mod tests {
 
     #[test]
     fn irregular_text_has_no_texture() {
-        let mut text = texts::amazing_grace();
+        let mut text = HymnText::amazing_grace();
         text.meter = Meter::Irregular;
         assert!(TextTexture::of(&text).is_none());
     }
@@ -187,8 +207,8 @@ mod tests {
     fn two_cm_texts_share_a_texture() {
         // The swappability point: two different CM texts have equal TextTexture,
         // so they are interchangeable over any tune either one fits.
-        let a = TextTexture::of(&texts::amazing_grace()).unwrap();
-        let b = TextTexture::of(&texts::while_shepherds_watched()).unwrap();
+        let a = TextTexture::of(&HymnText::amazing_grace()).unwrap();
+        let b = TextTexture::of(&HymnText::while_shepherds_watched()).unwrap();
         assert_eq!(a, b);
     }
 
@@ -196,24 +216,10 @@ mod tests {
 
     use proptest::prelude::*;
 
-    fn arb_meter() -> impl Strategy<Value = Meter> {
-        (proptest::collection::vec(1u8..=20, 1..=6), any::<bool>()).prop_map(|(lines, doubled)| {
-            let mut s = lines
-                .iter()
-                .map(u8::to_string)
-                .collect::<Vec<_>>()
-                .join(".");
-            if doubled {
-                s.push_str(".D");
-            }
-            s.parse().unwrap()
-        })
-    }
-
     proptest! {
         #[test]
         fn texture_fit_iff_meter_fit(
-            meter in arb_meter(),
+            meter in Fixture::arb_meter(),
             refrain in proptest::collection::vec(1u8..=20, 0..=3),
             capacity in proptest::collection::vec(1u8..=20, 1..=8),
         ) {
@@ -221,8 +227,8 @@ mod tests {
             let refrain_opt = (!refrain.is_empty()).then(|| refrain.clone());
             let tt = TextTexture { meter: meter.clone(), refrain: refrain_opt };
             let tu = TuneTexture::from_capacity(capacity.clone());
-            let via_texture = fits(&tt, &tu);
-            let via_rule = meter_fit(&meter, &refrain, &capacity).is_ok();
+            let via_texture = tt.fits(&tu);
+            let via_rule = meter.fit(&refrain, &capacity).is_ok();
             prop_assert_eq!(via_texture, via_rule);
         }
     }
@@ -234,8 +240,8 @@ mod tests {
         // identically, so v1 would call them swappable. When v2 adds a stress
         // skeleton to TextTexture, these must differ. Until then this documents
         // the counterexample and fails on purpose (hence #[ignore]).
-        let iambic = TextTexture::of(&texts::amazing_grace()).unwrap();
-        let trochaic = TextTexture::of(&texts::while_shepherds_watched()).unwrap();
+        let iambic = TextTexture::of(&HymnText::amazing_grace()).unwrap();
+        let trochaic = TextTexture::of(&HymnText::while_shepherds_watched()).unwrap();
         assert_ne!(
             iambic, trochaic,
             "v2 must distinguish metrical stress; v1 does not"

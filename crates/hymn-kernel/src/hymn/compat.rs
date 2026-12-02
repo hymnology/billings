@@ -63,79 +63,88 @@ impl core::fmt::Display for MeterClash {
 
 impl core::error::Error for MeterClash {}
 
-/// The per-line syllable counts a text's refrain carries (empty if none).
-pub fn refrain_counts(text: &HymnText) -> Vec<u8> {
-    text.refrain
-        .as_ref()
-        .map(|r| {
-            r.lines
-                .iter()
-                .map(|l| u8::try_from(l.syllable_count()).unwrap_or(u8::MAX))
-                .collect()
-        })
-        .unwrap_or_default()
+impl HymnText {
+    /// The per-line syllable counts a text's refrain carries (empty if none).
+    pub fn refrain_counts(&self) -> Vec<u8> {
+        self.refrain
+            .as_ref()
+            .map(|r| {
+                r.lines
+                    .iter()
+                    .map(|l| u8::try_from(l.syllable_count()).unwrap_or(u8::MAX))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
 }
 
-/// Decide whether a text's meter (plus any refrain) fits a tune's per-phrase
-/// `capacity`. Pure and total — the whole rule table in one function.
-///
-/// Rules, in order:
-/// - **Irregular** — an irregular meter never fits mechanically.
-/// - **Exact** — stanza-plus-refrain counts equal the capacity.
-/// - **Doubled** — a refrain-free doubled text whose stanza pattern is the
-///   capacity played twice.
-/// - **Refrain** — the tune matches the stanza but omits the refrain.
-/// - otherwise a plain **count mismatch**.
-pub fn meter_fit(meter: &Meter, refrain: &[u8], capacity: &[u8]) -> Result<MeterFit, MeterClash> {
-    let stanza = match meter {
-        Meter::Irregular => return Err(MeterClash::IrregularNeedsForce),
-        Meter::Measured(sig) => sig.stanza_counts(),
-    };
+impl Meter {
+    /// Decide whether a text's meter (plus any refrain) fits a tune's per-phrase
+    /// `capacity`. Pure and total — the whole rule table in one function.
+    ///
+    /// Rules, in order:
+    /// - **Irregular** — an irregular meter never fits mechanically.
+    /// - **Exact** — stanza-plus-refrain counts equal the capacity.
+    /// - **Doubled** — a refrain-free doubled text whose stanza pattern is the
+    ///   capacity played twice.
+    /// - **Refrain** — the tune matches the stanza but omits the refrain.
+    /// - otherwise a plain **count mismatch**.
+    pub fn fit(&self, refrain: &[u8], capacity: &[u8]) -> Result<MeterFit, MeterClash> {
+        let stanza = match self {
+            Meter::Irregular => return Err(MeterClash::IrregularNeedsForce),
+            Meter::Measured(sig) => sig.stanza_counts(),
+        };
 
-    let mut full = stanza.clone();
-    full.extend_from_slice(refrain);
-    if capacity == full.as_slice() {
-        return Ok(MeterFit::Exact);
-    }
-
-    if refrain.is_empty() && !capacity.is_empty() {
-        let twice: Vec<u8> = capacity.iter().chain(capacity).copied().collect();
-        if stanza == twice {
-            return Ok(MeterFit::TuneDoubled);
+        let mut full = stanza.clone();
+        full.extend_from_slice(refrain);
+        if capacity == full.as_slice() {
+            return Ok(MeterFit::Exact);
         }
-    }
 
-    if !refrain.is_empty() && capacity == stanza.as_slice() {
-        return Err(MeterClash::RefrainUncarried {
-            refrain: refrain.to_vec(),
+        if refrain.is_empty() && !capacity.is_empty() {
+            let twice: Vec<u8> = capacity.iter().chain(capacity).copied().collect();
+            if stanza == twice {
+                return Ok(MeterFit::TuneDoubled);
+            }
+        }
+
+        if !refrain.is_empty() && capacity == stanza.as_slice() {
+            return Err(MeterClash::RefrainUncarried {
+                refrain: refrain.to_vec(),
+                capacity: capacity.to_vec(),
+            });
+        }
+
+        Err(MeterClash::CountMismatch {
+            expected: full,
             capacity: capacity.to_vec(),
-        });
+        })
     }
-
-    Err(MeterClash::CountMismatch {
-        expected: full,
-        capacity: capacity.to_vec(),
-    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn cm() -> Meter {
-        "CM".parse().unwrap()
+    /// Shared builders for these tests.
+    struct Fixture;
+
+    impl Fixture {
+        fn cm() -> Meter {
+            "CM".parse().unwrap()
+        }
     }
 
     #[test]
     fn exact_cm_over_cm_tune_ok() {
-        assert_eq!(meter_fit(&cm(), &[], &[8, 6, 8, 6]), Ok(MeterFit::Exact));
+        assert_eq!(Fixture::cm().fit(&[], &[8, 6, 8, 6]), Ok(MeterFit::Exact));
     }
 
     #[test]
     fn exact_mismatch_rejected() {
         // A CM text over an LM (8.8.8.8) tune is a plain count mismatch.
         assert_eq!(
-            meter_fit(&cm(), &[], &[8, 8, 8, 8]),
+            Fixture::cm().fit(&[], &[8, 8, 8, 8]),
             Err(MeterClash::CountMismatch {
                 expected: vec![8, 6, 8, 6],
                 capacity: vec![8, 8, 8, 8],
@@ -147,10 +156,7 @@ mod tests {
     fn doubled_text_over_single_tune_ok() {
         // An 8.7.8.7.D text sings to an 8.7.8.7 tune played twice.
         let cmd: Meter = "8.7.8.7.D".parse().unwrap();
-        assert_eq!(
-            meter_fit(&cmd, &[], &[8, 7, 8, 7]),
-            Ok(MeterFit::TuneDoubled)
-        );
+        assert_eq!(cmd.fit(&[], &[8, 7, 8, 7]), Ok(MeterFit::TuneDoubled));
     }
 
     #[test]
@@ -159,7 +165,7 @@ mod tests {
         // NOT auto-compatible.
         let single: Meter = "8.7.8.7".parse().unwrap();
         assert!(matches!(
-            meter_fit(&single, &[], &[8, 7, 8, 7, 8, 7, 8, 7]),
+            single.fit(&[], &[8, 7, 8, 7, 8, 7, 8, 7]),
             Err(MeterClash::CountMismatch { .. })
         ));
     }
@@ -168,7 +174,7 @@ mod tests {
     fn refrain_carried_is_exact() {
         // Tune capacity covers stanza (8.6.8.6) plus a two-line refrain (7.7).
         assert_eq!(
-            meter_fit(&cm(), &[7, 7], &[8, 6, 8, 6, 7, 7]),
+            Fixture::cm().fit(&[7, 7], &[8, 6, 8, 6, 7, 7]),
             Ok(MeterFit::Exact)
         );
     }
@@ -177,7 +183,7 @@ mod tests {
     fn refrain_missing_rejected() {
         // Text has a refrain the tune (stanza-only capacity) does not carry.
         assert_eq!(
-            meter_fit(&cm(), &[7, 7], &[8, 6, 8, 6]),
+            Fixture::cm().fit(&[7, 7], &[8, 6, 8, 6]),
             Err(MeterClash::RefrainUncarried {
                 refrain: vec![7, 7],
                 capacity: vec![8, 6, 8, 6],
@@ -188,7 +194,7 @@ mod tests {
     #[test]
     fn irregular_needs_force() {
         assert_eq!(
-            meter_fit(&Meter::Irregular, &[], &[8, 6, 8, 6]),
+            Meter::fit(&Meter::Irregular, &[], &[8, 6, 8, 6]),
             Err(MeterClash::IrregularNeedsForce)
         );
     }

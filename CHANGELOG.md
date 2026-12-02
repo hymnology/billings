@@ -1,0 +1,53 @@
+# Changelog
+
+All notable changes to this workspace are recorded here. The crates are
+pre-1.0 and unpublished, so a minor change may still break the API.
+
+## [Unreleased]
+
+### Breaking — EPIC-13: every function hangs off a type
+
+Every module-level function moved onto a type. Arguments, return values and
+behavior are unchanged unless noted. Only the call path changed. No
+`#[deprecated]` wrappers were kept: nothing outside this workspace consumes the
+crates yet.
+
+**`hymn-kernel`**
+
+| Old path | New path |
+|---|---|
+| `codec::yaml::{text,tune,arrangement,pairing,hymnal_plan}_from_str` | `codec::Yaml::…_from_str` (also `codec::yaml::Yaml`) |
+| `codec::yaml::{text,tune,arrangement,pairing,hymnal_plan}_to_string` | `codec::Yaml::…_to_string` |
+| `engrave::engrave(hymn, opts)` | `engrave::Lily::engrave(hymn, opts)` |
+| `engrave::book(hymnal, opts)` | `engrave::Lily::book(hymnal, opts)` |
+| `hymn::pair(…)` | `hymn::Hymn::pair(…)` |
+| `hymn::validate::validate(&hymn)` | `hymn.validate()` |
+| `hymn::alignment::align(text, melody)` | `hymn::alignment::Alignment::of(text, melody)` |
+| `hymn::alignment::align_with_overrides(…)` | `Alignment::of_with_overrides(…)` |
+| `hymn::compat::meter_fit(&meter, refrain, capacity)` | `meter.fit(refrain, capacity)` |
+| `hymn::compat::refrain_counts(&text)` | `text.refrain_counts()` |
+| `text::scan::scan(&text)` | `text.scan()` |
+| `hymnal::compose(plan, hymns)` | `hymnal::Hymnal::compose(plan, hymns)` |
+| `classify::matching::match_tune(candidate, known)` | `classify::matching::Match::rank(candidate, known)` |
+| `classify::texture::fits(&text, &tune)` | `text.fits(&tune)` (on `TextTexture`) |
+| `classify::texture::fit_kind(&text, &tune)` | `text.fit_kind(&tune)` |
+| `text::fixtures::*`, `tune::fixtures::*` (test-only) | `HymnText::amazing_grace()`, `Tune::azmon()`, `Arrangement::azmon_satb()`, … |
+
+**`hymn-render`**
+
+| Old path | New path |
+|---|---|
+| `cache_key(source, req, version)` | `req.cache_key(source, version)` — **argument order changed** |
+| `diag::parse(stderr)` | `Diagnostic::parse(stderr)` |
+
+### Added
+
+- `make no-free-fns`: runs the guard
+  `.claude/skills/domain-kernel/scripts/check_no_free_fns.py --strict` (and its
+  tests) over both crates. It is part of `make purity` and `make ayce`, and it
+  runs in the CI `conventions` job.
+
+### Fixed
+
+- `cargo doc` with `-D warnings` is clean again (8 broken or redundant
+  intra-doc links).

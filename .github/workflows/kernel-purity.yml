@@ -54,6 +54,18 @@ jobs:
         with:
           command: check bans
 
+  conventions:
+    name: No free functions (EPIC-13)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Every function hangs off a type (CLAUDE.md). The guard is a tokenizer,
+      # not a compiler; its own tests run first.
+      - run: make no-free-fns
+
   render-integration:
     name: Render adapter compiles LilyPond source (EPIC-06)
     runs-on: ubuntu-latest

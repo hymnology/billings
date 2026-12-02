@@ -1,5 +1,5 @@
 .PHONY: help build check test fmt clippy clean deny purity ci songbook docs default \
-	ayce actionlint build_test nextest test-kernel check-features check-purity render-corpus create_docs
+	ayce actionlint build_test nextest test-kernel check-features check-purity no-free-fns render-corpus create_docs
 
 # Default target
 default: help
@@ -20,6 +20,7 @@ help:
 	@echo "  make test-kernel     - Kernel tests: pure build, then --features full"
 	@echo "  make check-features  - Check the kernel with each feature alone"
 	@echo "  make check-purity    - Assert no banned crate in the pure dependency tree"
+	@echo "  make no-free-fns     - Assert no module-level functions (EPIC-13 guard)"
 	@echo "  make render-corpus   - Render the seed corpus through LilyPond"
 	@echo "  make actionlint      - Lint GitHub Actions workflows"
 	@echo "  make docs            - Build and open rustdoc"
@@ -58,7 +59,7 @@ deny:
 	cargo deny check bans
 
 # Kernel purity gate: pure build + no banned crates
-purity: check deny clippy
+purity: check deny clippy no-free-fns
 	@echo "✓ Purity gate passed"
 
 # CI-strict: warnings are hard errors
@@ -145,6 +146,13 @@ check-purity:
 	@echo "✓ pure kernel dependency tree is clean"
 	cargo deny check bans
 
+# EPIC-13 convention guard: every function hangs off a type. Runs the guard's
+# own tests, then the guard in --strict mode (test helpers count too).
+GUARD_DIR := .claude/skills/domain-kernel/scripts
+no-free-fns:
+	python3 -m unittest discover -s $(GUARD_DIR) -p 'test_check_no_free_fns.py'
+	python3 $(GUARD_DIR)/check_no_free_fns.py --strict crates/hymn-kernel crates/hymn-render
+
 # Mirror the CI `render-integration` job's end-to-end proof. Missing lilypond =
 # skip with a warning so ayce works without it; a real failure still fails.
 render-corpus:
@@ -185,5 +193,5 @@ docs: create_docs
 # (e.g. `make test`) stay lenient.
 ayce: export RUSTFLAGS := -Dwarnings
 ayce: export CARGO_INCREMENTAL := 0
-ayce: fmt actionlint build_test test-kernel check-features check-purity clippy render-corpus create_docs
+ayce: fmt actionlint build_test test-kernel check-features check-purity no-free-fns clippy render-corpus create_docs
 	@echo "✓ ayce: all checks passed"

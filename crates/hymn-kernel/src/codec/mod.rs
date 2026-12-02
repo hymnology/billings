@@ -9,12 +9,14 @@
 //!   [`CodecError`] owns the seam;
 //! - `default = []` survives — this whole module is behind `codec-yaml`.
 //!
-//! serde derives live only on the [`form`] schema structs, never on the domain
+//! serde derives live only on the `form` schema structs, never on the domain
 //! aggregates, so the kernel stays independent of its own authoring format.
 
 pub(crate) mod form;
 pub(crate) mod tokens;
 pub mod yaml;
+
+pub use yaml::Yaml;
 
 use core::fmt;
 

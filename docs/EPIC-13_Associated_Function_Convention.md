@@ -56,20 +56,23 @@ must *not* make a passing test fail.
 
 ## Status
 
+**Done 2026-11-30.** All phases complete; `make no-free-fns` reports 0 in
+code and 0 in tests.
+
 | Component | Target host | Status |
 |---|---|---|
-| `codec/tokens.rs` (token parse/display) | `Token` codec namespace (feature-gated) | Planned |
-| `codec/yaml.rs` (document parse/emit) | `Yaml` codec namespace | Planned |
-| `codec/form.rs` (serde-form converters) | `impl From`/methods on `*Form` types | Planned |
-| `engrave/*` serializers | `Lily` engrave namespace | Planned |
-| `hymn/validate.rs`, `text/scan.rs` | methods on `Hymn` / `HymnText` | Planned |
-| `classify/{texture,matching}.rs` | methods on texture / tune types | Planned |
-| `hymn/{compat,alignment,mod}.rs` | methods on the pairing aggregate | Planned |
-| `hymnal/{mod,indices}.rs` (compose/index) | methods on `HymnalPlan` / `Hymnal` | Planned |
-| `tune/fixtures.rs`, `text/fixtures.rs` | associated ctors on `Tune` / `HymnText` | Planned |
-| private helpers (`gcd64`, `fnv1a`, …) | nested / assoc const fns | Planned |
-| `hymn-render` (`diag.rs`, `lib.rs`) | methods on `Diagnostic` / render types | Planned |
-| convention-guard (lint or check script) | `.claude/skills` or CI | Planned |
+| `codec/tokens.rs` (token parse/display) | `Token` codec namespace (feature-gated) | ✅ Done (Phase 1) |
+| `codec/yaml.rs` (document parse/emit) | `Yaml` codec namespace | ✅ Done (Phase 2) |
+| `codec/form.rs` (serde-form converters) | `to_domain`/`from_domain` on `*Form` types | ✅ Done (Phase 2) |
+| `engrave/*` serializers | `Lily` engrave namespace | ✅ Done (Phase 3) |
+| `hymn/validate.rs`, `text/scan.rs` | methods on `Hymn` / `HymnText` | ✅ Done (Phase 4) |
+| `classify/{texture,matching}.rs` | methods on texture / tune types | ✅ Done (Phase 4) |
+| `hymn/{compat,alignment,mod}.rs` | methods on the pairing aggregate | ✅ Done (Phase 4) |
+| `hymnal/{mod,indices}.rs` (compose/index) | methods on `HymnalPlan` / `Hymnal` | ✅ Done (Phase 4) |
+| `tune/fixtures.rs`, `text/fixtures.rs` | associated ctors on `Tune` / `HymnText` | ✅ Done (Phase 6) |
+| private helpers (`gcd64`, `fnv1a`, …) | nested / assoc const fns | ✅ Done (Phase 5–6) |
+| `hymn-render` (`diag.rs`, `lib.rs`) | methods on `Diagnostic` / render types | ✅ Done (Phase 5) |
+| convention-guard (lint or check script) | `.claude/skills` or CI | ✅ Enforcing, `--strict` (Phase 6) |
 
 ---
 
@@ -270,64 +273,107 @@ subsystem to clean and watch the count fall to zero.
 
 ### Phase 0 — Guard & baseline
 
-- [ ] **0a.** Add `check_no_free_fns.py` (report-only): prints every module-level
+- [x] **0a.** Add `check_no_free_fns.py` (report-only): prints every module-level
   `fn` outside `impl`/`#[cfg(test)]`, with a current baseline count (~90). Target:
   `.claude/skills/domain-kernel/scripts/check_no_free_fns.py`.
-- [ ] **0b.** Confirm `cargo test --all-features` and the render goldens are green
+  *Done:* tests in `test_check_no_free_fns.py` (15). Real baseline is **142**
+  in code + **32** helpers in test code (the ~90 estimate missed examples,
+  `classify/identity.rs`, `classify/code.rs`, `text/meter.rs`, …). Test-code
+  helpers are in scope too (owner's global rule: "test modules follow the same
+  rule"); Phase 6 flips the guard to `--strict`.
+- [x] **0b.** Confirm `cargo test --all-features` and the render goldens are green
   at HEAD — this is the frozen reference the refactor must not disturb.
 
 ### Phase 1 — Token codec (`codec/tokens.rs`)
 
-- [ ] **1.** Introduce `pub struct Token;`; move the 10 `parse_*`/`display_*` and 3
+- [x] **1.** Introduce `pub struct Token;`; move the 10 `parse_*`/`display_*` and 3
   private helpers into `impl Token`. Update call sites in `codec/form.rs`.
-- [ ] **2.** Tests unchanged; `mod tests` in `tokens.rs` re-points to `Token::*`.
-  Assert round-trips still hold.
+- [x] **2.** Tests unchanged; `mod tests` in `tokens.rs` re-points to `Token::*`.
+  Assert round-trips still hold. *Done:* the one test helper
+  (`pitch_roundtrips`) is inlined into its only test. Guard: 142 → 129 code,
+  32 → 31 test.
 
 ### Phase 2 — Document codec (`codec/yaml.rs`, `codec/form.rs`)
 
-- [ ] **3.** `pub struct Yaml;`; move the 10 document `*_from_str`/`*_to_string`
+- [x] **3.** `pub struct Yaml;`; move the 10 document `*_from_str`/`*_to_string`
   and the private `parse_form`/`emit`/extension-key helpers into `impl Yaml`.
-- [ ] **4.** Convert `codec/form.rs` converters to `From`/`TryFrom` impls (or
+- [x] **4.** Convert `codec/form.rs` converters to `From`/`TryFrom` impls (or
   `*Form` methods where the pair is not total). Update `Yaml` to call them.
-- [ ] **5.** `tests/corpus_roundtrip.rs` updates `yaml::` → `Yaml::`; assertions
+- [x] **5.** `tests/corpus_roundtrip.rs` updates `yaml::` → `Yaml::`; assertions
   unchanged.
+  *Done:* every `*Form` got `to_domain(&self)` / `from_domain(&T)` methods
+  (not `TryFrom`/`From`: that would add trait impls to public domain types
+  naming crate-private form types). The year, public-domain-basis and
+  lyric-line grammars moved into `Token`. `Yaml` is re-exported as
+  `codec::Yaml`; callers in `hymn-render` (lib, example, tests) updated. The
+  `arb_tune` proptest helper moved onto a test-only `Gen` type. Guard:
+  129 → 83 code, 31 → 30 test.
 
 ### Phase 3 — Engrave (`engrave/*`)
 
-- [ ] **6.** `pub struct Lily;`; move `pitchname`, `escape`, `header`, `lyrics`,
+- [x] **6.** `pub struct Lily;`; move `pitchname`, `escape`, `header`, `lyrics`,
   `score`, `book`, and `engrave/mod.rs::engrave`/`book` into `impl Lily`
   (private helpers as private assoc. fns).
-- [ ] **7.** Golden LilyPond output byte-identical (`cargo test -p hymn-kernel`
+- [x] **7.** Golden LilyPond output byte-identical (`cargo test -p hymn-kernel`
   engrave goldens + `hymn-render` integration).
+  *Done:* `Lily` is declared in `engrave/mod.rs`; each submodule keeps its
+  functions in its own `impl Lily` block, at the same visibility as before.
+  `engrave::book` and `engrave::engrave` are now `Lily::book` /
+  `Lily::engrave`. Goldens unchanged. Guard: 83 → 59 code.
 
 ### Phase 4 — Kernel domain operations
 
-- [ ] **8.** `Hymn::validate`, `HymnText::scan`, `Hymn::pair` (assoc. ctor),
+- [x] **8.** `Hymn::validate`, `HymnText::scan`, `Hymn::pair` (assoc. ctor),
   `Alignment::of`, `align_with_overrides` → method.
-- [ ] **9.** `TextTexture::fits`/`fit_kind`, `match_tune` → assoc.,
+- [x] **9.** `TextTexture::fits`/`fit_kind`, `match_tune` → assoc.,
   `refrain_counts`/`meter_fit` → methods.
-- [ ] **10.** `Hymnal::compose` (assoc. ctor); `hymnal/indices.rs` builders →
+- [x] **10.** `Hymnal::compose` (assoc. ctor); `hymnal/indices.rs` builders →
   assoc. fns on the index/`Hymnal` types.
+  *Done:* `hymn.validate()`, `text.scan()`, `Hymn::pair(…)`,
+  `Alignment::of` / `Alignment::of_with_overrides`, `text.refrain_counts()`,
+  `meter.fit(refrain, capacity)` (was `meter_fit`), `texture.fits(&tune)` /
+  `fit_kind`, `Match::rank` (was `match_tune`), `Hymnal::compose`. Private
+  helpers went onto the same types (`Hymn::rights_coherent`,
+  `Alignment::align_stanza`, `Indices::sort_key`, …). Doc links updated.
+  Guard: 59 → 37 code.
 
 ### Phase 5 — `hymn-render`
 
-- [ ] **11.** `diag.rs::parse` → `Diagnostic::parse` (or `Diagnostics::parse`);
+- [x] **11.** `diag.rs::parse` → `Diagnostic::parse` (or `Diagnostics::parse`);
   `severity_of`/`parse_line` → private assoc. fns.
-- [ ] **12.** `lib.rs::cache_key`/`requested_formats`/`collect_artifacts` →
+- [x] **12.** `lib.rs::cache_key`/`requested_formats`/`collect_artifacts` →
   methods/assoc. fns on the render request/result types.
+  *Done:* `Diagnostic::parse` / `Diagnostic::parse_line`, `Severity::of`;
+  `req.cache_key(src, version)` (was `cache_key(src, req, version)`),
+  `formats.list()`, `Artifact::collect`, `LilyVersionFound::pinned()`, and a
+  private `Fnv1a` type for `hash` / `hex` (Phase 6's `fnv1a`/`hash_hex` item,
+  done here). The `render_corpus` example's helpers moved onto `SeedCorpus`;
+  the integration tests' helpers onto `Fixture`. `hymn-render` now has no free
+  functions. Guard: 37 → 24 code, 30 → 28 test.
 
 ### Phase 6 — Private helpers & guard flip
 
-- [ ] **13.** `gcd64` → assoc. `const fn` on the duration/ratio type; `fnv1a` /
+- [x] **13.** `gcd64` → assoc. `const fn` on the duration/ratio type; `fnv1a` /
   `hash_hex` → assoc. on a cache-key type; `common_prefix_len` → nested fn inside
   its caller or generic assoc. fn.
-- [ ] **14.** Flip `check_no_free_fns.py` to **enforcing** (exit non-zero on any
+- [x] **14.** Flip `check_no_free_fns.py` to **enforcing** (exit non-zero on any
   finding); wire into `Verification` + CI. Baseline count must be **0**.
+  *Done:* fixtures are now `HymnText::amazing_grace()`, `Tune::azmon()`,
+  `Arrangement::azmon_satb()`, … (builders on private `Notes` / `Words`);
+  `Dur::gcd64`, `MeterSignature::of`, `MeterAlias::from_token`,
+  `HymnClass::{join,parse}_dotted`, `TextKey::fold_*`, and private
+  `Melody::{lyric_pitches,final_note}` in `classify/identity.rs`. The
+  `hymn_text_tour` example's helpers are on `Tour`. Every test-module helper
+  is on a test-only `Fixture` type (`#[test]` fns stay free — the harness
+  needs them). New `make no-free-fns` runs the guard's tests and then the
+  guard with `--strict`; it is part of `make purity` and `make ayce`, and CI
+  runs it in a new `conventions` job. Count: **0** in code, **0** in tests.
 
 ### Phase 7 — Docs
 
-- [ ] **15.** Add this EPIC's row to `docs/ROADMAP.md`; note the convention +
+- [x] **15.** Add this EPIC's row to `docs/ROADMAP.md`; note the convention +
   guard in `docs/TECHNICAL_DEBT.md` (close the item this EPIC pays down).
+  *Done:* ROADMAP row + spine note; TECHNICAL_DEBT closing note; BACKLOG row.
 
 ---
 
@@ -400,7 +446,7 @@ cargo test --doc --all-features
 
 # purity + no-free-fn guard both clean
 python3 .claude/skills/domain-kernel/scripts/check_purity.py crates/hymn-kernel
-python3 .claude/skills/domain-kernel/scripts/check_no_free_fns.py crates/hymn-kernel crates/hymn-render
+make no-free-fns   # guard tests + check_no_free_fns.py --strict on both crates
 
 # lints clean, default graph still format-free
 cargo clippy --all-targets --all-features -- -D warnings

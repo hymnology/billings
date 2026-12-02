@@ -22,13 +22,13 @@ pub use crate::common::{Credit, CreditRole, PdBasis, Rights, SourceRef, YearRang
 use crate::common::{Slug, SlugError};
 
 /// A human-meaningful, validated slug identifying a [`HymnText`],
-/// e.g. `while-shepherds-watched`. See [`Slug`](crate::common::Slug) for the
+/// e.g. `while-shepherds-watched`. See [`Slug`] for the
 /// grammar.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
 pub struct TextId(Slug);
 
 /// Why a candidate string is not a valid [`TextId`] slug. Alias of
-/// [`SlugError`](crate::common::SlugError).
+/// [`SlugError`].
 pub type TextIdError = SlugError;
 
 impl TextId {
@@ -355,7 +355,7 @@ mod tests {
 
     #[test]
     fn amazing_grace_is_a_four_line_cm_stanza() {
-        let ag = fixtures::amazing_grace();
+        let ag = HymnText::amazing_grace();
         assert_eq!(ag.stanzas.len(), 1);
         assert_eq!(ag.stanzas[0].lines.len(), 4);
         assert_eq!(ag.meter, "CM".parse().unwrap());
@@ -363,7 +363,7 @@ mod tests {
 
     #[test]
     fn amazing_grace_line_syllable_counts_are_8_6_8_6() {
-        let ag = fixtures::amazing_grace();
+        let ag = HymnText::amazing_grace();
         let counts: Vec<usize> = ag.stanzas[0]
             .lines
             .iter()
@@ -374,7 +374,7 @@ mod tests {
 
     #[test]
     fn amazing_grace_first_line_reads_as_incipit() {
-        let ag = fixtures::amazing_grace();
+        let ag = HymnText::amazing_grace();
         assert_eq!(ag.stanzas[0].lines[0].text(), ag.incipit);
     }
 
@@ -402,7 +402,7 @@ mod tests {
 
     #[test]
     fn credit_displays_name_with_years() {
-        let ag = fixtures::amazing_grace();
+        let ag = HymnText::amazing_grace();
         let newton = ag.attribution.authors().next().unwrap();
         assert_eq!(newton.to_string(), "John Newton (1725\u{2013}1807)");
     }

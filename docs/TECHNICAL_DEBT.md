@@ -21,11 +21,17 @@ code-comment debt to seed. Note the review above predates EPIC-02–06, 09 and 1
 The `CLAUDE.md` no-free-functions rule is tracked as its own refactor EPIC
 ([EPIC-13](EPIC-13_Associated_Function_Convention.md)), not duplicated here.
 
+**2026-11-30:** EPIC-13 is **done** — 142 module-level functions (plus 32
+test helpers) now hang off types, and `make no-free-fns` (guard tests +
+`check_no_free_fns.py --strict`) enforces the rule in `make purity`,
+`make ayce`, and the CI `conventions` job. Closed; nothing to track here.
+The same pass also fixed 8 pre-existing `cargo doc -D warnings` link errors.
+
 ## Tracked debt
 <!-- Human-authored and code-comment-sourced items. -->
 
 - [ ] **EPIC-01 Phase 1c — refrain-metre scanning.** The structural `Refrain`
-  type exists on `HymnText`, but `scan()` never inspects it and
+  type exists on `HymnText`, but `HymnText::scan` never inspects it and
   `MeterSignature.refrain` / "with refrain" parse·display·scan paths are not
   built. Intentional deferral, not a defect.
   (Source: [EPIC-01 Status note](EPIC-01_Hymn_Text_Domain.md); `crates/hymn-kernel/src/text/scan.rs`.)

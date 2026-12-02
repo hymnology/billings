@@ -29,12 +29,6 @@ pub mod diag;
 
 pub use diag::{Diagnostic, Severity};
 
-/// The version string the kernel emits into every `\version` line — the floor a
-/// LilyPond binary must meet to render kernel output.
-fn pinned_version() -> &'static str {
-    hymn_kernel::engrave::EngraveOptions::default().version
-}
-
 // ---------------------------------------------------------------------------
 // Version
 // ---------------------------------------------------------------------------
@@ -53,6 +47,12 @@ pub struct LilyVersionFound {
 }
 
 impl LilyVersionFound {
+    /// The version string the kernel emits into every `\version` line — the
+    /// floor a LilyPond binary must meet to render kernel output.
+    fn pinned() -> &'static str {
+        hymn_kernel::engrave::EngraveOptions::default().version
+    }
+
     /// Parse the first `X.Y[.Z]` token following `"LilyPond"` in `--version`
     /// output.
     pub fn parse(version_output: &str) -> Option<LilyVersionFound> {
@@ -177,6 +177,22 @@ impl Lilypond {
 pub struct Formats(u8);
 
 impl Formats {
+    /// The formats requested, in a fixed order: PDF, SVG, PNG, MIDI.
+    fn list(self) -> Vec<Format> {
+        let mut out = Vec::new();
+        for (flag, format) in [
+            (Formats::PDF, Format::Pdf),
+            (Formats::SVG, Format::Svg),
+            (Formats::PNG, Format::Png),
+            (Formats::MIDI, Format::Midi),
+        ] {
+            if self.contains(flag) {
+                out.push(format);
+            }
+        }
+        out
+    }
+
     /// Portable Document Format.
     pub const PDF: Formats = Formats(1);
     /// Scalable Vector Graphics.
@@ -315,55 +331,28 @@ impl From<std::io::Error> for RenderError {
 // Hashing (FNV-1a, dependency-free and stable across platforms/versions)
 // ---------------------------------------------------------------------------
 
-fn fnv1a(bytes: &[u8]) -> u64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325u64;
-    for &b in bytes {
-        hash ^= u64::from(b);
-        hash = hash.wrapping_mul(0x1000_0000_01b3);
+impl RenderRequest {
+    /// The cache key: a hash over (source, formats, dpi, lilypond version). Public
+    /// so callers and tests can reason about cache identity.
+    pub fn cache_key(
+        &self,
+        source: &hymn_kernel::engrave::LilySource,
+        version: &LilyVersionFound,
+    ) -> String {
+        let mut buf = Vec::new();
+        buf.extend_from_slice(source.as_str().as_bytes());
+        buf.push(0);
+        buf.push(self.formats.0);
+        buf.extend_from_slice(&self.resolution_dpi.unwrap_or(0).to_le_bytes());
+        buf.push(0);
+        buf.extend_from_slice(version.raw.as_bytes());
+        Fnv1a::hex(&buf)
     }
-    hash
-}
-
-fn hash_hex(bytes: &[u8]) -> String {
-    format!("{:016x}", fnv1a(bytes))
-}
-
-/// The cache key: a hash over (source, formats, dpi, lilypond version). Public
-/// so callers and tests can reason about cache identity.
-pub fn cache_key(
-    source: &hymn_kernel::engrave::LilySource,
-    req: &RenderRequest,
-    version: &LilyVersionFound,
-) -> String {
-    let mut buf = Vec::new();
-    buf.extend_from_slice(source.as_str().as_bytes());
-    buf.push(0);
-    buf.push(req.formats.0);
-    buf.extend_from_slice(&req.resolution_dpi.unwrap_or(0).to_le_bytes());
-    buf.push(0);
-    buf.extend_from_slice(version.raw.as_bytes());
-    hash_hex(&buf)
 }
 
 // ---------------------------------------------------------------------------
 // Render
 // ---------------------------------------------------------------------------
-
-/// The formats requested, as a `(Format, is-vector-for-lilypond)` list.
-fn requested_formats(formats: Formats) -> Vec<Format> {
-    let mut out = Vec::new();
-    for (flag, format) in [
-        (Formats::PDF, Format::Pdf),
-        (Formats::SVG, Format::Svg),
-        (Formats::PNG, Format::Png),
-        (Formats::MIDI, Format::Midi),
-    ] {
-        if formats.contains(flag) {
-            out.push(format);
-        }
-    }
-    out
-}
 
 impl Lilypond {
     /// Render `src` to the requested formats. Pure inputs, impure effects: temp
@@ -374,15 +363,15 @@ impl Lilypond {
         src: &hymn_kernel::engrave::LilySource,
         req: &RenderRequest,
     ) -> Result<Rendered, RenderError> {
-        if !self.version.satisfies(pinned_version()) {
+        if !self.version.satisfies(LilyVersionFound::pinned()) {
             return Err(RenderError::VersionMismatch {
-                pinned: pinned_version().to_owned(),
+                pinned: LilyVersionFound::pinned().to_owned(),
                 found: self.version.raw.clone(),
             });
         }
-        let formats = requested_formats(req.formats);
+        let formats = req.formats.list();
         std::fs::create_dir_all(&req.out_dir)?;
-        let key = cache_key(src, req, &self.version);
+        let key = req.cache_key(src, &self.version);
 
         // Cache hit: copy the stored artifacts into the caller's out_dir.
         if let Some(cache_dir) = &req.cache
@@ -460,13 +449,13 @@ impl Lilypond {
                 let raw_stderr = String::from_utf8_lossy(&output.stderr).into_owned();
                 let _ = std::fs::remove_dir_all(&work);
                 return Err(RenderError::Compile {
-                    diagnostics: diag::parse(&raw_stderr),
+                    diagnostics: Diagnostic::parse(&raw_stderr),
                     raw_stderr,
                 });
             }
         }
 
-        let artifacts = collect_artifacts(&req.out_dir, &req.basename, formats)?;
+        let artifacts = Artifact::collect(&req.out_dir, &req.basename, formats)?;
         let _ = std::fs::remove_dir_all(&work);
         Ok(artifacts)
     }
@@ -496,7 +485,7 @@ impl Lilypond {
             artifacts.push(Artifact {
                 path: dest,
                 format,
-                hash: hash_hex(&bytes),
+                hash: Fnv1a::hex(&bytes),
             });
         }
         Ok(Some(artifacts))
@@ -518,41 +507,94 @@ impl Lilypond {
     }
 }
 
-/// Collect the expected artifact files LilyPond wrote for `basename`, hashing
-/// each. A missing single-page vector file falls back to the `-1` page suffix.
-fn collect_artifacts(
-    out_dir: &Path,
-    basename: &str,
-    formats: &[Format],
-) -> Result<Vec<Artifact>, RenderError> {
-    let mut artifacts = Vec::new();
-    for &format in formats {
-        let ext = format.extension();
-        let primary = out_dir.join(format!("{basename}.{ext}"));
-        let path = if primary.exists() {
-            primary
-        } else {
-            // LilyPond writes <base>-1.svg/png for the first page in some setups.
-            let paged = out_dir.join(format!("{basename}-1.{ext}"));
-            if paged.exists() {
-                paged
-            } else {
-                continue; // format not produced (e.g. no \midi block) — skip
-            }
-        };
-        let bytes = std::fs::read(&path)?;
-        artifacts.push(Artifact {
-            path,
-            format,
-            hash: hash_hex(&bytes),
-        });
+/// FNV-1a hashing: dependency-free and stable across platforms and versions.
+struct Fnv1a;
+
+impl Fnv1a {
+    fn hash(bytes: &[u8]) -> u64 {
+        let mut hash = 0xcbf2_9ce4_8422_2325u64;
+        for &b in bytes {
+            hash ^= u64::from(b);
+            hash = hash.wrapping_mul(0x1000_0000_01b3);
+        }
+        hash
     }
-    Ok(artifacts)
+
+    fn hex(bytes: &[u8]) -> String {
+        format!("{:016x}", Self::hash(bytes))
+    }
+}
+
+impl Artifact {
+    /// Collect the expected artifact files LilyPond wrote for `basename`, hashing
+    /// each. A missing single-page vector file falls back to the `-1` page suffix.
+    fn collect(
+        out_dir: &Path,
+        basename: &str,
+        formats: &[Format],
+    ) -> Result<Vec<Artifact>, RenderError> {
+        let mut artifacts = Vec::new();
+        for &format in formats {
+            let ext = format.extension();
+            let primary = out_dir.join(format!("{basename}.{ext}"));
+            let path = if primary.exists() {
+                primary
+            } else {
+                // LilyPond writes <base>-1.svg/png for the first page in some setups.
+                let paged = out_dir.join(format!("{basename}-1.{ext}"));
+                if paged.exists() {
+                    paged
+                } else {
+                    continue; // format not produced (e.g. no \midi block) — skip
+                }
+            };
+            let bytes = std::fs::read(&path)?;
+            artifacts.push(Artifact {
+                path,
+                format,
+                hash: Fnv1a::hex(&bytes),
+            });
+        }
+        Ok(artifacts)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Shared builders for these tests.
+    struct Fixture;
+
+    impl Fixture {
+        fn sample_source() -> hymn_kernel::engrave::LilySource {
+            use hymn_kernel::engrave::{EngraveOptions, Lily};
+            use hymn_kernel::hymn::{Hymn, PairingPolicy};
+            // Build a minimal hymn from the codec seed so we don't reach into
+            // kernel-private test fixtures.
+            let text = hymn_kernel::codec::Yaml::text_from_str(
+                "id: x\nincipit: X\nlanguage: en\nmeter: \"1\"\nstanzas:\n- - A\nrights: { public-domain: pre-1900 }\n",
+            )
+            .unwrap();
+            let tune = hymn_kernel::codec::Yaml::tune_from_str(
+                "id: t\nname: T\nmelody:\n- - { pitch: C4, dur: \"4\" }\nrights: { public-domain: pre-1900 }\n",
+            )
+            .unwrap();
+            let arr = hymn_kernel::codec::Yaml::arrangement_from_str(
+                "id: a\ntune: t\nkey: C major\ntime: 4/4\nvoices:\n  soprano:\n  - - { pitch: C4, dur: \"4\" }\nrights: { public-domain: pre-1900 }\n",
+            )
+            .unwrap();
+            let hymn = Hymn::pair(
+                hymn_kernel::hymn::HymnId::new("x").unwrap(),
+                text,
+                tune,
+                arr,
+                PairingPolicy::Strict,
+            )
+            .unwrap();
+            Lily::engrave(&hymn, &EngraveOptions::default())
+        }
+    }
 
     // --- pure tests: always run, no binary needed ---
 
@@ -594,7 +636,7 @@ mod tests {
         assert!(!f.contains(Formats::SVG));
         assert!(Formats(0).is_empty());
         assert_eq!(
-            requested_formats(Formats::PDF | Formats::SVG | Formats::MIDI),
+            (Formats::PDF | Formats::SVG | Formats::MIDI).list(),
             vec![Format::Pdf, Format::Svg, Format::Midi]
         );
     }
@@ -604,7 +646,7 @@ mod tests {
         use hymn_kernel::engrave::LilySource;
         let version = LilyVersionFound::parse("LilyPond 2.24.0").unwrap();
         // LilySource has no public constructor; go through engrave via a hymn.
-        let src = sample_source();
+        let src = Fixture::sample_source();
         let req = |formats| RenderRequest {
             formats,
             out_dir: "out".into(),
@@ -612,40 +654,12 @@ mod tests {
             cache: None,
             resolution_dpi: None,
         };
-        let k1 = cache_key(&src, &req(Formats::PDF), &version);
-        let k2 = cache_key(&src, &req(Formats::PDF), &version);
-        let k3 = cache_key(&src, &req(Formats::PDF | Formats::SVG), &version);
+        let k1 = req(Formats::PDF).cache_key(&src, &version);
+        let k2 = req(Formats::PDF).cache_key(&src, &version);
+        let k3 = req(Formats::PDF | Formats::SVG).cache_key(&src, &version);
         assert_eq!(k1, k2, "same inputs -> same key");
         assert_ne!(k1, k3, "different formats -> different key");
         // sanity: the source really is a LilySource
         let _: &LilySource = &src;
-    }
-
-    fn sample_source() -> hymn_kernel::engrave::LilySource {
-        use hymn_kernel::engrave::{EngraveOptions, engrave};
-        use hymn_kernel::hymn::{PairingPolicy, pair};
-        // Build a minimal hymn from the codec seed so we don't reach into
-        // kernel-private test fixtures.
-        let text = hymn_kernel::codec::yaml::text_from_str(
-            "id: x\nincipit: X\nlanguage: en\nmeter: \"1\"\nstanzas:\n- - A\nrights: { public-domain: pre-1900 }\n",
-        )
-        .unwrap();
-        let tune = hymn_kernel::codec::yaml::tune_from_str(
-            "id: t\nname: T\nmelody:\n- - { pitch: C4, dur: \"4\" }\nrights: { public-domain: pre-1900 }\n",
-        )
-        .unwrap();
-        let arr = hymn_kernel::codec::yaml::arrangement_from_str(
-            "id: a\ntune: t\nkey: C major\ntime: 4/4\nvoices:\n  soprano:\n  - - { pitch: C4, dur: \"4\" }\nrights: { public-domain: pre-1900 }\n",
-        )
-        .unwrap();
-        let hymn = pair(
-            hymn_kernel::hymn::HymnId::new("x").unwrap(),
-            text,
-            tune,
-            arr,
-            PairingPolicy::Strict,
-        )
-        .unwrap();
-        engrave(&hymn, &EngraveOptions::default())
     }
 }

@@ -48,75 +48,6 @@ pub struct Indices {
     pub scriptural: Vec<IndexRow>,
 }
 
-/// Sort key: lowercased, with one leading article dropped.
-fn sort_key(label: &str) -> String {
-    let lower = label.to_lowercase();
-    let mut words: Vec<&str> = lower.split_whitespace().collect();
-    if matches!(words.first().copied(), Some("the") | Some("a") | Some("an")) {
-        words.remove(0);
-    }
-    words.join(" ")
-}
-
-/// Group `(label, number)` pairs into sorted, de-duplicated index rows.
-fn build_rows(mut pairs: Vec<(String, HymnNumber)>) -> Vec<IndexRow> {
-    pairs.sort_by(|a, b| {
-        sort_key(&a.0)
-            .cmp(&sort_key(&b.0))
-            .then_with(|| a.0.cmp(&b.0))
-            .then_with(|| a.1.cmp(&b.1))
-    });
-    let mut rows: Vec<IndexRow> = Vec::new();
-    for (label, number) in pairs {
-        match rows.last_mut() {
-            Some(last) if last.label == label => {
-                if !last.numbers.contains(&number) {
-                    last.numbers.push(number);
-                }
-            }
-            _ => rows.push(IndexRow {
-                label,
-                numbers: vec![number],
-            }),
-        }
-    }
-    rows
-}
-
-/// Sort key for a meter: measured meters alphabetically, `Irregular` last.
-fn meter_sort_key(meter: &Meter) -> (u8, String) {
-    match meter {
-        Meter::Irregular => (1, String::new()),
-        Meter::Measured(_) => (0, meter.to_string()),
-    }
-}
-
-/// Parse `"2:8-14"` → `(2, 8)`, `"23"` → `(23, 0)`.
-fn parse_reference(verses: &str) -> (u32, u32) {
-    let (chapter, rest) = match verses.split_once(':') {
-        Some((c, r)) => (c, Some(r)),
-        None => (verses, None),
-    };
-    let leading = |s: &str| -> u32 {
-        s.trim()
-            .chars()
-            .take_while(char::is_ascii_digit)
-            .collect::<String>()
-            .parse()
-            .unwrap_or(0)
-    };
-    (leading(chapter), rest.map(leading).unwrap_or(0))
-}
-
-fn scripture_key(s: &ScriptureRef) -> (usize, u32, u32) {
-    let book = BOOK_ORDER
-        .iter()
-        .position(|b| b.eq_ignore_ascii_case(s.book.trim()))
-        .unwrap_or(BOOK_ORDER.len());
-    let (chapter, verse) = parse_reference(&s.verses);
-    (book, chapter, verse)
-}
-
 impl Indices {
     /// Build every index from the composed sections.
     pub fn build(sections: &[Section], xref: XrefPolicy) -> Indices {
@@ -135,7 +66,7 @@ impl Indices {
         }
 
         // Tune names, honoring the cross-reference policy.
-        let mut tune_name = build_rows(
+        let mut tune_name = Self::build_rows(
             entries
                 .iter()
                 .map(|e| (e.hymn.tune().name.to_string(), e.number))
@@ -157,12 +88,12 @@ impl Indices {
                 None => groups.push((meter, vec![(tune, e.number)])),
             }
         }
-        groups.sort_by_key(|(m, _)| meter_sort_key(m));
+        groups.sort_by_key(|(m, _)| Self::meter_sort_key(m));
         let metrical = groups
             .into_iter()
             .map(|(m, tunes)| MetricalRow {
                 meter: m.to_string(),
-                tunes: build_rows(tunes),
+                tunes: Self::build_rows(tunes),
             })
             .collect();
 
@@ -196,8 +127,8 @@ impl Indices {
 
         // Scriptural: canonical book → chapter → verse, not string order.
         scriptural_pairs.sort_by(|a, b| {
-            scripture_key(&a.0)
-                .cmp(&scripture_key(&b.0))
+            Self::scripture_key(&a.0)
+                .cmp(&Self::scripture_key(&b.0))
                 .then_with(|| a.1.cmp(&b.1))
         });
         let mut scriptural: Vec<IndexRow> = Vec::new();
@@ -217,12 +148,12 @@ impl Indices {
         }
 
         Indices {
-            first_line: build_rows(first_line),
+            first_line: Self::build_rows(first_line),
             tune_name,
             metrical,
-            authors: build_rows(authors),
-            composers: build_rows(composers),
-            topical: build_rows(topical),
+            authors: Self::build_rows(authors),
+            composers: Self::build_rows(composers),
+            topical: Self::build_rows(topical),
             scriptural,
         }
     }
@@ -298,70 +229,147 @@ const BOOK_ORDER: [&str; 66] = [
     "Revelation",
 ];
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::hymn::{Hymn, HymnId, PairingPolicy, pair};
-    use crate::hymnal::{HymnalPlan, NumberingPlan, SectionPlan, compose};
-    use crate::text::fixtures as texts;
-    use crate::tune::fixtures as tunes;
-
-    fn ag(id: &str) -> Hymn {
-        pair(
-            HymnId::new(id).unwrap(),
-            texts::amazing_grace(),
-            tunes::azmon(),
-            tunes::azmon_satb(),
-            PairingPolicy::Strict,
-        )
-        .unwrap()
+impl Indices {
+    /// Sort key: lowercased, with one leading article dropped.
+    fn sort_key(label: &str) -> String {
+        let lower = label.to_lowercase();
+        let mut words: Vec<&str> = lower.split_whitespace().collect();
+        if matches!(words.first().copied(), Some("the") | Some("a") | Some("an")) {
+            words.remove(0);
+        }
+        words.join(" ")
     }
 
-    fn ws(id: &str) -> Hymn {
-        pair(
-            HymnId::new(id).unwrap(),
-            texts::while_shepherds_watched(),
-            tunes::winchester_old(),
-            tunes::winchester_old_unison(),
-            PairingPolicy::Strict,
-        )
-        .unwrap()
+    /// Group `(label, number)` pairs into sorted, de-duplicated index rows.
+    fn build_rows(mut pairs: Vec<(String, HymnNumber)>) -> Vec<IndexRow> {
+        pairs.sort_by(|a, b| {
+            Self::sort_key(&a.0)
+                .cmp(&Self::sort_key(&b.0))
+                .then_with(|| a.0.cmp(&b.0))
+                .then_with(|| a.1.cmp(&b.1))
+        });
+        let mut rows: Vec<IndexRow> = Vec::new();
+        for (label, number) in pairs {
+            match rows.last_mut() {
+                Some(last) if last.label == label => {
+                    if !last.numbers.contains(&number) {
+                        last.numbers.push(number);
+                    }
+                }
+                _ => rows.push(IndexRow {
+                    label,
+                    numbers: vec![number],
+                }),
+            }
+        }
+        rows
     }
 
-    fn plan(xref: XrefPolicy, hymns: &[&str]) -> HymnalPlan {
-        HymnalPlan {
-            title: "Test".to_owned(),
-            sections: vec![SectionPlan {
-                name: "All".to_owned(),
-                hymns: hymns.iter().map(|h| HymnId::new(h).unwrap()).collect(),
-            }],
-            numbering: NumberingPlan::Sequential { start: 1 },
-            cross_reference: xref,
+    /// Sort key for a meter: measured meters alphabetically, `Irregular` last.
+    fn meter_sort_key(meter: &Meter) -> (u8, String) {
+        match meter {
+            Meter::Irregular => (1, String::new()),
+            Meter::Measured(_) => (0, meter.to_string()),
         }
     }
 
-    fn book_two() -> crate::hymnal::Hymnal {
-        compose(
-            &plan(XrefPolicy::Omit, &["ag", "ws"]),
-            vec![ag("ag"), ws("ws")],
-        )
-        .unwrap()
+    /// Parse `"2:8-14"` → `(2, 8)`, `"23"` → `(23, 0)`.
+    fn parse_reference(verses: &str) -> (u32, u32) {
+        let (chapter, rest) = match verses.split_once(':') {
+            Some((c, r)) => (c, Some(r)),
+            None => (verses, None),
+        };
+        let leading = |s: &str| -> u32 {
+            s.trim()
+                .chars()
+                .take_while(char::is_ascii_digit)
+                .collect::<String>()
+                .parse()
+                .unwrap_or(0)
+        };
+        (leading(chapter), rest.map(leading).unwrap_or(0))
+    }
+
+    fn scripture_key(s: &ScriptureRef) -> (usize, u32, u32) {
+        let book = BOOK_ORDER
+            .iter()
+            .position(|b| b.eq_ignore_ascii_case(s.book.trim()))
+            .unwrap_or(BOOK_ORDER.len());
+        let (chapter, verse) = Self::parse_reference(&s.verses);
+        (book, chapter, verse)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hymn::{Hymn, HymnId, PairingPolicy};
+    use crate::hymnal::{Hymnal, HymnalPlan, NumberingPlan, SectionPlan};
+    use crate::text::HymnText;
+    use crate::tune::Arrangement;
+    use crate::tune::Tune;
+
+    /// Shared builders for these tests.
+    struct Fixture;
+
+    impl Fixture {
+        fn ag(id: &str) -> Hymn {
+            Hymn::pair(
+                HymnId::new(id).unwrap(),
+                HymnText::amazing_grace(),
+                Tune::azmon(),
+                Arrangement::azmon_satb(),
+                PairingPolicy::Strict,
+            )
+            .unwrap()
+        }
+
+        fn ws(id: &str) -> Hymn {
+            Hymn::pair(
+                HymnId::new(id).unwrap(),
+                HymnText::while_shepherds_watched(),
+                Tune::winchester_old(),
+                Arrangement::winchester_old_unison(),
+                PairingPolicy::Strict,
+            )
+            .unwrap()
+        }
+
+        fn plan(xref: XrefPolicy, hymns: &[&str]) -> HymnalPlan {
+            HymnalPlan {
+                title: "Test".to_owned(),
+                sections: vec![SectionPlan {
+                    name: "All".to_owned(),
+                    hymns: hymns.iter().map(|h| HymnId::new(h).unwrap()).collect(),
+                }],
+                numbering: NumberingPlan::Sequential { start: 1 },
+                cross_reference: xref,
+            }
+        }
+
+        fn book_two() -> crate::hymnal::Hymnal {
+            Hymnal::compose(
+                &Self::plan(XrefPolicy::Omit, &["ag", "ws"]),
+                vec![Self::ag("ag"), Self::ws("ws")],
+            )
+            .unwrap()
+        }
     }
 
     #[test]
     fn sort_key_folds_leading_articles() {
-        assert_eq!(sort_key("A Mighty Fortress"), "mighty fortress");
-        assert_eq!(sort_key("The King of Love"), "king of love");
-        assert_eq!(sort_key("An Upper Room"), "upper room");
+        assert_eq!(Indices::sort_key("A Mighty Fortress"), "mighty fortress");
+        assert_eq!(Indices::sort_key("The King of Love"), "king of love");
+        assert_eq!(Indices::sort_key("An Upper Room"), "upper room");
         // A leading letter that isn't a whole article word is untouched.
-        assert_eq!(sort_key("Amazing Grace"), "amazing grace");
+        assert_eq!(Indices::sort_key("Amazing Grace"), "amazing grace");
     }
 
     #[test]
     fn first_line_index_includes_titles_and_sorts_alphabetically() {
         // Amazing Grace contributes both its title and its first line (both under
         // A); While Shepherds sorts last (W).
-        let book = book_two();
+        let book = Fixture::book_two();
         let labels: Vec<&str> = book
             .indices
             .first_line
@@ -382,7 +390,7 @@ mod tests {
 
     #[test]
     fn tune_name_index_lists_both_tunes() {
-        let book = book_two();
+        let book = Fixture::book_two();
         let names: Vec<&str> = book
             .indices
             .tune_name
@@ -395,7 +403,7 @@ mod tests {
     #[test]
     fn metrical_index_groups_both_cm_tunes_under_cm() {
         // AZMON and WINCHESTER OLD are both carried by CM texts here, so one CM row.
-        let book = book_two();
+        let book = Fixture::book_two();
         assert_eq!(book.indices.metrical.len(), 1);
         assert_eq!(book.indices.metrical[0].meter, "CM");
         let tunes: Vec<&str> = book.indices.metrical[0]
@@ -410,8 +418,12 @@ mod tests {
     fn shared_tune_cross_references_only_under_policy() {
         // Two hymns on AZMON: WITH cross-reference the tune row lists both; with
         // Omit it lists only the first.
-        let hymns = || vec![ag("a"), ag("b")];
-        let with = compose(&plan(XrefPolicy::CrossReference, &["a", "b"]), hymns()).unwrap();
+        let hymns = || vec![Fixture::ag("a"), Fixture::ag("b")];
+        let with = Hymnal::compose(
+            &Fixture::plan(XrefPolicy::CrossReference, &["a", "b"]),
+            hymns(),
+        )
+        .unwrap();
         let azmon_row = with
             .indices
             .tune_name
@@ -420,7 +432,8 @@ mod tests {
             .unwrap();
         assert_eq!(azmon_row.numbers, vec![HymnNumber(1), HymnNumber(2)]);
 
-        let without = compose(&plan(XrefPolicy::Omit, &["a", "b"]), hymns()).unwrap();
+        let without =
+            Hymnal::compose(&Fixture::plan(XrefPolicy::Omit, &["a", "b"]), hymns()).unwrap();
         let azmon_row = without
             .indices
             .tune_name
@@ -432,7 +445,7 @@ mod tests {
 
     #[test]
     fn author_index_is_dated_and_sorted() {
-        let book = book_two();
+        let book = Fixture::book_two();
         let authors: Vec<&str> = book
             .indices
             .authors
@@ -446,7 +459,7 @@ mod tests {
 
     #[test]
     fn topical_index_lists_topics() {
-        let book = book_two();
+        let book = Fixture::book_two();
         let topics: Vec<&str> = book
             .indices
             .topical
@@ -462,7 +475,7 @@ mod tests {
         // "1 Chronicles 17:16-17" (Amazing Grace) precedes "Luke 2:8-14"
         // (While Shepherds) — canonical order, though "Luke" < "1 Chronicles"
         // as strings.
-        let book = book_two();
+        let book = Fixture::book_two();
         let refs: Vec<&str> = book
             .indices
             .scriptural
