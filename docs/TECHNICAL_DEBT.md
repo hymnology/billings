@@ -27,6 +27,9 @@ test helpers) now hang off types, and `make no-free-fns` (guard tests +
 `make ayce`, and the CI `conventions` job. Closed; nothing to track here.
 The same pass also fixed 8 pre-existing `cargo doc -D warnings` link errors.
 
+**Refreshed 2026-12-05** (after PR #3): still no source markers; nothing new to
+seed. The 2026-07-13 deep review still covers only `text/`.
+
 ## Tracked debt
 <!-- Human-authored and code-comment-sourced items. -->
 
