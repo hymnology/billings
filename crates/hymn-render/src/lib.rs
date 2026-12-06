@@ -297,6 +297,10 @@ pub enum RenderError {
         /// The full stderr, never discarded.
         raw_stderr: String,
     },
+    /// `RenderRequest::basename` is not a single plain file name (empty, `.`,
+    /// `..`, or containing `/`, `\` or NUL), so it could write outside the
+    /// requested directories. Carries the rejected value.
+    InvalidBasename(String),
     /// Filesystem or process I/O failed.
     Io(std::io::Error),
 }
@@ -314,6 +318,10 @@ impl std::fmt::Display for RenderError {
                     diagnostics.len()
                 )
             }
+            RenderError::InvalidBasename(b) => write!(
+                f,
+                "invalid render basename {b:?}: must be a plain file name (no '/', '\\', NUL, '.' or '..')"
+            ),
             RenderError::Io(e) => write!(f, "render I/O error: {e}"),
         }
     }
@@ -332,6 +340,20 @@ impl From<std::io::Error> for RenderError {
 // ---------------------------------------------------------------------------
 
 impl RenderRequest {
+    /// Check that `basename` is a single plain file name. It is joined into the
+    /// work dir, `out_dir` and LilyPond's `-o` prefix, so anything else (`..`,
+    /// a separator, an absolute path) would read or write outside them. `\` is
+    /// rejected on every platform so a request means the same thing everywhere.
+    pub fn check_basename(&self) -> Result<(), RenderError> {
+        let b = self.basename.as_str();
+        let plain = !b.is_empty() && b != "." && b != ".." && !b.contains(['/', '\\', '\0']);
+        if plain {
+            Ok(())
+        } else {
+            Err(RenderError::InvalidBasename(self.basename.clone()))
+        }
+    }
+
     /// The cache key: a hash over (source, formats, dpi, lilypond version). Public
     /// so callers and tests can reason about cache identity.
     pub fn cache_key(
@@ -363,6 +385,8 @@ impl Lilypond {
         src: &hymn_kernel::engrave::LilySource,
         req: &RenderRequest,
     ) -> Result<Rendered, RenderError> {
+        // First, before any filesystem effect: basename is joined into paths.
+        req.check_basename()?;
         if !self.version.satisfies(LilyVersionFound::pinned()) {
             return Err(RenderError::VersionMismatch {
                 pinned: LilyVersionFound::pinned().to_owned(),
@@ -567,6 +591,17 @@ mod tests {
     struct Fixture;
 
     impl Fixture {
+        /// A PDF request with the given basename.
+        fn request_named(basename: &str) -> RenderRequest {
+            RenderRequest {
+                formats: Formats::PDF,
+                out_dir: "out".into(),
+                basename: basename.into(),
+                cache: None,
+                resolution_dpi: None,
+            }
+        }
+
         fn sample_source() -> hymn_kernel::engrave::LilySource {
             use hymn_kernel::engrave::{EngraveOptions, Lily};
             use hymn_kernel::hymn::{Hymn, PairingPolicy};
@@ -661,5 +696,69 @@ mod tests {
         assert_ne!(k1, k3, "different formats -> different key");
         // sanity: the source really is a LilySource
         let _: &LilySource = &src;
+    }
+
+    #[test]
+    fn render_request_check_basename_accepts_plain_file_names() {
+        for ok in [
+            "amazing-grace",
+            "x",
+            "hymn_001",
+            "while.shepherds",
+            "..hidden",
+            "Ä-carol",
+        ] {
+            assert!(
+                Fixture::request_named(ok).check_basename().is_ok(),
+                "{ok:?} should be accepted"
+            );
+        }
+    }
+
+    #[test]
+    fn render_request_check_basename_rejects_traversal_and_separators() {
+        for bad in [
+            "",
+            ".",
+            "..",
+            "../../x",
+            "../x",
+            "a/b",
+            "/etc/passwd",
+            "a\\b",
+            "..\\x",
+            "nul\0byte",
+        ] {
+            match Fixture::request_named(bad).check_basename() {
+                Err(RenderError::InvalidBasename(got)) => assert_eq!(got, bad),
+                other => panic!("{bad:?} should be rejected, got {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn lilypond_render_rejects_bad_basename_before_touching_disk() {
+        // A fake binary path: the basename check must fire before any spawn,
+        // version check, or directory creation.
+        let out =
+            std::env::temp_dir().join(format!("hymn-render-bad-basename-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&out);
+        let ly = Lilypond {
+            bin: "/nonexistent/lilypond".into(),
+            version: LilyVersionFound::parse("LilyPond 2.24.0").unwrap(),
+        };
+        let req = RenderRequest {
+            out_dir: out.clone(),
+            ..Fixture::request_named("../escape")
+        };
+        let err = ly.render(&Fixture::sample_source(), &req).unwrap_err();
+        assert!(
+            matches!(err, RenderError::InvalidBasename(_)),
+            "got {err:?}"
+        );
+        assert!(
+            !out.exists(),
+            "out_dir must not be created for a rejected request"
+        );
     }
 }
