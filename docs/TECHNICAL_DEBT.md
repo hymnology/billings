@@ -30,6 +30,10 @@ The same pass also fixed 8 pre-existing `cargo doc -D warnings` link errors.
 **Refreshed 2026-12-05** (after PR #3): still no source markers; nothing new to
 seed. The 2026-07-13 deep review still covers only `text/`.
 
+**Refreshed 2026-12-06** (after `f580890`, the basename fix): still no source
+markers. Two of the second review's 11 likely bugs are now fixed; one of those
+fixes was partial, so its remainder is logged as a 🤖 follow-up below.
+
 ## Tracked debt
 <!-- Human-authored and code-comment-sourced items. -->
 
@@ -53,6 +57,7 @@ LilyPond escaping was checked and is clean (all user text goes through
 
 - [x] 🤖 ✔ **Strict pairing fails for any text with a refrain** — *Fixed 2026-12-06 (stanza-only): stanzas align to the leading phrases; refrain phrases skipped; refrain lyrics still unaligned.* Original finding — `Meter::fit` accepts stanza+refrain counts as `Exact`, but `Alignment::of` aligns only `text.stanzas`, so e.g. 4 lines vs 6 phrases gives `PhraseCountMismatch` → `UnalignableStanza`. Breaks the "`TextTexture::fits` ⇔ `pair(Strict).is_ok()`" invariant. Suggested: align refrain lines to the trailing phrases (or reject refrain texts explicitly); add a refrain-through-`pair` test. (`crates/hymn-kernel/src/hymn/mod.rs:301`, `crates/hymn-kernel/src/hymn/alignment.rs:136`)
 - [x] 🤖 ✔ **Unvalidated `basename` allows path traversal** — *Fixed 2026-12-06: `RenderRequest::check_basename` runs first in `Lilypond::render` and rejects empty, `.`, `..`, `/`, `\` and NUL with `RenderError::InvalidBasename`, before any disk write.* Original finding — `RenderRequest.basename` is joined unchecked into the work dir, `out_dir` and the LilyPond `-o` prefix; `../../x` writes outside. Suggested: reject separators, `..`, NUL, empty → new `RenderError` variant, or a validated newtype. (`crates/hymn-render/src/lib.rs:414`, `:482`, `:539`)
+- [ ] 🤖 **Refrain lyrics are never aligned** — follow-up to the refrain-pairing fix above: `Alignment::of` now skips the tune's trailing refrain phrases, so a hymn with a refrain pairs, but the refrain's syllables get no notes and are not engraved under them. Suggested: align `text.refrain` lines to the trailing phrases; add a refrain-through-`Lily::engrave` golden. (`crates/hymn-kernel/src/hymn/alignment.rs`; CHANGELOG `[Unreleased]` → Fixed)
 - [ ] 🤖 ✔ **`Pitch::transpose` overflows and mis-spells** — `step.index() + by.generic` is unchecked `i8` addition (panics in debug for large `generic`); `i8::try_from(..).unwrap_or(0)` turns an out-of-range alteration into a natural; |alter| > 2 is emitted as `fisisis` (bad LilyPond) and `F###4` (YAML that will not re-parse). Suggested: compute in `i32`, return `Result`, enforce −2..=2. (`crates/hymn-kernel/src/tune/pitch.rs:126`, `:133`; `engrave/pitchname.rs:25`; `codec/tokens.rs:49`)
 - [ ] 🤖 ✔ **Score always targets a `soprano` voice** — `\new Voice = "soprano"` and `\lyricsto "soprano"` are emitted even if the arrangement has no soprano → undefined-variable LilyPond error. Suggested: require a melody voice, or pick the lyric target from the first present voice. (`crates/hymn-kernel/src/engrave/score.rs:82-98`, `engrave/book.rs:62`)
 - [ ] 🤖 ✔ **`verse_name` wraps after 26 stanzas** — stanza 27 redefines `verseA`. Suggested: multi-letter names like `entry_suffix`. (`crates/hymn-kernel/src/engrave/lyrics.rs:14`)
