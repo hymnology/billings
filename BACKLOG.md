@@ -78,9 +78,11 @@ With 05, 06 and 09 shipped, **EPIC-11's only remaining gate is EPIC-10.**
 
 ## Tech debt
 
-See [`docs/TECHNICAL_DEBT.md`](docs/TECHNICAL_DEBT.md). The only deep review ran
-2026-07-13 against EPIC-01 (~1,200 lines); the kernel has since grown roughly
-tenfold, so that review no longer covers most of the code.
+See [`docs/TECHNICAL_DEBT.md`](docs/TECHNICAL_DEBT.md). A second 🤖 deep review
+ran 2026-12-06 over all code except `text/`: **11 likely bugs, 10 debt items**.
+Top bugs (hand-checked): strict pairing fails for refrain texts; unchecked
+render `basename` (path traversal); `Pitch::transpose` overflow; score assumes a
+soprano voice; `verse_name` wraps after 26 stanzas.
 
 ## GitHub issues
 

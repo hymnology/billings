@@ -41,6 +41,44 @@ seed. The 2026-07-13 deep review still covers only `text/`.
 
 ## 🤖 Automated review findings
 
+### Second deep review — 2026-12-06
+
+Scope: everything except `text/` — `tune/`, `hymn/`, `classify/`, `codec/`,
+`engrave/`, `hymnal/`, `common.rs`, and all of `hymn-render` (~8,500 lines).
+Two parallel reviewers; the top claims marked ✔ were spot-checked by hand.
+LilyPond escaping was checked and is clean (all user text goes through
+`Lily::quoted` / `Lily::lyric_syllable`).
+
+**Likely bugs**
+
+- [ ] 🤖 ✔ **Strict pairing fails for any text with a refrain** — `Meter::fit` accepts stanza+refrain counts as `Exact`, but `Alignment::of` aligns only `text.stanzas`, so e.g. 4 lines vs 6 phrases gives `PhraseCountMismatch` → `UnalignableStanza`. Breaks the "`TextTexture::fits` ⇔ `pair(Strict).is_ok()`" invariant. Suggested: align refrain lines to the trailing phrases (or reject refrain texts explicitly); add a refrain-through-`pair` test. (`crates/hymn-kernel/src/hymn/mod.rs:301`, `crates/hymn-kernel/src/hymn/alignment.rs:136`)
+- [ ] 🤖 ✔ **Unvalidated `basename` allows path traversal** — `RenderRequest.basename` is joined unchecked into the work dir, `out_dir` and the LilyPond `-o` prefix; `../../x` writes outside. Suggested: reject separators, `..`, NUL, empty → new `RenderError` variant, or a validated newtype. (`crates/hymn-render/src/lib.rs:414`, `:482`, `:539`)
+- [ ] 🤖 ✔ **`Pitch::transpose` overflows and mis-spells** — `step.index() + by.generic` is unchecked `i8` addition (panics in debug for large `generic`); `i8::try_from(..).unwrap_or(0)` turns an out-of-range alteration into a natural; |alter| > 2 is emitted as `fisisis` (bad LilyPond) and `F###4` (YAML that will not re-parse). Suggested: compute in `i32`, return `Result`, enforce −2..=2. (`crates/hymn-kernel/src/tune/pitch.rs:126`, `:133`; `engrave/pitchname.rs:25`; `codec/tokens.rs:49`)
+- [ ] 🤖 ✔ **Score always targets a `soprano` voice** — `\new Voice = "soprano"` and `\lyricsto "soprano"` are emitted even if the arrangement has no soprano → undefined-variable LilyPond error. Suggested: require a melody voice, or pick the lyric target from the first present voice. (`crates/hymn-kernel/src/engrave/score.rs:82-98`, `engrave/book.rs:62`)
+- [ ] 🤖 ✔ **`verse_name` wraps after 26 stanzas** — stanza 27 redefines `verseA`. Suggested: multi-letter names like `entry_suffix`. (`crates/hymn-kernel/src/engrave/lyrics.rs:14`)
+- [ ] 🤖 **Render cache never hits when a format is missing; writes are not atomic** — `Artifact::collect` skips unproduced formats, so the entry is "incomplete" forever; `populate_cache` copies in place, so an interrupted run leaves a truncated hit. Suggested: error on missing formats; write to temp + `rename`. (`crates/hymn-render/src/lib.rs:475-507`, `:545`)
+- [ ] 🤖 **Stale files reported as fresh; stray PDF on MIDI-only** — `collect` checks only `exists()`; a MIDI-only run still writes a PDF into `out_dir`. Suggested: render into a per-call temp dir and move only requested files. (`crates/hymn-render/src/lib.rs:427`, `:536`)
+- [ ] 🤖 **`Degree` parse/display overflow** — `octave += 1` on `i8` with >127 `U`/`D` marks; `-self.octave` on `i8::MIN`. Suggested: `checked_add` → `IdentityParseError`; `unsigned_abs()` in `Display`. (`crates/hymn-kernel/src/classify/identity.rs:96`, `:119`)
+- [ ] 🤖 **`Dur` arithmetic can overflow or silently clamp** — cross-multiplication can exceed `u64`; an oversize reduced result becomes `u32::MAX/1`. Suggested: `u128` intermediates or `checked_add` → `Option`. (`crates/hymn-kernel/src/tune/duration.rs:27`, `:63`)
+- [ ] 🤖 **Lyric-line grammar makes empty syllables** — `a--b`, leading/trailing `-` give empty syllables; a literal hyphen cannot be written. Suggested: `parse_line` → `Result`, reject empties, add an escape; property round-trip test. (`crates/hymn-kernel/src/codec/tokens.rs:266`)
+- [ ] 🤖 **Empty melodies match as `Exact`** — two note-less incipits compare equal, so an empty OMR result "matches". Suggested: guard empty incipits; test each tier. (`crates/hymn-kernel/src/classify/matching.rs:54`)
+
+**Debt**
+
+- [ ] 🤖 **No subprocess timeout** — `cmd.output()` blocks forever if LilyPond hangs; the temp dir leaks. Suggested: spawn with a deadline, `RenderError::Timeout`, drop-guard cleanup. (`crates/hymn-render/src/lib.rs:447`, `:144`)
+- [ ] 🤖 **`pair` does not check the arrangement against the tune** — no `Arrangement::check`, no soprano-vs-melody check; part views reuse the melody alignment for every voice; `Force` stores an empty alignment silently. (`crates/hymn-kernel/src/hymn/mod.rs:231-321`)
+- [ ] 🤖 **Alignment overrides are not validated** — counts, note ranges and stanza refs taken verbatim; bad refs skipped silently later. Suggested: validate → `AlignError`. (`crates/hymn-kernel/src/hymn/alignment.rs:179`)
+- [ ] 🤖 **Syllable-bearing-note rule implemented three times** — copies disagree at >255 notes and on a leading `Continue`. Suggested: one helper on `Phrase`; property test that all agree. (`tune/melody.rs:98`, `hymn/alignment.rs:99`, `classify/identity.rs:23`)
+- [ ] 🤖 **YAML round-trip gaps** — credits regrouped by role (order lost); `PdBasis::Other("dedicated")` re-parses as `Dedicated`; `x-` keys dropped silently. (`codec/form.rs:158`, `codec/tokens.rs:241`, `codec/yaml.rs:39`)
+- [ ] 🤖 **Unvalidated `TimeSig` / `YearRange`** — `0/0`, `4/0`, `5/3` reach `\time`; start > end accepted. Suggested: validate in the codec and in constructors. (`codec/tokens.rs:159`, `:208`; `tune/duration.rs:88`; `common.rs:99`)
+- [ ] 🤖 **`Hymnal::compose` too lenient** — duplicate plan id reads as `UnknownHymn`; duplicate/unused supplied hymns dropped silently; `starts` length mismatch ignored. Suggested: `DuplicateInPlan`, `UnusedHymn`, `StartsLenMismatch`. (`crates/hymn-kernel/src/hymnal/mod.rs:179`)
+- [ ] 🤖 **`Lily::book` ignores per-entry options** — hard-codes `EngraveOptions::default()`; missing syllable refs skipped silently. (`crates/hymn-kernel/src/engrave/book.rs:60`)
+- [ ] 🤖 **`HymnClass` code does not round-trip** — empty capacity displays `"CM ⋈ "` but will not parse; capacity >255 saturates; `"05"` accepted. (`crates/hymn-kernel/src/classify/code.rs:155`)
+- [ ] 🤖 **Thin test coverage** — no test for `PairError::RefrainMismatch`, `AlignError::PhraseCountMismatch`, matching tiers `IncipitPrefix`/`ContourOnly`; few `pitch.rs` edge tests; render cache/collect logic untested without LilyPond (suggest a stub binary); fixed scratch dirs collide in parallel runs; no hostile-string `Lily::book` golden.
+- [ ] 🤖 **Dead/stale surface** — `TuneTexture::refrain_capacity` always `None`, `repeat` always `Once`; `lib.rs` still says "Nothing is implemented yet beyond this scaffold". (`classify/texture.rs:54-70`, `lib.rs:17`)
+
+### First deep review — 2026-07-13 (`text/` only)
+
 _All four first-review findings were resolved on 2026-07-13 (TDD; full suite
 40 passing, `clippy -D warnings` clean, purity gate clean). Kept here as a
 record; delete once committed._
