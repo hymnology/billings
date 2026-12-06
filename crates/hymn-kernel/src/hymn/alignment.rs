@@ -124,12 +124,22 @@ impl Alignment {
     }
 
     /// Align one stanza (index `s`) against a melody's phrases, mechanically.
+    ///
+    /// When the tune carries the text's refrain — its phrase count is exactly
+    /// the stanza's lines plus `refrain_lines` — the stanza aligns to the
+    /// leading phrases only and the trailing refrain phrases are skipped. This
+    /// keeps alignment in step with [`Meter::fit`](crate::text::meter::Meter::fit),
+    /// which calls that shape `Exact`. The refrain itself is not aligned.
     fn align_stanza(
         s: usize,
         stanza: &crate::text::Stanza,
         melody: &Melody,
+        refrain_lines: usize,
     ) -> Result<StanzaAlignment, AlignError> {
-        let phrase_count = melody.phrases.len();
+        let mut phrase_count = melody.phrases.len();
+        if refrain_lines > 0 && phrase_count == stanza.lines.len() + refrain_lines {
+            phrase_count = stanza.lines.len();
+        }
         if phrase_count == 0 {
             return Err(AlignError::NoPhrases);
         }
@@ -181,12 +191,15 @@ impl Alignment {
         melody: &Melody,
         overrides: &[(usize, StanzaAlignment)],
     ) -> Result<Alignment, (usize, AlignError)> {
+        let refrain_lines = text.refrain.as_ref().map_or(0, |r| r.lines.len());
         let mut stanzas = Vec::with_capacity(text.stanzas.len());
         for (s, stanza) in text.stanzas.iter().enumerate() {
             if let Some((_, override_alignment)) = overrides.iter().find(|(idx, _)| *idx == s) {
                 stanzas.push(override_alignment.clone());
             } else {
-                stanzas.push(Self::align_stanza(s, stanza, melody).map_err(|e| (s, e))?);
+                stanzas.push(
+                    Self::align_stanza(s, stanza, melody, refrain_lines).map_err(|e| (s, e))?,
+                );
             }
         }
         Ok(Alignment { stanzas })
@@ -214,6 +227,29 @@ mod tests {
         for (i, span) in stanza0.phrases[0].iter().enumerate() {
             assert_eq!(span.notes, i as u16..i as u16 + 1);
         }
+    }
+
+    #[test]
+    fn carried_refrain_aligns_stanza_to_leading_phrases() {
+        // CM text + a two-line refrain (8.6) against a tune whose capacity is
+        // stanza-plus-refrain (8.6.8.6.8.6): the meter check calls this Exact,
+        // so the stanza must align to the first four phrases and skip the
+        // trailing refrain phrases.
+        let mut text = HymnText::amazing_grace();
+        let refrain_lines = text.stanzas[0].lines[..2].to_vec();
+        text.refrain = Some(crate::text::Refrain {
+            lines: refrain_lines,
+        });
+        let mut tune = Tune::azmon();
+        let extra = tune.melody.phrases[..2].to_vec();
+        tune.melody.phrases.extend(extra);
+
+        let alignment = Alignment::of(&text, &tune.melody).unwrap();
+
+        assert_eq!(alignment.stanzas.len(), 1);
+        assert_eq!(alignment.stanzas[0].phrases.len(), 4);
+        assert_eq!(alignment.stanzas[0].phrases[0].len(), 8);
+        assert_eq!(alignment.stanzas[0].phrases[3].len(), 6);
     }
 
     #[test]

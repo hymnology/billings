@@ -351,6 +351,31 @@ mod tests {
     // --- Phase 3a: pair() and the 2x2 fixture matrix ---
 
     #[test]
+    fn strict_pair_accepts_text_whose_refrain_the_tune_carries() {
+        // Tune capacity 8.6.8.6.8.6 = CM stanza + an 8.6 refrain: the meter
+        // check says Exact, so Strict pairing must succeed too (the
+        // `TextTexture::fits` ⇔ `pair(Strict).is_ok()` invariant).
+        let mut text = HymnText::amazing_grace();
+        let refrain_lines = text.stanzas[0].lines[..2].to_vec();
+        text.refrain = Some(crate::text::Refrain {
+            lines: refrain_lines,
+        });
+        let mut tune = Tune::azmon();
+        let extra = tune.melody.phrases[..2].to_vec();
+        tune.melody.phrases.extend(extra);
+
+        let hymn = Hymn::pair(
+            Fixture::hid("amazing-grace-refrain"),
+            text,
+            tune,
+            Arrangement::azmon_satb(),
+            PairingPolicy::Strict,
+        );
+
+        assert!(hymn.is_ok(), "{hymn:?}");
+    }
+
+    #[test]
     fn amazing_grace_to_azmon_pairs() {
         let hymn = Hymn::pair(
             Fixture::hid("amazing-grace-azmon"),

@@ -51,3 +51,7 @@ crates yet.
 
 - `cargo doc` with `-D warnings` is clean again (8 broken or redundant
   intra-doc links).
+- `Hymn::pair` with `PairingPolicy::Strict` no longer rejects a text whose
+  refrain the tune carries (tune capacity = stanza + refrain). `Alignment::of`
+  now aligns each stanza to the leading phrases and skips the trailing refrain
+  phrases. The refrain itself is still not aligned.
