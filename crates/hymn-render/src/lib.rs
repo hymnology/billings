@@ -299,6 +299,13 @@ pub enum RenderError {
     },
     /// Filesystem or process I/O failed.
     Io(std::io::Error),
+    /// The request's `basename` is not a plain file name: it is empty, `.` or
+    /// `..`, or holds a path separator or NUL, so artifacts could land outside
+    /// `out_dir`.
+    InvalidBasename {
+        /// The rejected basename.
+        basename: String,
+    },
 }
 
 impl std::fmt::Display for RenderError {
@@ -315,6 +322,9 @@ impl std::fmt::Display for RenderError {
                 )
             }
             RenderError::Io(e) => write!(f, "render I/O error: {e}"),
+            RenderError::InvalidBasename { basename } => {
+                write!(f, "basename {basename:?} is not a plain file name")
+            }
         }
     }
 }
@@ -332,6 +342,20 @@ impl From<std::io::Error> for RenderError {
 // ---------------------------------------------------------------------------
 
 impl RenderRequest {
+    /// Check that `basename` is a plain file name, so every artifact, the temp
+    /// `.ly` input and any cache copy stay inside their directories. Rejects an
+    /// empty name, `.`, `..`, and any name holding `/`, `\\` or NUL.
+    pub fn check_basename(&self) -> Result<(), RenderError> {
+        let b = self.basename.as_str();
+        let bad = b.is_empty() || b == "." || b == ".." || b.contains(['/', '\\', '\0']);
+        if bad {
+            return Err(RenderError::InvalidBasename {
+                basename: self.basename.clone(),
+            });
+        }
+        Ok(())
+    }
+
     /// The cache key: a hash over (source, formats, dpi, lilypond version). Public
     /// so callers and tests can reason about cache identity.
     pub fn cache_key(
@@ -363,6 +387,7 @@ impl Lilypond {
         src: &hymn_kernel::engrave::LilySource,
         req: &RenderRequest,
     ) -> Result<Rendered, RenderError> {
+        req.check_basename()?;
         if !self.version.satisfies(LilyVersionFound::pinned()) {
             return Err(RenderError::VersionMismatch {
                 pinned: LilyVersionFound::pinned().to_owned(),
@@ -639,6 +664,50 @@ mod tests {
             (Formats::PDF | Formats::SVG | Formats::MIDI).list(),
             vec![Format::Pdf, Format::Svg, Format::Midi]
         );
+    }
+
+    #[test]
+    fn check_basename_rejects_names_that_escape_out_dir() {
+        let req = |basename: &str| RenderRequest {
+            formats: Formats::PDF,
+            out_dir: "out".into(),
+            basename: basename.into(),
+            cache: None,
+            resolution_dpi: None,
+        };
+        for bad in [
+            "",
+            ".",
+            "..",
+            "../x",
+            "../../etc/x",
+            "a/b",
+            "/abs",
+            "a\\b",
+            "a\0b",
+        ] {
+            assert!(
+                matches!(
+                    req(bad).check_basename(),
+                    Err(RenderError::InvalidBasename { ref basename }) if basename == bad
+                ),
+                "{bad:?} must be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn check_basename_accepts_plain_names() {
+        let req = |basename: &str| RenderRequest {
+            formats: Formats::PDF,
+            out_dir: "out".into(),
+            basename: basename.into(),
+            cache: None,
+            resolution_dpi: None,
+        };
+        for good in ["amazing-grace", "x", "082_Silent_Night", "a.b", "..x"] {
+            assert!(req(good).check_basename().is_ok(), "{good:?} must pass");
+        }
     }
 
     #[test]
