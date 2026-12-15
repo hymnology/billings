@@ -30,6 +30,9 @@ The same pass also fixed 8 pre-existing `cargo doc -D warnings` link errors.
 **Refreshed 2026-12-05** (after PR #3): still no source markers; nothing new to
 seed. The 2026-07-13 deep review still covers only `text/`.
 
+**Refreshed 2026-12-15:** still no source markers. The 2026-12-06 review
+(below) now covers everything except `text/`; 21 🤖 items open, 1 fixed.
+
 ## Tracked debt
 <!-- Human-authored and code-comment-sourced items. -->
 
