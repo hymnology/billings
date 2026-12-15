@@ -111,6 +111,11 @@ impl PitchClass {
 }
 
 impl Pitch {
+    /// Clamp an `i32` into `i8`, saturating at the bounds.
+    fn saturate(v: i32) -> i8 {
+        i8::try_from(v).unwrap_or(if v < 0 { i8::MIN } else { i8::MAX })
+    }
+
     /// Absolute semitone from C0, spelling included.
     pub fn abs_semitone(&self) -> i32 {
         i32::from(self.octave) * 12
@@ -123,15 +128,19 @@ impl Pitch {
     /// The new letter is chosen by the generic (diatonic) size, then the
     /// alteration is set to whatever lands the absolute semitone on
     /// `old + chroma`. So `G♯` up a diminished second spells `A♭`, never `A♮`.
+    ///
+    /// The function is total. The step sum is computed in `i16`, so no `i8`
+    /// interval can overflow it. An octave or alteration beyond `i8` (only
+    /// absurd intervals reach one) saturates at the `i8` bound; it never wraps
+    /// and never falls back to a natural.
     pub fn transpose(&self, by: Interval) -> Pitch {
-        let raw_index = self.step.index() + by.generic;
-        let step = Step::from_index(raw_index);
-        // `saturating_add` keeps the function total: an absurd octave saturates
-        // rather than panicking on overflow.
-        let octave = self.octave.saturating_add(raw_index.div_euclid(7));
+        let raw_index = i16::from(self.step.index()) + i16::from(by.generic);
+        // `rem_euclid(7)` is in `0..=6`, so the conversion cannot fail.
+        let step = Step::from_index(i8::try_from(raw_index.rem_euclid(7)).unwrap_or(0));
+        let octave = Self::saturate(i32::from(self.octave) + i32::from(raw_index.div_euclid(7)));
         let target_abs = self.abs_semitone() + i32::from(by.chroma);
         let natural = i32::from(octave) * 12 + i32::from(step.natural_semitone());
-        let alter = i8::try_from(target_abs - natural).unwrap_or(0);
+        let alter = Self::saturate(target_abs - natural);
         Pitch {
             step,
             alter,
@@ -185,6 +194,34 @@ mod tests {
             chroma: 1,
         });
         assert_eq!(out, Fixture::p(Step::C, 0, 5));
+    }
+
+    #[test]
+    fn transpose_by_extreme_generic_does_not_overflow() {
+        // B (index 6) + generic 127 overflowed `i8` addition and panicked.
+        let up = Fixture::p(Step::B, 0, 4).transpose(Interval {
+            generic: i8::MAX,
+            chroma: 0,
+        });
+        // 6 + 127 = 133 steps = 19 octaves + C.
+        assert_eq!((up.step, up.octave), (Step::C, 23));
+        let down = Fixture::p(Step::C, 0, 4).transpose(Interval {
+            generic: i8::MIN,
+            chroma: 0,
+        });
+        // 0 - 128 = 19 octaves down (−133) + 5 steps = A.
+        assert_eq!((down.step, down.octave), (Step::A, -15));
+    }
+
+    #[test]
+    fn transpose_out_of_range_alteration_saturates_not_natural() {
+        // C23 natural is 217 semitones above the target B4, which no `i8`
+        // alteration can reach. It must saturate, never claim a natural.
+        let out = Fixture::p(Step::B, 0, 4).transpose(Interval {
+            generic: i8::MAX,
+            chroma: 0,
+        });
+        assert_eq!(out.alter, i8::MIN);
     }
 
     #[test]
