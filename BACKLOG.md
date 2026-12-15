@@ -80,9 +80,9 @@ With 05, 06 and 09 shipped, **EPIC-11's only remaining gate is EPIC-10.**
 ## Tech debt
 
 See [`docs/TECHNICAL_DEBT.md`](docs/TECHNICAL_DEBT.md). A second 🤖 deep review
-ran 2026-12-06 over all code except `text/`: **11 likely bugs (1 fixed, 10 open), 11 debt items**.
-Top bugs (hand-checked): ~~strict pairing fails for refrain texts~~ (fixed 2026-12-06); unchecked
-render `basename` (path traversal); `Pitch::transpose` overflow; score assumes a
+ran 2026-12-06 over all code except `text/`: **11 likely bugs (2 fixed, 1 partly fixed, 8 open), 11 debt items**.
+Top bugs (hand-checked): ~~strict pairing fails for refrain texts~~ (fixed 2026-12-06); ~~unchecked
+render `basename` (path traversal)~~ (fixed 2026-12-15); `Pitch::transpose` overflow (panic fixed 2026-12-15, ±2 range still open); score assumes a
 soprano voice; `verse_name` wraps after 26 stanzas.
 
 ## GitHub issues
@@ -91,6 +91,7 @@ None open. No open PRs.
 
 ## Recently completed
 
+- 2026-12-15: render `basename` check; `Pitch::transpose` overflow.
 - 2026-12-06: refrain texts now pair under `Strict` (`b897bf7`).
 
 - PR #3 (2026-11-30): EPIC-13 — every function on a type; `make no-free-fns`

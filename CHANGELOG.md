@@ -46,6 +46,8 @@ crates yet.
   `.claude/skills/domain-kernel/scripts/check_no_free_fns.py --strict` (and its
   tests) over both crates. It is part of `make purity` and `make ayce`, and it
   runs in the CI `conventions` job.
+- `hymn-render`: `RenderRequest::check_basename()`. **Breaking:** new
+  `RenderError::InvalidBasename` variant (the enum is exhaustive).
 
 ### Fixed
 
@@ -55,3 +57,9 @@ crates yet.
   refrain the tune carries (tune capacity = stanza + refrain). `Alignment::of`
   now aligns each stanza to the leading phrases and skips the trailing refrain
   phrases. The refrain itself is still not aligned.
+- `Lilypond::render` rejects a `basename` that is empty, `.`, `..`, or holds
+  `/`, `\` or NUL, with `RenderError::InvalidBasename`. Before, `../x` wrote
+  artifacts outside `out_dir`.
+- `Pitch::transpose` (and `PitchClass::transpose`) no longer panics on a large
+  `Interval::generic` (`i8` overflow). An octave or alteration beyond `i8` now
+  saturates instead of wrapping or becoming a natural.
