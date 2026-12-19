@@ -93,28 +93,68 @@ pub struct PitchClass {
     pub alter: i8,
 }
 
+/// Why a spelled transposition has no legal result.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum TransposeError {
+    /// The target letter needs more than two sharps or flats. Carries the
+    /// letter and the alteration it would need.
+    AlterOutOfRange {
+        /// The letter the interval lands on.
+        step: Step,
+        /// The alteration that letter would need (outside −2..=2).
+        alter: i32,
+    },
+    /// The target octave does not fit an `i8`. Carries the octave it would need.
+    OctaveOutOfRange {
+        /// The octave the interval lands in.
+        octave: i32,
+    },
+}
+
+impl core::fmt::Display for TransposeError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            TransposeError::AlterOutOfRange { step, alter } => write!(
+                f,
+                "transposition needs {step:?} with alteration {alter}; only -2..=2 can be spelled"
+            ),
+            TransposeError::OctaveOutOfRange { octave } => {
+                write!(
+                    f,
+                    "transposition lands in octave {octave}, outside -128..=127"
+                )
+            }
+        }
+    }
+}
+
+impl core::error::Error for TransposeError {}
+
 impl PitchClass {
     /// Transpose by a spelled interval, preserving letter spelling, discarding
     /// the octave. Used to move an arrangement's key alongside its voices.
-    pub fn transpose(&self, by: Interval) -> PitchClass {
+    ///
+    /// # Errors
+    ///
+    /// [`TransposeError::AlterOutOfRange`] when the target letter would need
+    /// more than two sharps or flats.
+    pub fn transpose(&self, by: Interval) -> Result<PitchClass, TransposeError> {
         let moved = Pitch {
             step: self.step,
             alter: self.alter,
             octave: 0,
         }
-        .transpose(by);
-        PitchClass {
+        .transpose(by)?;
+        Ok(PitchClass {
             step: moved.step,
             alter: moved.alter,
-        }
+        })
     }
 }
 
 impl Pitch {
-    /// Clamp an `i32` into `i8`, saturating at the bounds.
-    fn saturate(v: i32) -> i8 {
-        i8::try_from(v).unwrap_or(if v < 0 { i8::MIN } else { i8::MAX })
-    }
+    /// The most sharps (or, negated, flats) a spelled pitch may carry.
+    pub const MAX_ALTER: i8 = 2;
 
     /// Absolute semitone from C0, spelling included.
     pub fn abs_semitone(&self) -> i32 {
@@ -129,23 +169,39 @@ impl Pitch {
     /// alteration is set to whatever lands the absolute semitone on
     /// `old + chroma`. So `G♯` up a diminished second spells `A♭`, never `A♮`.
     ///
-    /// The function is total. The step sum is computed in `i16`, so no `i8`
-    /// interval can overflow it. An octave or alteration beyond `i8` (only
-    /// absurd intervals reach one) saturates at the `i8` bound; it never wraps
-    /// and never falls back to a natural.
-    pub fn transpose(&self, by: Interval) -> Pitch {
-        let raw_index = i16::from(self.step.index()) + i16::from(by.generic);
+    /// The kernel never respells to dodge a bad result: when the target
+    /// letter would need more than [`Pitch::MAX_ALTER`] sharps or flats, it
+    /// refuses. All arithmetic is in `i32`, so no `i8` interval can overflow.
+    ///
+    /// # Errors
+    ///
+    /// - [`TransposeError::OctaveOutOfRange`] when the octave does not fit an `i8`.
+    /// - [`TransposeError::AlterOutOfRange`] when the alteration is outside −2..=2.
+    pub fn transpose(&self, by: Interval) -> Result<Pitch, TransposeError> {
+        let raw_index = i32::from(self.step.index()) + i32::from(by.generic);
         // `rem_euclid(7)` is in `0..=6`, so the conversion cannot fail.
         let step = Step::from_index(i8::try_from(raw_index.rem_euclid(7)).unwrap_or(0));
-        let octave = Self::saturate(i32::from(self.octave) + i32::from(raw_index.div_euclid(7)));
+        let octave_wide = i32::from(self.octave) + raw_index.div_euclid(7);
+        let octave = i8::try_from(octave_wide).map_err(|_| TransposeError::OctaveOutOfRange {
+            octave: octave_wide,
+        })?;
         let target_abs = self.abs_semitone() + i32::from(by.chroma);
         let natural = i32::from(octave) * 12 + i32::from(step.natural_semitone());
-        let alter = Self::saturate(target_abs - natural);
-        Pitch {
+        let alter_wide = target_abs - natural;
+        let max = i32::from(Self::MAX_ALTER);
+        if !(-max..=max).contains(&alter_wide) {
+            return Err(TransposeError::AlterOutOfRange {
+                step,
+                alter: alter_wide,
+            });
+        }
+        // In −2..=2, so the conversion cannot fail.
+        let alter = i8::try_from(alter_wide).unwrap_or(0);
+        Ok(Pitch {
             step,
             alter,
             octave,
-        }
+        })
     }
 }
 
@@ -173,7 +229,7 @@ mod tests {
             generic: 2,
             chroma: 3,
         });
-        assert_eq!(out, Fixture::p(Step::F, 0, 4));
+        assert_eq!(out, Ok(Fixture::p(Step::F, 0, 4)));
     }
 
     #[test]
@@ -183,7 +239,7 @@ mod tests {
             generic: 1,
             chroma: 0,
         });
-        assert_eq!(out, Fixture::p(Step::A, -1, 4));
+        assert_eq!(out, Ok(Fixture::p(Step::A, -1, 4)));
     }
 
     #[test]
@@ -193,35 +249,7 @@ mod tests {
             generic: 1,
             chroma: 1,
         });
-        assert_eq!(out, Fixture::p(Step::C, 0, 5));
-    }
-
-    #[test]
-    fn transpose_by_extreme_generic_does_not_overflow() {
-        // B (index 6) + generic 127 overflowed `i8` addition and panicked.
-        let up = Fixture::p(Step::B, 0, 4).transpose(Interval {
-            generic: i8::MAX,
-            chroma: 0,
-        });
-        // 6 + 127 = 133 steps = 19 octaves + C.
-        assert_eq!((up.step, up.octave), (Step::C, 23));
-        let down = Fixture::p(Step::C, 0, 4).transpose(Interval {
-            generic: i8::MIN,
-            chroma: 0,
-        });
-        // 0 - 128 = 19 octaves down (−133) + 5 steps = A.
-        assert_eq!((down.step, down.octave), (Step::A, -15));
-    }
-
-    #[test]
-    fn transpose_out_of_range_alteration_saturates_not_natural() {
-        // C23 natural is 217 semitones above the target B4, which no `i8`
-        // alteration can reach. It must saturate, never claim a natural.
-        let out = Fixture::p(Step::B, 0, 4).transpose(Interval {
-            generic: i8::MAX,
-            chroma: 0,
-        });
-        assert_eq!(out.alter, i8::MIN);
+        assert_eq!(out, Ok(Fixture::p(Step::C, 0, 5)));
     }
 
     #[test]
@@ -231,6 +259,103 @@ mod tests {
             generic: -1,
             chroma: -1,
         });
-        assert_eq!(out, Fixture::p(Step::B, 0, 3));
+        assert_eq!(out, Ok(Fixture::p(Step::B, 0, 3)));
+    }
+
+    #[test]
+    fn tune_pitch_pitch_transpose_allows_double_sharp() {
+        // F♯4 up an augmented unison (0 steps, +1 semitone) = F𝄪4.
+        let out = Fixture::p(Step::F, 1, 4).transpose(Interval {
+            generic: 0,
+            chroma: 1,
+        });
+        assert_eq!(out, Ok(Fixture::p(Step::F, 2, 4)));
+    }
+
+    #[test]
+    fn tune_pitch_pitch_transpose_rejects_triple_sharp() {
+        // F𝄪4 up an augmented unison would be F♯♯♯4.
+        let out = Fixture::p(Step::F, 2, 4).transpose(Interval {
+            generic: 0,
+            chroma: 1,
+        });
+        assert_eq!(
+            out,
+            Err(TransposeError::AlterOutOfRange {
+                step: Step::F,
+                alter: 3
+            })
+        );
+    }
+
+    #[test]
+    fn tune_pitch_pitch_transpose_rejects_triple_flat() {
+        // B𝄫4 down an augmented unison would be B♭♭♭4.
+        let out = Fixture::p(Step::B, -2, 4).transpose(Interval {
+            generic: 0,
+            chroma: -1,
+        });
+        assert_eq!(
+            out,
+            Err(TransposeError::AlterOutOfRange {
+                step: Step::B,
+                alter: -3
+            })
+        );
+    }
+
+    #[test]
+    fn tune_pitch_pitch_transpose_extreme_generic_is_an_error_not_a_panic() {
+        // B (index 6) + generic 127 overflowed `i8` addition and panicked.
+        // C23 natural is far above B4 + 0 semitones: no legal alteration.
+        let up = Fixture::p(Step::B, 0, 4).transpose(Interval {
+            generic: i8::MAX,
+            chroma: 0,
+        });
+        assert!(matches!(up, Err(TransposeError::AlterOutOfRange { .. })));
+        let down = Fixture::p(Step::C, 0, 4).transpose(Interval {
+            generic: i8::MIN,
+            chroma: 0,
+        });
+        assert!(matches!(down, Err(TransposeError::AlterOutOfRange { .. })));
+    }
+
+    #[test]
+    fn tune_pitch_pitch_transpose_rejects_octave_beyond_i8() {
+        // Octave 127 + 127 steps (18 octaves + 1 step) = octave 145: not an `i8`.
+        let out = Fixture::p(Step::C, 0, i8::MAX).transpose(Interval {
+            generic: i8::MAX,
+            chroma: 0,
+        });
+        assert_eq!(out, Err(TransposeError::OctaveOutOfRange { octave: 145 }));
+    }
+
+    #[test]
+    fn tune_pitch_pitch_class_transpose_rejects_triple_flat() {
+        // B𝄫 down an augmented unison: the key path refuses too.
+        let pc = PitchClass {
+            step: Step::B,
+            alter: -2,
+        };
+        let out = pc.transpose(Interval {
+            generic: 0,
+            chroma: -1,
+        });
+        assert!(matches!(
+            out,
+            Err(TransposeError::AlterOutOfRange { alter: -3, .. })
+        ));
+    }
+
+    #[test]
+    fn tune_pitch_transpose_error_displays_the_bad_spelling() {
+        let e = TransposeError::AlterOutOfRange {
+            step: Step::F,
+            alter: 3,
+        };
+        assert_eq!(
+            e.to_string(),
+            "transposition needs F with alteration 3; only -2..=2 can be spelled"
+        );
     }
 }

@@ -154,6 +154,7 @@ impl Fixture {
                 ..Default::default()
             },
         )
+        .unwrap()
     }
 
     fn scratch(name: &str) -> PathBuf {

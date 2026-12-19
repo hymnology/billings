@@ -98,10 +98,13 @@ mod tests {
         let known = [Fixture::known_of(&azmon), Fixture::known_of(&winchester)];
 
         // A rekeyed AZMON still matches AZMON exactly (incipit is invariant).
-        let rekeyed = azmon.melody.transpose(Interval {
-            generic: 1,
-            chroma: 2,
-        });
+        let rekeyed = azmon
+            .melody
+            .transpose(Interval {
+                generic: 1,
+                chroma: 2,
+            })
+            .unwrap();
         let ranked = Match::rank(&rekeyed, &known);
         assert_eq!(ranked.first().unwrap().0.as_str(), "azmon");
         assert_eq!(ranked.first().unwrap().1, Match::Exact);

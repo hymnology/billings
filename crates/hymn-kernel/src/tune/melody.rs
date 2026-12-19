@@ -5,7 +5,7 @@
 //! check meter compatibility by `Vec<u8>` comparison.
 
 use super::duration::Dur;
-use super::pitch::{Interval, Pitch};
+use super::pitch::{Interval, Pitch, TransposeError};
 
 /// How a note relates to a melisma slur — a slur binds several notes to one
 /// syllable.
@@ -56,8 +56,12 @@ impl Event {
     }
 
     /// Transpose a note by a spelled interval; rests pass through unchanged.
-    pub fn transpose(&self, by: Interval) -> Event {
-        match self {
+    ///
+    /// # Errors
+    ///
+    /// The note's [`TransposeError`] when its pitch cannot be spelled.
+    pub fn transpose(&self, by: Interval) -> Result<Event, TransposeError> {
+        Ok(match self {
             Event::Note {
                 pitch,
                 dur,
@@ -65,14 +69,14 @@ impl Event {
                 slur,
                 fermata,
             } => Event::Note {
-                pitch: pitch.transpose(by),
+                pitch: pitch.transpose(by)?,
                 dur: *dur,
                 tie: *tie,
                 slur: *slur,
                 fermata: *fermata,
             },
             Event::Rest { dur } => Event::Rest { dur: *dur },
-        }
+        })
     }
 }
 
@@ -122,10 +126,18 @@ impl Phrase {
     }
 
     /// Transpose every note in the phrase by a spelled interval.
-    pub fn transpose(&self, by: Interval) -> Phrase {
-        Phrase {
-            events: self.events.iter().map(|e| e.transpose(by)).collect(),
-        }
+    ///
+    /// # Errors
+    ///
+    /// The first note's [`TransposeError`] that cannot be spelled.
+    pub fn transpose(&self, by: Interval) -> Result<Phrase, TransposeError> {
+        Ok(Phrase {
+            events: self
+                .events
+                .iter()
+                .map(|e| e.transpose(by))
+                .collect::<Result<_, _>>()?,
+        })
     }
 }
 
@@ -156,10 +168,18 @@ impl Melody {
     }
 
     /// Transpose the whole melody by a spelled interval.
-    pub fn transpose(&self, by: Interval) -> Melody {
-        Melody {
-            phrases: self.phrases.iter().map(|p| p.transpose(by)).collect(),
-        }
+    ///
+    /// # Errors
+    ///
+    /// The first note's [`TransposeError`] that cannot be spelled.
+    pub fn transpose(&self, by: Interval) -> Result<Melody, TransposeError> {
+        Ok(Melody {
+            phrases: self
+                .phrases
+                .iter()
+                .map(|p| p.transpose(by))
+                .collect::<Result<_, _>>()?,
+        })
     }
 }
 
@@ -289,10 +309,12 @@ mod tests {
             SlurFlag::None,
             false,
         )])]);
-        let out = m.transpose(Interval {
-            generic: 2,
-            chroma: 3,
-        });
+        let out = m
+            .transpose(Interval {
+                generic: 2,
+                chroma: 3,
+            })
+            .unwrap();
         // D4 up a minor third is F4; duration is untouched.
         match out.phrases[0].events[0] {
             Event::Note { pitch, dur, .. } => {
@@ -308,6 +330,48 @@ mod tests {
             }
             Event::Rest { .. } => panic!("expected a note"),
         }
+    }
+
+    #[test]
+    fn tune_melody_melody_transpose_fails_when_any_note_cannot_be_spelled() {
+        // C4 is fine, but F𝄪4 up an augmented unison would be F♯♯♯4.
+        let double_sharp = Event::Note {
+            pitch: Pitch {
+                step: Step::F,
+                alter: 2,
+                octave: 4,
+            },
+            dur: Dur::quarter(),
+            tie: false,
+            slur: SlurFlag::None,
+            fermata: false,
+        };
+        let m = Melody::new(vec![Phrase::new(vec![
+            Fixture::note(Step::C, SlurFlag::None, false),
+            double_sharp,
+        ])]);
+        let out = m.transpose(Interval {
+            generic: 0,
+            chroma: 1,
+        });
+        assert_eq!(
+            out,
+            Err(TransposeError::AlterOutOfRange {
+                step: Step::F,
+                alter: 3
+            })
+        );
+    }
+
+    #[test]
+    fn tune_melody_phrase_transpose_passes_rests_through() {
+        // A rest has no pitch, so no interval can fail it.
+        let p = Phrase::new(vec![Fixture::rest()]);
+        let out = p.transpose(Interval {
+            generic: 0,
+            chroma: 12,
+        });
+        assert_eq!(out, Ok(p));
     }
 
     #[test]
@@ -333,8 +397,11 @@ mod tests {
             chroma in -12i8..=12,
         ) {
             let m = Melody::new(phrases);
-            let out = m.transpose(Interval { generic, chroma });
-            proptest::prop_assert_eq!(out.lyric_capacity(), m.lyric_capacity());
+            // Some interval/spelling pairs cannot be spelled; those are refused.
+            // Every one that can be spelled keeps the capacity.
+            if let Ok(out) = m.transpose(Interval { generic, chroma }) {
+                proptest::prop_assert_eq!(out.lyric_capacity(), m.lyric_capacity());
+            }
         }
     }
 }

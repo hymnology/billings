@@ -384,7 +384,7 @@ mod tests {
             generic: 1,
             chroma: 2,
         };
-        let moved = azmon.melody.transpose(up_major_second);
+        let moved = azmon.melody.transpose(up_major_second).unwrap();
         assert_eq!(DegreeIncipit::of(&azmon.melody), DegreeIncipit::of(&moved));
         // And down a major third (into another key).
         let down_third = Interval {
@@ -393,7 +393,7 @@ mod tests {
         };
         assert_eq!(
             DegreeIncipit::of(&azmon.melody),
-            DegreeIncipit::of(&azmon.melody.transpose(down_third))
+            DegreeIncipit::of(&azmon.melody.transpose(down_third).unwrap())
         );
     }
 

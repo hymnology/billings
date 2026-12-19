@@ -18,7 +18,7 @@ pub mod fixtures;
 
 use duration::{Dur, Key, TimeSig};
 use melody::Melody;
-use pitch::Interval;
+use pitch::{Interval, TransposeError};
 
 // Provenance vocabulary lives in `common`; re-exported here so tune's public
 // paths (`hymn_kernel::tune::Rights`, etc.) mirror EPIC-01's `text` module.
@@ -249,24 +249,29 @@ impl Arrangement {
     }
 
     /// Transpose the whole setting — every voice and the key — by a spelled
-    /// interval, preserving spelling. A pure total function.
-    pub fn transpose(&self, by: Interval) -> Arrangement {
+    /// interval, preserving spelling. Pure.
+    ///
+    /// # Errors
+    ///
+    /// The first [`TransposeError`] from the key or a voice: some note or the
+    /// tonic would need more than two sharps or flats.
+    pub fn transpose(&self, by: Interval) -> Result<Arrangement, TransposeError> {
         let mut voices = Voicing::new();
         for (voice, melody) in self.voices.iter() {
-            voices = voices.with(voice, melody.transpose(by));
+            voices = voices.with(voice, melody.transpose(by)?);
         }
-        Arrangement {
+        Ok(Arrangement {
             id: self.id.clone(),
             tune: self.tune.clone(),
             key: Key {
-                tonic: self.key.tonic.transpose(by),
+                tonic: self.key.tonic.transpose(by)?,
                 mode: self.key.mode,
             },
             time: self.time,
             voices,
             arranger: self.arranger.clone(),
             rights: self.rights.clone(),
-        }
+        })
     }
 
     /// Check well-formedness: the voicing is non-empty and every voice agrees
@@ -373,7 +378,7 @@ mod tests {
             generic: 1,
             chroma: 2,
         };
-        let moved = arr.transpose(up);
+        let moved = arr.transpose(up).unwrap();
 
         assert_eq!(moved.key.tonic.step, pitch::Step::A);
         assert_eq!(moved.key.tonic.alter, 0);
@@ -385,12 +390,23 @@ mod tests {
             assert_ne!(before, after, "{voice} should move");
             assert_eq!(
                 after,
-                &before.transpose(up),
+                &before.transpose(up).unwrap(),
                 "{voice} moves by the interval"
             );
         }
         // Still well-formed after transposition.
         assert_eq!(moved.check(), vec![]);
+    }
+
+    #[test]
+    fn tune_arrangement_transpose_fails_when_the_key_cannot_be_spelled() {
+        // G major up an augmented unison by three semitones would need G♯♯♯.
+        let arr = Arrangement::azmon_satb();
+        let out = arr.transpose(pitch::Interval {
+            generic: 0,
+            chroma: 3,
+        });
+        assert!(matches!(out, Err(TransposeError::AlterOutOfRange { .. })));
     }
 
     #[test]

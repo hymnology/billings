@@ -13,7 +13,7 @@
 use core::fmt;
 
 use crate::hymn::Hymn;
-use crate::tune::pitch::Interval;
+use crate::tune::pitch::{Interval, TransposeError};
 
 mod book;
 mod escape;
@@ -159,10 +159,16 @@ impl Default for EngraveOptions {
 impl Lily {
     /// Engrave a hymn as complete, compilable LilyPond source. Pure and
     /// deterministic: identical inputs yield byte-identical output.
-    pub fn engrave(hymn: &Hymn, opts: &EngraveOptions) -> LilySource {
+    ///
+    /// # Errors
+    ///
+    /// A [`TransposeError`] when [`EngraveOptions::transpose`] moves the key or
+    /// a note to a spelling with more than two sharps or flats. Without a
+    /// transposition this never fails.
+    pub fn engrave(hymn: &Hymn, opts: &EngraveOptions) -> Result<LilySource, TransposeError> {
         // Transpose in the kernel so the emitted notes are already in the key.
         let arrangement = match opts.transpose {
-            Some(by) => hymn.arrangement().transpose(by),
+            Some(by) => hymn.arrangement().transpose(by)?,
             None => hymn.arrangement().clone(),
         };
 
@@ -197,7 +203,7 @@ impl Lily {
             midi,
         ));
 
-        LilySource(out)
+        Ok(LilySource(out))
     }
 }
 
@@ -359,7 +365,7 @@ mod tests {
     fn golden_melisma() {
         Fixture::assert_golden(
             include_str!("../../tests/golden/alleluia_melisma.ly"),
-            Lily::engrave(&Fixture::alleluia_melisma(), &EngraveOptions::default()),
+            Lily::engrave(&Fixture::alleluia_melisma(), &EngraveOptions::default()).unwrap(),
         );
     }
 
@@ -367,7 +373,7 @@ mod tests {
     fn golden_azmon_satb() {
         Fixture::assert_golden(
             include_str!("../../tests/golden/azmon_satb.ly"),
-            Lily::engrave(&Fixture::amazing_grace_hymn(), &EngraveOptions::default()),
+            Lily::engrave(&Fixture::amazing_grace_hymn(), &EngraveOptions::default()).unwrap(),
         );
     }
 
@@ -378,7 +384,8 @@ mod tests {
             Lily::engrave(
                 &Fixture::while_shepherds_unison(),
                 &EngraveOptions::default(),
-            ),
+            )
+            .unwrap(),
         );
     }
 
@@ -392,7 +399,8 @@ mod tests {
                     transpose: Some(Fixture::down_to_ef()),
                     ..Default::default()
                 },
-            ),
+            )
+            .unwrap(),
         );
     }
 
@@ -406,7 +414,8 @@ mod tests {
                     midi: true,
                     ..Default::default()
                 },
-            ),
+            )
+            .unwrap(),
         );
     }
 
@@ -414,7 +423,7 @@ mod tests {
     fn golden_hostile_chars() {
         Fixture::assert_golden(
             include_str!("../../tests/golden/hostile_chars.ly"),
-            Lily::engrave(&Fixture::hostile_hymn(), &EngraveOptions::default()),
+            Lily::engrave(&Fixture::hostile_hymn(), &EngraveOptions::default()).unwrap(),
         );
     }
 
@@ -422,13 +431,17 @@ mod tests {
     fn engrave_is_deterministic() {
         let hymn = Fixture::amazing_grace_hymn();
         let opts = EngraveOptions::default();
-        assert_eq!(Lily::engrave(&hymn, &opts), Lily::engrave(&hymn, &opts));
+        assert_eq!(
+            Lily::engrave(&hymn, &opts).unwrap(),
+            Lily::engrave(&hymn, &opts).unwrap()
+        );
     }
 
     #[test]
     fn source_has_the_expected_skeleton() {
-        let src =
-            Lily::engrave(&Fixture::amazing_grace_hymn(), &EngraveOptions::default()).into_string();
+        let src = Lily::engrave(&Fixture::amazing_grace_hymn(), &EngraveOptions::default())
+            .unwrap()
+            .into_string();
         assert!(src.starts_with("\\version \"2.24.0\"\n"));
         assert!(src.contains("\\header {"));
         assert!(src.contains("title = \"Amazing Grace\""));
@@ -442,7 +455,9 @@ mod tests {
     #[test]
     fn transpose_option_changes_the_key_and_notes() {
         let hymn = Fixture::amazing_grace_hymn();
-        let plain = Lily::engrave(&hymn, &EngraveOptions::default()).into_string();
+        let plain = Lily::engrave(&hymn, &EngraveOptions::default())
+            .unwrap()
+            .into_string();
         let up_major_second = Interval {
             generic: 1,
             chroma: 2,
@@ -454,6 +469,7 @@ mod tests {
                 ..Default::default()
             },
         )
+        .unwrap()
         .into_string();
         // G major -> A major.
         assert!(plain.contains("\\key g \\major"));
@@ -462,9 +478,27 @@ mod tests {
     }
 
     #[test]
+    fn engrave_lily_engrave_refuses_a_transposition_it_cannot_spell() {
+        // G major up three semitones on the same letter would need G♯♯♯.
+        let out = Lily::engrave(
+            &Fixture::amazing_grace_hymn(),
+            &EngraveOptions {
+                transpose: Some(Interval {
+                    generic: 0,
+                    chroma: 3,
+                }),
+                ..Default::default()
+            },
+        );
+        assert!(matches!(out, Err(TransposeError::AlterOutOfRange { .. })));
+    }
+
+    #[test]
     fn midi_option_emits_a_midi_block() {
         let hymn = Fixture::amazing_grace_hymn();
-        let without = Lily::engrave(&hymn, &EngraveOptions::default()).into_string();
+        let without = Lily::engrave(&hymn, &EngraveOptions::default())
+            .unwrap()
+            .into_string();
         let with = Lily::engrave(
             &hymn,
             &EngraveOptions {
@@ -473,6 +507,7 @@ mod tests {
                 ..Default::default()
             },
         )
+        .unwrap()
         .into_string();
         assert!(!without.contains("\\midi"));
         assert!(with.contains("\\midi { \\tempo 4 = 100 }"));
@@ -487,6 +522,7 @@ mod tests {
                 ..Default::default()
             },
         )
+        .unwrap()
         .into_string();
         let lyric_at = src.find("\\lyricsto").unwrap();
         let bass_staff_at = src.rfind("\\clef bass").unwrap();
@@ -508,6 +544,7 @@ mod tests {
                 ..Default::default()
             },
         )
+        .unwrap()
         .into_string();
         assert!(!src.contains("\\lyricmode"));
         assert!(src.contains("\\new ChoirStaff <<"));

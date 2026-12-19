@@ -627,7 +627,7 @@ mod tests {
                 PairingPolicy::Strict,
             )
             .unwrap();
-            Lily::engrave(&hymn, &EngraveOptions::default())
+            Lily::engrave(&hymn, &EngraveOptions::default()).unwrap()
         }
     }
 

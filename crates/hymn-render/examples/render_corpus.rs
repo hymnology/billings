@@ -74,7 +74,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 midi: true,
                 ..Default::default()
             },
-        );
+        )?;
         let rendered = lilypond.render(
             &source,
             &RenderRequest {

@@ -5,6 +5,25 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Breaking — transposition refuses spellings it cannot write
+
+`Pitch::transpose` used to return any alteration, so a strange interval could
+give `fisisis` (bad LilyPond) or `F###4` (YAML that does not parse again). Now
+the alteration must be in −2..=2, and every `transpose` returns a `Result`.
+
+- New `tune::pitch::TransposeError` (`AlterOutOfRange { step, alter }`,
+  `OctaveOutOfRange { octave }`). It implements `std::error::Error`.
+- New const `Pitch::MAX_ALTER` (`2`).
+- These now return `Result<_, TransposeError>`: `Pitch::transpose`,
+  `PitchClass::transpose`, `Event::transpose`, `Phrase::transpose`,
+  `Melody::transpose`, `Arrangement::transpose`.
+- `Lily::engrave` now returns `Result<LilySource, TransposeError>`. It fails
+  only when `EngraveOptions::transpose` is set and cannot be spelled.
+- The octave no longer saturates at the `i8` bound. It is an error.
+
+**Migration:** add `?` or handle the error at each call. With no
+transposition, `Lily::engrave` never fails.
+
 ### Added — EPIC-12 4c: melodic-incipit index
 
 - `HymnalPlan::print_melodic_index` and YAML key `print-melodic-index`
