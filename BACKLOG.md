@@ -81,13 +81,11 @@ None open. (EPIC-13, the no-free-functions refactor, is done and guarded by
 
 Detail in [`docs/TECHNICAL_DEBT.md`](docs/TECHNICAL_DEBT.md). The second deep
 review (2026-12-06, all code except `text/`) found 11 likely bugs and 11 debt
-items; **8 bugs + 1 partial + 1 follow-up and 11 debt items are open.**
+items; **7 bugs + 1 partial + 1 follow-up and 11 debt items are open.**
 
 Open, hand-checked (✔):
 - [ ] 🤖 ✔ **`Pitch::transpose` range** — overflow panic fixed (`f26bf79`); still
   nothing enforces −2..=2, so a weird interval can emit `fisisis` / `F###4`.
-- [ ] 🤖 ✔ **Score always targets a `soprano` voice** — arrangements without one
-  produce LilyPond that fails to compile.
 - [ ] 🤖 ✔ **`verse_name` wraps after 26 stanzas** — stanza 27 overwrites stanza 1.
 
 Also open: 🤖 refrain lyrics never aligned or engraved (follow-up to the refrain
@@ -96,7 +94,8 @@ incipit matches, plus the 11 debt items (subprocess timeout, validation gaps,
 YAML round-trip gaps, thin test coverage, …).
 
 Fixed: ~~strict pairing rejects refrain texts~~ (`b897bf7`, partial — see
-follow-up); ~~render `basename` path traversal~~ (`f580890`).
+follow-up); ~~render `basename` path traversal~~ (`f580890`); ~~score assumes a
+`soprano` voice~~ (2026-12-18).
 
 ## GitHub issues
 
@@ -104,6 +103,7 @@ None open. No open PRs.
 
 ## Recently completed
 
+- 2026-12-18: score engraves settings without a soprano.
 - 2026-12-15: `Pitch::transpose` no longer overflows (`f26bf79`).
 - 2026-12-06: `hymn-render` rejects path-traversal basenames (`f580890`);
   strict pairing accepts texts whose refrain the tune carries (`b897bf7`).
