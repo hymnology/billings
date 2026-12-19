@@ -55,7 +55,7 @@ With 05, 06 and 09 shipped, **EPIC-11's only remaining gate is EPIC-10.**
 ### Suggested order
 
 1. **The open 🤖 bugs** (below) — small, and each produces broken output
-   today. Refrain lyrics first: the refrain fix is half done.
+   today. The YAML pitch-parser overflow first: it can panic.
 2. **EPIC-10** — unblocks EPIC-11 (the songbook reborn), the project's heritage goal.
 3. **EPIC-08**, then **EPIC-07** — 08 absorbs EPIC-12 ripple 4a; 07 absorbs 4b.
 
@@ -82,16 +82,15 @@ None open. (EPIC-13, the no-free-functions refactor, is done and guarded by
 
 Detail in [`docs/TECHNICAL_DEBT.md`](docs/TECHNICAL_DEBT.md). The second deep
 review (2026-12-06, all code except `text/`) found 11 likely bugs and 11 debt
-items; **6 bugs + 1 partial + 1 follow-up and 11 debt items are open.**
+items; **6 bugs and 11 debt items are open.**
 
 Also open: 🤖 YAML pitch parser accepts more than two accidentals (follow-up
-to the `transpose` fix), refrain lyrics never aligned or engraved (follow-up to the refrain
-fix), render-cache correctness, `Degree`/`Dur` overflow, lyric grammar, empty
+to the `transpose` fix; `C###4` is now refused, but 128+ `#` still overflow `i8`), render-cache correctness, `Degree`/`Dur` overflow, lyric grammar, empty
 incipit matches, plus the 11 debt items (subprocess timeout, validation gaps,
 YAML round-trip gaps, thin test coverage, …).
 
-Fixed: ~~`Pitch::transpose` mis-spells~~ (2026-12-19); ~~strict pairing rejects refrain texts~~ (`b897bf7`, partial — see
-follow-up); ~~render `basename` path traversal~~ (`f580890`); ~~score assumes a
+Fixed: ~~`Pitch::transpose` mis-spells~~ (2026-12-19); ~~strict pairing rejects refrain texts~~ (`b897bf7`); ~~refrain lyrics
+never engraved~~ (2026-12-19); ~~render `basename` path traversal~~ (`f580890`); ~~score assumes a
 `soprano` voice~~ (2026-12-18); ~~`verse_name` wraps after 26~~ (2026-12-18).
 
 ## GitHub issues
@@ -102,6 +101,8 @@ None open. No open PRs.
 
 - 2026-12-19: `transpose` and `Lily::engrave` return `Result<_, TransposeError>`;
   no more triple sharps or flats (breaking).
+- 2026-12-19: refrain lyrics aligned to the trailing phrases and engraved
+  after the first verse (breaking: `Alignment.refrain`, new `AlignError` variant).
 - 2026-12-18: EPIC-12 4c — melodic-incipit index (always built, with contours);
   printed page behind `print-melodic-index`.
 

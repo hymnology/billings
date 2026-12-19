@@ -5,6 +5,25 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Breaking — refrain lyrics are aligned and engraved
+
+A hymn whose tune carries the refrain used to pair, but the refrain's words
+got no notes and were never printed. Now they are.
+
+- New `hymn::alignment::RefrainAlignment { phrases: Vec<Vec<Range<u16>>> }`:
+  the note range of each refrain syllable, line by line.
+- `Alignment` gains `pub refrain: Option<RefrainAlignment>`. It is `Some` when
+  the text has a refrain and the tune's phrase count is the first stanza's
+  lines plus the refrain's lines.
+- New `AlignError::RefrainSyllableCountMismatch { line, syllables, notes }`.
+  `Alignment::of` reports it against stanza 0.
+- `Lily::engrave` and `Lily::book` add the refrain's words once, after the
+  first selected stanza (`verseA`), as most hymnals print it.
+
+**Migration:** add `refrain: None` (or `..Default::default()`) where you build
+an `Alignment` literal. Add an arm for the new variant where you match
+`AlignError` in full.
+
 ### Breaking — transposition refuses spellings it cannot write
 
 `Pitch::transpose` used to return any alteration, so a strange interval could

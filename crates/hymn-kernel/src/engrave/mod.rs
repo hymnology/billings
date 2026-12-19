@@ -533,6 +533,57 @@ mod tests {
     }
 
     #[test]
+    fn engrave_lily_engrave_sings_the_refrain_after_the_first_verse_only() {
+        // Two CM stanzas + a refrain whose words are unique, on a tune that
+        // carries it (8.6.8.6.8.6).
+        use crate::text::{Line, Refrain, Syllable};
+        let mut text = HymnText::amazing_grace();
+        text.stanzas.push(text.stanzas[0].clone());
+        let word = |w: &str| Syllable::word(w);
+        text.refrain = Some(Refrain {
+            lines: vec![
+                Line {
+                    syllables: ["Glo", "ry", "glo", "ry", "to", "the", "new", "born"]
+                        .map(word)
+                        .to_vec(),
+                },
+                Line {
+                    syllables: ["King", "of", "all", "the", "earth", "Amen"]
+                        .map(word)
+                        .to_vec(),
+                },
+            ],
+        });
+        let mut tune = Tune::azmon();
+        let extra = tune.melody.phrases[..2].to_vec();
+        tune.melody.phrases.extend(extra);
+        let hymn = Hymn::pair(
+            crate::hymn::HymnId::new("refrain").unwrap(),
+            text,
+            tune,
+            Arrangement::azmon_satb(),
+            PairingPolicy::Strict,
+        )
+        .unwrap();
+
+        let src = Lily::engrave(&hymn, &EngraveOptions::default()).unwrap();
+
+        let verse = |name: &str| {
+            src.as_str()
+                .lines()
+                .find(|l| l.starts_with(&format!("{name} = ")))
+                .unwrap()
+                .to_owned()
+        };
+        assert!(
+            verse("verseA")
+                .ends_with("I see Glo ry glo ry to the new born King of all the earth Amen }"),
+            "{src}"
+        );
+        assert!(!verse("verseB").contains("Glo"), "{src}");
+    }
+
+    #[test]
     fn stanza_selection_limits_verses() {
         // Amazing Grace fixture has one stanza; selecting only stanza 5 yields
         // no verse blocks but still a valid score.

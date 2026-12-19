@@ -2,8 +2,13 @@
 //! lyrics module never re-aligns. Continuation syllables become `--`; melismata
 //! are handled by the slurs the score emits (LilyPond extends a slurred note's
 //! syllable automatically). One `\lyricmode` variable per selected stanza.
+//! A refrain the tune carries is sung once, after the first selected stanza,
+//! as most hymnals print it.
+
+use core::ops::Range;
 
 use crate::hymn::Hymn;
+use crate::text::Syllable;
 
 use super::Lily;
 use super::{EngraveOptions, StanzaSelection};
@@ -42,6 +47,23 @@ impl Lily {
         }
     }
 
+    /// Append one aligned syllable to a lyric line: a space before a word
+    /// start, ` -- ` before a continuation, and an extender ` __` when it is
+    /// sung over more than one note (a melisma), so the lyric visibly spans the
+    /// slur.
+    fn push_syllable(line: &mut String, syllable: &Syllable, notes: &Range<u16>) {
+        let token = Self::lyric_syllable(&syllable.text);
+        if !syllable.starts_word {
+            line.push_str(" -- ");
+        } else if !line.is_empty() {
+            line.push(' ');
+        }
+        line.push_str(&token);
+        if notes.end.saturating_sub(notes.start) > 1 {
+            line.push_str(" __");
+        }
+    }
+
     /// One stanza's lyric line, built by walking its alignment spans in order and
     /// resolving each to its authored syllable.
     fn stanza_lyrics(hymn: &Hymn, stanza: usize) -> String {
@@ -50,37 +72,32 @@ impl Lily {
             return String::new();
         };
         let mut line = String::new();
-        let mut first = true;
-        for phrase_spans in &stanza_alignment.phrases {
-            for span in phrase_spans {
-                let r = span.syllable;
-                let Some(syllable) = text
-                    .stanzas
-                    .get(r.stanza)
-                    .and_then(|s| s.lines.get(r.line))
-                    .and_then(|l| l.syllables.get(r.index))
-                else {
-                    continue;
-                };
-                let token = Self::lyric_syllable(&syllable.text);
-                if syllable.starts_word {
-                    if !first {
-                        line.push(' ');
-                    }
-                    line.push_str(&token);
-                } else {
-                    line.push_str(" -- ");
-                    line.push_str(&token);
-                }
-                // A syllable sung over more than one note (a melisma) gets an
-                // extender line so the lyric visibly spans the slur.
-                if span.notes.end.saturating_sub(span.notes.start) > 1 {
-                    line.push_str(" __");
-                }
-                first = false;
+        for span in stanza_alignment.phrases.iter().flatten() {
+            let r = span.syllable;
+            if let Some(syllable) = text
+                .stanzas
+                .get(r.stanza)
+                .and_then(|s| s.lines.get(r.line))
+                .and_then(|l| l.syllables.get(r.index))
+            {
+                Self::push_syllable(&mut line, syllable, &span.notes);
             }
         }
         line
+    }
+
+    /// Append the refrain's syllables to `line`, walking the refrain alignment.
+    /// Nothing when the hymn has no aligned refrain.
+    fn push_refrain(line: &mut String, hymn: &Hymn) {
+        let (Some(refrain), Some(alignment)) = (&hymn.text().refrain, &hymn.alignment().refrain)
+        else {
+            return;
+        };
+        for (text_line, notes_line) in refrain.lines.iter().zip(&alignment.phrases) {
+            for (syllable, notes) in text_line.syllables.iter().zip(notes_line) {
+                Self::push_syllable(line, syllable, notes);
+            }
+        }
     }
 
     /// The `verseX = \lyricmode { … }` definitions and the variable names to
@@ -95,10 +112,11 @@ impl Lily {
         let mut names = Vec::new();
         for (nth, stanza) in Self::selected(hymn, opts).into_iter().enumerate() {
             let name = format!("{}{suffix}", Self::verse_name(nth));
-            defs.push_str(&format!(
-                "{name} = \\lyricmode {{ {} }}\n",
-                Self::stanza_lyrics(hymn, stanza)
-            ));
+            let mut line = Self::stanza_lyrics(hymn, stanza);
+            if nth == 0 {
+                Self::push_refrain(&mut line, hymn);
+            }
+            defs.push_str(&format!("{name} = \\lyricmode {{ {line} }}\n"));
             names.push(name);
         }
         if !defs.is_empty() {

@@ -39,11 +39,24 @@ pub struct StanzaAlignment {
     pub phrases: Vec<Vec<SyllableSpan>>,
 }
 
+/// The alignment of a text's refrain against the tune's trailing phrases.
+/// `phrases[line][index]` is the note range (within that refrain phrase, rests
+/// excluded) that refrain syllable `index` of refrain line `line` is sung on.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct RefrainAlignment {
+    /// One entry per refrain line, each holding one note range per syllable.
+    pub phrases: Vec<Vec<Range<u16>>>,
+}
+
 /// The alignment of a whole text against a tune.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Alignment {
     /// One entry per stanza.
     pub stanzas: Vec<StanzaAlignment>,
+    /// The refrain's alignment, when the text has a refrain and the tune
+    /// carries it (its phrase count is the stanza's lines plus the refrain's).
+    /// `None` otherwise.
+    pub refrain: Option<RefrainAlignment>,
 }
 
 /// Why a stanza cannot be aligned to a melody.
@@ -69,6 +82,16 @@ pub enum AlignError {
         /// Syllable-bearing note groups the phrase offers.
         notes: usize,
     },
+    /// A refrain line has a different number of syllables than its (trailing)
+    /// phrase has syllable-bearing note groups.
+    RefrainSyllableCountMismatch {
+        /// Zero-based line index within the refrain.
+        line: usize,
+        /// Syllables the refrain line has.
+        syllables: usize,
+        /// Syllable-bearing note groups the phrase offers.
+        notes: usize,
+    },
 }
 
 impl core::fmt::Display for AlignError {
@@ -86,6 +109,14 @@ impl core::fmt::Display for AlignError {
             } => write!(
                 f,
                 "line {line} has {syllables} syllables but its phrase carries {notes}"
+            ),
+            AlignError::RefrainSyllableCountMismatch {
+                line,
+                syllables,
+                notes,
+            } => write!(
+                f,
+                "refrain line {line} has {syllables} syllables but its phrase carries {notes}"
             ),
         }
     }
@@ -129,7 +160,8 @@ impl Alignment {
     /// the stanza's lines plus `refrain_lines` — the stanza aligns to the
     /// leading phrases only and the trailing refrain phrases are skipped. This
     /// keeps alignment in step with [`Meter::fit`](crate::text::meter::Meter::fit),
-    /// which calls that shape `Exact`. The refrain itself is not aligned.
+    /// which calls that shape `Exact`. [`Alignment::align_refrain`] aligns the
+    /// refrain to those trailing phrases.
     fn align_stanza(
         s: usize,
         stanza: &crate::text::Stanza,
@@ -177,6 +209,36 @@ impl Alignment {
         Ok(StanzaAlignment { phrases })
     }
 
+    /// Align the text's refrain against the melody's trailing phrases, when the
+    /// tune carries it: its phrase count is the first stanza's lines plus the
+    /// refrain's lines (the shape `align_stanza` skips). `Ok(None)` when there
+    /// is no refrain or the tune does not carry it.
+    fn align_refrain(
+        text: &HymnText,
+        melody: &Melody,
+    ) -> Result<Option<RefrainAlignment>, AlignError> {
+        let (Some(refrain), Some(first)) = (&text.refrain, text.stanzas.first()) else {
+            return Ok(None);
+        };
+        let stanza_lines = first.lines.len();
+        if refrain.lines.is_empty() || melody.phrases.len() != stanza_lines + refrain.lines.len() {
+            return Ok(None);
+        }
+        let mut phrases = Vec::with_capacity(refrain.lines.len());
+        for (li, line) in refrain.lines.iter().enumerate() {
+            let groups = Self::note_groups(&melody.phrases[stanza_lines + li]);
+            if line.syllable_count() != groups.len() {
+                return Err(AlignError::RefrainSyllableCountMismatch {
+                    line: li,
+                    syllables: line.syllable_count(),
+                    notes: groups.len(),
+                });
+            }
+            phrases.push(groups);
+        }
+        Ok(Some(RefrainAlignment { phrases }))
+    }
+
     /// Mechanically align every stanza of `text` against `melody`. The first stanza
     /// that cannot be aligned is reported (with its index), and never a panic.
     pub fn of(text: &HymnText, melody: &Melody) -> Result<Alignment, (usize, AlignError)> {
@@ -185,7 +247,8 @@ impl Alignment {
 
     /// Like [`Alignment::of`], but stanzas whose index appears in `overrides` take the
     /// supplied [`StanzaAlignment`] verbatim; every other stanza is aligned
-    /// mechanically.
+    /// mechanically. The refrain is always aligned mechanically; a refrain
+    /// error is reported against stanza 0, the stanza it first follows.
     pub fn of_with_overrides(
         text: &HymnText,
         melody: &Melody,
@@ -202,7 +265,8 @@ impl Alignment {
                 );
             }
         }
-        Ok(Alignment { stanzas })
+        let refrain = Self::align_refrain(text, melody).map_err(|e| (0, e))?;
+        Ok(Alignment { stanzas, refrain })
     }
 }
 
@@ -250,6 +314,62 @@ mod tests {
         assert_eq!(alignment.stanzas[0].phrases.len(), 4);
         assert_eq!(alignment.stanzas[0].phrases[0].len(), 8);
         assert_eq!(alignment.stanzas[0].phrases[3].len(), 6);
+    }
+
+    #[test]
+    fn hymn_alignment_alignment_of_aligns_carried_refrain_to_trailing_phrases() {
+        // CM stanza + an 8.6 refrain against 8.6.8.6.8.6: the refrain's two
+        // lines take the tune's last two phrases, one note per syllable.
+        let mut text = HymnText::amazing_grace();
+        let refrain_lines = text.stanzas[0].lines[..2].to_vec();
+        text.refrain = Some(crate::text::Refrain {
+            lines: refrain_lines,
+        });
+        let mut tune = Tune::azmon();
+        let extra = tune.melody.phrases[..2].to_vec();
+        tune.melody.phrases.extend(extra);
+
+        let alignment = Alignment::of(&text, &tune.melody).unwrap();
+
+        let refrain = alignment.refrain.expect("the carried refrain is aligned");
+        assert_eq!(refrain.phrases.len(), 2);
+        assert_eq!(refrain.phrases[0].len(), 8);
+        assert_eq!(refrain.phrases[1].len(), 6);
+        assert_eq!(refrain.phrases[1][5], 5..6);
+    }
+
+    #[test]
+    fn hymn_alignment_alignment_of_has_no_refrain_without_one() {
+        let alignment = Alignment::of(&HymnText::amazing_grace(), &Tune::azmon().melody).unwrap();
+        assert_eq!(alignment.refrain, None);
+    }
+
+    #[test]
+    fn hymn_alignment_alignment_of_reports_refrain_syllable_mismatch() {
+        // The refrain's first line has 9 syllables; its phrase carries 8.
+        let mut text = HymnText::amazing_grace();
+        let mut refrain_lines = text.stanzas[0].lines[..2].to_vec();
+        refrain_lines[0]
+            .syllables
+            .push(crate::text::Syllable::word("extra"));
+        text.refrain = Some(crate::text::Refrain {
+            lines: refrain_lines,
+        });
+        let mut tune = Tune::azmon();
+        let extra = tune.melody.phrases[..2].to_vec();
+        tune.melody.phrases.extend(extra);
+
+        assert_eq!(
+            Alignment::of(&text, &tune.melody),
+            Err((
+                0,
+                AlignError::RefrainSyllableCountMismatch {
+                    line: 0,
+                    syllables: 9,
+                    notes: 8,
+                }
+            ))
+        );
     }
 
     #[test]
