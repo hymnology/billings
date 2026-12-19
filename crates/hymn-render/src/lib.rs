@@ -301,6 +301,10 @@ pub enum RenderError {
     /// `..`, or containing `/`, `\` or NUL), so it could write outside the
     /// requested directories. Carries the rejected value.
     InvalidBasename(String),
+    /// LilyPond succeeded but did not write a requested format (e.g. MIDI from
+    /// a source with no `\midi` block). Nothing is written to `out_dir` or the
+    /// cache.
+    MissingOutput(Format),
     /// Filesystem or process I/O failed.
     Io(std::io::Error),
 }
@@ -321,6 +325,11 @@ impl std::fmt::Display for RenderError {
             RenderError::InvalidBasename(b) => write!(
                 f,
                 "invalid render basename {b:?}: must be a plain file name (no '/', '\\', NUL, '.' or '..')"
+            ),
+            RenderError::MissingOutput(format) => write!(
+                f,
+                "lilypond wrote no .{} file for this source",
+                format.extension()
             ),
             RenderError::Io(e) => write!(f, "render I/O error: {e}"),
         }
@@ -430,14 +439,19 @@ impl Lilypond {
         // content key alone is not enough: two concurrent renders of the same
         // source (threads, or parallel tests) would share the dir, and the first
         // to finish would delete it out from under the other's LilyPond run.
+        //
+        // LilyPond writes its output into that dir too, never straight into
+        // out_dir: only the requested files are moved out, so a MIDI-only run
+        // leaves no stray PDF, and an old file in out_dir is never mistaken
+        // for this run's output.
         static RENDER_SEQ: AtomicU64 = AtomicU64::new(0);
         let seq = RENDER_SEQ.fetch_add(1, Ordering::Relaxed);
-        let work =
-            std::env::temp_dir().join(format!("hymn-render-{key}-{}-{seq}", std::process::id()));
-        std::fs::create_dir_all(&work)?;
-        let input = work.join(format!("{}.ly", req.basename));
+        let work = WorkDir::create(
+            std::env::temp_dir().join(format!("hymn-render-{key}-{}-{seq}", std::process::id())),
+        )?;
+        let input = work.0.join(format!("{}.ly", req.basename));
         std::fs::write(&input, src.as_str())?;
-        let out_base = req.out_dir.join(&req.basename);
+        let out_base = work.0.join(&req.basename);
 
         // LilyPond's graphical backends are mutually exclusive per run (cairo for
         // PDF/PNG, a separate backend for SVG), so we invoke it once per vector
@@ -471,7 +485,6 @@ impl Lilypond {
             let output = cmd.output()?;
             if !output.status.success() {
                 let raw_stderr = String::from_utf8_lossy(&output.stderr).into_owned();
-                let _ = std::fs::remove_dir_all(&work);
                 return Err(RenderError::Compile {
                     diagnostics: Diagnostic::parse(&raw_stderr),
                     raw_stderr,
@@ -479,8 +492,21 @@ impl Lilypond {
             }
         }
 
-        let artifacts = Artifact::collect(&req.out_dir, &req.basename, formats)?;
-        let _ = std::fs::remove_dir_all(&work);
+        // Every requested format must exist before anything is moved out.
+        let produced = Artifact::collect(&work.0, &req.basename, formats)?;
+        let mut artifacts = Vec::with_capacity(produced.len());
+        for artifact in produced {
+            let name = artifact
+                .path
+                .file_name()
+                .ok_or_else(|| std::io::Error::other("lilypond output path has no file name"))?;
+            let dest = req.out_dir.join(name);
+            Artifact::place(&artifact.path, &dest)?;
+            artifacts.push(Artifact {
+                path: dest,
+                ..artifact
+            });
+        }
         Ok(artifacts)
     }
 
@@ -504,7 +530,7 @@ impl Lilypond {
             let dest = req
                 .out_dir
                 .join(format!("{}.{}", req.basename, format.extension()));
-            std::fs::copy(&cached, &dest)?;
+            Artifact::place(&cached, &dest)?;
             let bytes = std::fs::read(&dest)?;
             artifacts.push(Artifact {
                 path: dest,
@@ -525,9 +551,26 @@ impl Lilypond {
         std::fs::create_dir_all(&entry)?;
         for artifact in artifacts {
             let dest = entry.join(format!("output.{}", artifact.format.extension()));
-            std::fs::copy(&artifact.path, &dest)?;
+            Artifact::place(&artifact.path, &dest)?;
         }
         Ok(())
+    }
+}
+
+/// A per-render temp dir, removed when dropped — on success, on a compile
+/// error, and on any early `?` return alike.
+struct WorkDir(PathBuf);
+
+impl WorkDir {
+    fn create(path: PathBuf) -> Result<WorkDir, RenderError> {
+        std::fs::create_dir_all(&path)?;
+        Ok(WorkDir(path))
+    }
+}
+
+impl Drop for WorkDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
     }
 }
 
@@ -550,8 +593,30 @@ impl Fnv1a {
 }
 
 impl Artifact {
-    /// Collect the expected artifact files LilyPond wrote for `basename`, hashing
-    /// each. A missing single-page vector file falls back to the `-1` page suffix.
+    /// Copy `from` to `to` atomically: copy to a temp file beside `to`, then
+    /// rename it into place. A reader (or a later cache lookup) sees either
+    /// the old file or the whole new one, never a cut-off copy.
+    fn place(from: &Path, to: &Path) -> Result<(), RenderError> {
+        static PLACE_SEQ: AtomicU64 = AtomicU64::new(0);
+        let seq = PLACE_SEQ.fetch_add(1, Ordering::Relaxed);
+        let name = to
+            .file_name()
+            .ok_or_else(|| std::io::Error::other("destination has no file name"))?;
+        let tmp = to.with_file_name(format!(
+            ".{}.tmp-{}-{seq}",
+            name.to_string_lossy(),
+            std::process::id()
+        ));
+        std::fs::copy(from, &tmp)?;
+        std::fs::rename(&tmp, to).inspect_err(|_| {
+            let _ = std::fs::remove_file(&tmp);
+        })?;
+        Ok(())
+    }
+
+    /// Collect the artifact files LilyPond wrote for `basename`, hashing each.
+    /// A missing single-page vector file falls back to the `-1` page suffix.
+    /// A requested format with no file is [`RenderError::MissingOutput`].
     fn collect(
         out_dir: &Path,
         basename: &str,
@@ -569,7 +634,7 @@ impl Artifact {
                 if paged.exists() {
                     paged
                 } else {
-                    continue; // format not produced (e.g. no \midi block) — skip
+                    return Err(RenderError::MissingOutput(format));
                 }
             };
             let bytes = std::fs::read(&path)?;
@@ -628,6 +693,53 @@ mod tests {
             )
             .unwrap();
             Lily::engrave(&hymn, &EngraveOptions::default()).unwrap()
+        }
+
+        /// A fresh, empty scratch dir unique to this test and process.
+        fn scratch(name: &str) -> PathBuf {
+            let dir = std::env::temp_dir()
+                .join(format!("hymn-render-unit-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            dir
+        }
+
+        /// A fake `lilypond`: answers `--version`, and for a render writes
+        /// `<-o base>.<fmt>` (PDF when no `--formats`), plus `<base>.midi` when
+        /// the input has a `\midi` block — as the real binary does.
+        #[cfg(unix)]
+        fn stub(name: &str) -> Lilypond {
+            use std::os::unix::fs::PermissionsExt;
+            let bin = Self::scratch(&format!("{name}-bin")).join("lilypond");
+            std::fs::write(
+                &bin,
+                r#"#!/bin/sh
+if [ "$1" = "--version" ]; then echo "GNU LilyPond 2.24.0"; exit 0; fi
+fmt=pdf
+while [ $# -gt 1 ]; do
+  case "$1" in
+    --formats=*) fmt="${1#--formats=}" ;;
+    -o) shift; out="$1" ;;
+  esac
+  shift
+done
+echo "fake $fmt" > "$out.$fmt"
+if grep -q 'midi' "$1"; then echo "fake midi" > "$out.midi"; fi
+"#,
+            )
+            .unwrap();
+            std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+            Lilypond::at(&bin).unwrap()
+        }
+
+        /// The file names in `dir`, sorted.
+        fn names(dir: &Path) -> Vec<String> {
+            let mut names: Vec<String> = std::fs::read_dir(dir)
+                .unwrap()
+                .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+                .collect();
+            names.sort();
+            names
         }
     }
 
@@ -734,6 +846,72 @@ mod tests {
                 other => panic!("{bad:?} should be rejected, got {other:?}"),
             }
         }
+    }
+
+    // --- stub-binary tests: a fake `lilypond` shell script, Unix only ---
+
+    #[cfg(unix)]
+    #[test]
+    fn lilypond_render_midi_only_writes_no_stray_pdf() {
+        let ly = Fixture::stub("midi-only");
+        let out = Fixture::scratch("midi-only-out");
+        let req = RenderRequest {
+            formats: Formats::MIDI,
+            out_dir: out.clone(),
+            ..Fixture::request_named("hymn")
+        };
+        let src = hymn_kernel::engrave::LilySource::from_raw("\\score { \\midi { } }");
+
+        let rendered = ly.render(&src, &req).unwrap();
+
+        assert_eq!(rendered.artifacts.len(), 1);
+        assert_eq!(Fixture::names(&out), ["hymn.midi"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn lilypond_render_refuses_to_report_a_stale_file_as_fresh() {
+        // An old hymn.midi sits in out_dir; this source has no \midi block,
+        // so the run produces none. The old file must not be handed back.
+        let ly = Fixture::stub("stale");
+        let out = Fixture::scratch("stale-out");
+        std::fs::write(out.join("hymn.midi"), "old").unwrap();
+        let req = RenderRequest {
+            formats: Formats::PDF | Formats::MIDI,
+            out_dir: out.clone(),
+            ..Fixture::request_named("hymn")
+        };
+        let src = hymn_kernel::engrave::LilySource::from_raw("\\score { }");
+
+        let err = ly.render(&src, &req).unwrap_err();
+
+        assert!(
+            matches!(err, RenderError::MissingOutput(Format::Midi)),
+            "got {err:?}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn lilypond_render_second_call_is_a_clean_cache_hit() {
+        let ly = Fixture::stub("cache");
+        let out = Fixture::scratch("cache-out");
+        let cache = Fixture::scratch("cache-store");
+        let req = RenderRequest {
+            formats: Formats::PDF | Formats::SVG,
+            out_dir: out.clone(),
+            cache: Some(cache.clone()),
+            ..Fixture::request_named("hymn")
+        };
+        let src = hymn_kernel::engrave::LilySource::from_raw("\\score { }");
+
+        assert!(!ly.render(&src, &req).unwrap().from_cache);
+        let second = ly.render(&src, &req).unwrap();
+
+        assert!(second.from_cache);
+        assert_eq!(Fixture::names(&out), ["hymn.pdf", "hymn.svg"]);
+        let entry = cache.join(req.cache_key(&src, ly.version()));
+        assert_eq!(Fixture::names(&entry), ["output.pdf", "output.svg"]);
     }
 
     #[test]

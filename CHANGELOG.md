@@ -5,6 +5,22 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Breaking — `hymn-render` never hands back a stale or partial file
+
+- New `RenderError::MissingOutput(Format)`. `Lilypond::render` returns it when
+  LilyPond does not write a requested format (e.g. MIDI from a source with no
+  `\midi` block). It used to skip that format, so an old file of that name in
+  `out_dir` could be returned, and the cache entry never completed.
+- LilyPond now writes into the per-call temp dir. Only the requested files move
+  to `out_dir`, so a MIDI-only render leaves no stray PDF.
+- Files in `out_dir` and in the cache are written to a temp file and then
+  renamed, so an interrupted run cannot leave a cut-off file that later counts
+  as a cache hit.
+- The temp dir is removed on every exit path, errors included.
+
+**Migration:** add an arm for `RenderError::MissingOutput` where you match
+`RenderError` in full.
+
 ### Breaking — refrain lyrics are aligned and engraved
 
 A hymn whose tune carries the refrain used to pair, but the refrain's words
