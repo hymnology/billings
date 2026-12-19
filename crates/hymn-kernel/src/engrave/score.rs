@@ -66,8 +66,36 @@ impl Lily {
         out
     }
 
+    /// The `\new Voice` lines for one staff that holds an upper and a lower
+    /// voice: split stems when both are present, one plain voice when only one
+    /// is, nothing when neither is.
+    fn staff_voices(
+        arr: &Arrangement,
+        (upper, upper_name): (Voice, &str),
+        (lower, lower_name): (Voice, &str),
+        suffix: &str,
+    ) -> String {
+        match (arr.part(upper).is_some(), arr.part(lower).is_some()) {
+            (true, true) => format!(
+                "      \\new Voice = \"{upper_name}\" {{ \\voiceOne \\{upper_name}{suffix} }}\n\
+                 \x20     \\new Voice = \"{lower_name}\" {{ \\voiceTwo \\{lower_name}{suffix} }}\n"
+            ),
+            (true, false) => {
+                format!("      \\new Voice = \"{upper_name}\" {{ \\{upper_name}{suffix} }}\n")
+            }
+            (false, true) => {
+                format!("      \\new Voice = \"{lower_name}\" {{ \\{lower_name}{suffix} }}\n")
+            }
+            (false, false) => String::new(),
+        }
+    }
+
     /// The `\score { }` block referencing the (suffixed) voice, `global`, and lyric
     /// variables. `midi` carries the tempo when a `\midi` block is wanted.
+    ///
+    /// Only staves with at least one present voice are drawn. Lyrics attach to
+    /// the highest voice present (soprano in a full setting); with no voice at
+    /// all, no lyric lines are emitted.
     pub(crate) fn score_block(
         arr: &Arrangement,
         lyric_vars: &[String],
@@ -76,31 +104,33 @@ impl Lily {
         midi: Option<u16>,
     ) -> String {
         let has = |v: Voice| arr.part(v).is_some();
-
-        let lyric_lines: String = lyric_vars
-            .iter()
-            .map(|v| format!("    \\new Lyrics \\lyricsto \"soprano\" \\{v}\n"))
-            .collect();
+        let target = VOICES.iter().find(|(v, _)| has(*v));
+        let lyric_lines: String = match target {
+            Some((_, name)) => lyric_vars
+                .iter()
+                .map(|v| format!("    \\new Lyrics \\lyricsto \"{name}\" \\{v}\n"))
+                .collect(),
+            None => String::new(),
+        };
+        let target_on_upper = matches!(target, Some((Voice::Soprano | Voice::Alto, _)));
 
         let mut s = String::from("\\score {\n  \\new ChoirStaff <<\n");
 
-        // Upper staff: soprano, and alto beneath it with split stems if present.
-        s.push_str(&format!("    \\new Staff <<\n      \\global{suffix}\n"));
-        if has(Voice::Alto) {
-            s.push_str(&format!(
-                "      \\new Voice = \"soprano\" {{ \\voiceOne \\soprano{suffix} }}\n"
+        // Upper staff: soprano and alto, split stems when both are present.
+        if has(Voice::Soprano) || has(Voice::Alto) {
+            s.push_str(&format!("    \\new Staff <<\n      \\global{suffix}\n"));
+            s.push_str(&Self::staff_voices(
+                arr,
+                (Voice::Soprano, "soprano"),
+                (Voice::Alto, "alto"),
+                suffix,
             ));
-            s.push_str(&format!(
-                "      \\new Voice = \"alto\" {{ \\voiceTwo \\alto{suffix} }}\n"
-            ));
-        } else {
-            s.push_str(&format!(
-                "      \\new Voice = \"soprano\" {{ \\soprano{suffix} }}\n"
-            ));
+            s.push_str("    >>\n");
         }
-        s.push_str("    >>\n");
 
-        if let LyricPlacement::Interlinear = lyrics {
+        if let LyricPlacement::Interlinear = lyrics
+            && target_on_upper
+        {
             s.push_str(&lyric_lines);
         }
 
@@ -109,24 +139,21 @@ impl Lily {
             s.push_str(&format!(
                 "    \\new Staff <<\n      \\global{suffix}\n      \\clef bass\n"
             ));
-            match (has(Voice::Tenor), has(Voice::Bass)) {
-                (true, true) => {
-                    s.push_str(&format!(
-                        "      \\new Voice = \"tenor\" {{ \\voiceOne \\tenor{suffix} }}\n"
-                    ));
-                    s.push_str(&format!(
-                        "      \\new Voice = \"bass\" {{ \\voiceTwo \\bass{suffix} }}\n"
-                    ));
-                }
-                (true, false) => s.push_str(&format!(
-                    "      \\new Voice = \"tenor\" {{ \\tenor{suffix} }}\n"
-                )),
-                (false, true) => s.push_str(&format!(
-                    "      \\new Voice = \"bass\" {{ \\bass{suffix} }}\n"
-                )),
-                (false, false) => unreachable!(),
-            }
+            s.push_str(&Self::staff_voices(
+                arr,
+                (Voice::Tenor, "tenor"),
+                (Voice::Bass, "bass"),
+                suffix,
+            ));
             s.push_str("    >>\n");
+        }
+
+        // Interlinear lyrics for a setting with no upper voice sit under the
+        // lower staff, the one that carries them.
+        if let LyricPlacement::Interlinear = lyrics
+            && !target_on_upper
+        {
+            s.push_str(&lyric_lines);
         }
 
         if let LyricPlacement::BlockBelow = lyrics {
@@ -139,5 +166,64 @@ impl Lily {
         }
         s.push_str("}\n");
         s
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tune::Voicing;
+
+    /// Shared builders for these tests.
+    struct Fixture;
+
+    impl Fixture {
+        /// The Azmon SATB setting cut down to the given voices.
+        fn azmon_with(voices: &[Voice]) -> Arrangement {
+            let mut arr = Arrangement::azmon_satb();
+            let mut voicing = Voicing::new();
+            for &v in voices {
+                let m = arr.part(v).cloned().unwrap();
+                voicing = voicing.with(v, m);
+            }
+            arr.voices = voicing;
+            arr
+        }
+
+        fn score(arr: &Arrangement) -> String {
+            Lily::score_block(
+                arr,
+                &["verseA".to_owned()],
+                "",
+                LyricPlacement::Interlinear,
+                None,
+            )
+        }
+    }
+
+    #[test]
+    fn engrave_score_lily_score_block_without_soprano_references_no_soprano() {
+        let s = Fixture::score(&Fixture::azmon_with(&[Voice::Tenor, Voice::Bass]));
+        assert!(!s.contains("soprano"), "{s}");
+        // Lyrics attach to the highest present voice.
+        assert!(s.contains("\\lyricsto \"tenor\""), "{s}");
+        // Only the lower staff is drawn.
+        assert_eq!(s.matches("\\new Staff").count(), 1, "{s}");
+    }
+
+    #[test]
+    fn engrave_score_lily_score_block_lone_alto_is_one_unsplit_voice() {
+        let s = Fixture::score(&Fixture::azmon_with(&[Voice::Alto]));
+        assert!(!s.contains("soprano"), "{s}");
+        assert!(s.contains("\\new Voice = \"alto\" { \\alto }"), "{s}");
+        assert!(s.contains("\\lyricsto \"alto\""), "{s}");
+    }
+
+    #[test]
+    fn engrave_score_lily_score_block_satb_still_targets_soprano() {
+        let s = Fixture::score(&Arrangement::azmon_satb());
+        assert!(s.contains("\\lyricsto \"soprano\""), "{s}");
+        assert!(s.contains("\\voiceOne \\soprano"), "{s}");
+        assert!(s.contains("\\voiceTwo \\alto"), "{s}");
     }
 }

@@ -63,3 +63,7 @@ crates yet.
 - `Pitch::transpose` (and `PitchClass::transpose`) no longer panics on a large
   `Interval::generic` (`i8` overflow). An octave or alteration beyond `i8` now
   saturates instead of wrapping or becoming a natural.
+- `Lily::engrave` and `Lily::book` no longer reference a `soprano` voice the
+  arrangement lacks. Lyrics attach to the highest voice present, and only
+  staves with a voice are drawn. Before, a setting without a soprano produced
+  LilyPond that failed to compile.
