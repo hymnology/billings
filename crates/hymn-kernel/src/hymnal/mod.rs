@@ -12,7 +12,7 @@ use crate::hymn::{Hymn, HymnId};
 
 pub mod indices;
 
-pub use indices::{IndexRow, Indices, MetricalRow};
+pub use indices::{IndexRow, Indices, MelodicRow, MelodicTune, MetricalRow};
 
 /// A hymn's book-local number (what a hymnal prints beside the entry).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
@@ -78,6 +78,9 @@ pub struct HymnalPlan {
     pub numbering: NumberingPlan,
     /// Cross-reference policy for shared tunes.
     pub cross_reference: XrefPolicy,
+    /// Print the melodic-incipit index page in the book. The index data is
+    /// always built.
+    pub print_melodic_index: bool,
 }
 
 // ---------------------------------------------------------------------------
@@ -125,6 +128,8 @@ pub struct Hymnal {
     pub sections: Vec<Section>,
     /// The six classic indices.
     pub indices: Indices,
+    /// Print the melodic-incipit index page (copied from the plan).
+    pub print_melodic_index: bool,
 }
 
 impl Hymnal {
@@ -236,6 +241,7 @@ impl Hymnal {
             title: plan.title.clone(),
             sections,
             indices,
+            print_melodic_index: plan.print_melodic_index,
         })
     }
 }
@@ -289,8 +295,19 @@ mod tests {
                 ],
                 numbering,
                 cross_reference: XrefPolicy::Omit,
+                print_melodic_index: false,
             }
         }
+    }
+
+    #[test]
+    fn hymnal_compose_copies_print_melodic_index() {
+        let hymns = || vec![Fixture::ag_hymn("ag"), Fixture::ws_hymn("ws")];
+        let mut plan = Fixture::two_section_plan(NumberingPlan::Sequential { start: 1 });
+        plan.print_melodic_index = true;
+        assert!(Hymnal::compose(&plan, hymns()).unwrap().print_melodic_index);
+        plan.print_melodic_index = false;
+        assert!(!Hymnal::compose(&plan, hymns()).unwrap().print_melodic_index);
     }
 
     #[test]
@@ -334,6 +351,7 @@ mod tests {
             }],
             numbering: NumberingPlan::PreserveSource,
             cross_reference: XrefPolicy::Omit,
+            print_melodic_index: false,
         };
         let book = Hymnal::compose(&plan, vec![ag]).unwrap();
         assert_eq!(book.sections[0].entries[0].number, HymnNumber(42));
@@ -386,6 +404,7 @@ mod tests {
             }],
             numbering: NumberingPlan::PreserveSource,
             cross_reference: XrefPolicy::Omit,
+            print_melodic_index: false,
         };
         let err = Hymnal::compose(&plan, vec![Fixture::ag_hymn("ag")]).unwrap_err();
         assert_eq!(

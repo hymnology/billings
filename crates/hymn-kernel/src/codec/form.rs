@@ -644,6 +644,8 @@ pub(crate) struct HymnalPlanForm {
     numbering: NumberingForm,
     #[serde(default)]
     cross_reference: XrefForm,
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    print_melodic_index: bool,
 }
 
 impl HymnalPlanForm {
@@ -673,6 +675,7 @@ impl HymnalPlanForm {
                 XrefForm::Omit => XrefPolicy::Omit,
                 XrefForm::CrossReference => XrefPolicy::CrossReference,
             },
+            print_melodic_index: self.print_melodic_index,
         })
     }
 
@@ -698,6 +701,7 @@ impl HymnalPlanForm {
                 XrefPolicy::Omit => XrefForm::Omit,
                 XrefPolicy::CrossReference => XrefForm::CrossReference,
             },
+            print_melodic_index: p.print_melodic_index,
         }
     }
 }

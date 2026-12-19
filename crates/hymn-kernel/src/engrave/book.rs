@@ -3,7 +3,7 @@
 //! markup back matter. Reuses the single-hymn plate emission with per-entry
 //! variable namespacing.
 
-use crate::hymnal::Hymnal;
+use crate::hymnal::{HymnNumber, Hymnal};
 
 use super::Lily;
 use super::{EngraveOptions, LilySource, LyricPlacement, Paper};
@@ -99,6 +99,9 @@ impl Lily {
         }
 
         out.push_str(&Self::metrical_index_bookpart(hymnal));
+        if hymnal.print_melodic_index {
+            out.push_str(&Self::melodic_index_bookpart(hymnal));
+        }
         out.push_str("}\n");
 
         LilySource::from_raw(out)
@@ -116,21 +119,45 @@ impl Lily {
                 Self::quoted(&row.meter)
             ));
             for tune in &row.tunes {
-                let numbers = tune
-                    .numbers
-                    .iter()
-                    .map(ToString::to_string)
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                s.push_str(&format!(
-                    "      \\line {{ \"    \" {} \"  \" {} }}\n",
-                    Self::quoted(&tune.label),
-                    Self::quoted(&numbers)
-                ));
+                s.push_str(&Self::index_tune_line(&tune.label, &tune.numbers));
             }
         }
         s.push_str("    }\n  }\n");
         s
+    }
+
+    /// The melodic-incipit index (EPIC-12 4c) as a `\bookpart` of markup: each
+    /// incipit in phrase groups, in bold, then its tunes indented with their
+    /// numbers. Contours are data only and are not printed.
+    fn melodic_index_bookpart(hymnal: &Hymnal) -> String {
+        let mut s = String::from(
+            "  \\bookpart {\n    \\header { title = \"Melodic Index\" }\n    \\markup \\column {\n",
+        );
+        for row in &hymnal.indices.melodic {
+            s.push_str(&format!(
+                "      \\line {{ \\bold {} }}\n",
+                Self::quoted(&row.grouped())
+            ));
+            for tune in &row.tunes {
+                s.push_str(&Self::index_tune_line(&tune.name, &tune.numbers));
+            }
+        }
+        s.push_str("    }\n  }\n");
+        s
+    }
+
+    /// One indented index line: a label and its comma-separated numbers.
+    fn index_tune_line(label: &str, numbers: &[HymnNumber]) -> String {
+        let numbers = numbers
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join(", ");
+        format!(
+            "      \\line {{ \"    \" {} \"  \" {} }}\n",
+            Self::quoted(label),
+            Self::quoted(&numbers)
+        )
     }
 }
 
@@ -147,6 +174,12 @@ mod tests {
     struct Fixture;
 
     impl Fixture {
+        fn seed_booklet_melodic() -> Hymnal {
+            let mut h = Self::seed_booklet();
+            h.print_melodic_index = true;
+            h
+        }
+
         fn seed_booklet() -> Hymnal {
             let ag = Hymn::pair(
                 HymnId::new("amazing-grace-azmon").unwrap(),
@@ -175,6 +208,7 @@ mod tests {
                 }],
                 numbering: NumberingPlan::Sequential { start: 1 },
                 cross_reference: XrefPolicy::Omit,
+                print_melodic_index: false,
             };
             Hymnal::compose(&plan, vec![ag, ws]).unwrap()
         }
@@ -212,6 +246,39 @@ mod tests {
         // hymn-render's `render_corpus --book`).
         let golden = include_str!("../../tests/golden/seed_booklet.ly");
         let src = Lily::book(&Fixture::seed_booklet(), &BookOptions::default());
+        assert_eq!(src.as_str().trim_end(), golden.trim_end());
+    }
+
+    #[test]
+    fn engrave_book_melodic_index_page_only_when_switched_on() {
+        let opts = BookOptions::default();
+        let off = Lily::book(&Fixture::seed_booklet(), &opts).into_string();
+        assert!(!off.contains("Melodic Index"));
+
+        let hymnal = Fixture::seed_booklet_melodic();
+        let on = Lily::book(&hymnal, &opts).into_string();
+        let page = on.find("title = \"Melodic Index\"").expect("melodic page");
+        let metrical = on.find("title = \"Metrical Index\"").unwrap();
+        assert!(metrical < page);
+        for row in &hymnal.indices.melodic {
+            assert!(on.contains(&format!("\\bold {}", Lily::quoted(&row.grouped()))));
+        }
+    }
+
+    #[test]
+    fn engrave_book_melodic_index_escapes_tune_names() {
+        let mut hymnal = Fixture::seed_booklet_melodic();
+        let hostile = r#"AZ"MON\"#;
+        hymnal.indices.melodic[0].tunes[0].name = hostile.to_owned();
+        let src = Lily::book(&hymnal, &BookOptions::default()).into_string();
+        assert!(src.contains(&Lily::quoted(hostile)));
+        assert!(!src.contains(&format!("\"{hostile}\"")));
+    }
+
+    #[test]
+    fn engrave_book_golden_seed_booklet_melodic() {
+        let golden = include_str!("../../tests/golden/seed_booklet_melodic.ly");
+        let src = Lily::book(&Fixture::seed_booklet_melodic(), &BookOptions::default());
         assert_eq!(src.as_str().trim_end(), golden.trim_end());
     }
 }

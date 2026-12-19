@@ -268,7 +268,7 @@ whether 12a (real similarity/tune-family work) is warranted.
 - [ ] **4a.** EPIC-08 ripple: `textures`, `incipits` columns + fit queries.
 - [ ] **4b.** EPIC-07 ripple: `match_tune` in the review queue; `CorpusNumber`
       allocation at promotion, recorded in provenance.
-- [ ] **4c.** EPIC-09 ripple: melodic-incipit index. Always built into
+- [x] **4c.** EPIC-09 ripple: melodic-incipit index. Always built into
       `Indices` (each tune row also carries its `Contour`); the printed
       `\book` page is behind the plan opt-in `print-melodic-index`.
       Design: `docs/superpowers/specs/2026-12-18-melodic-incipit-index-design.md`.
