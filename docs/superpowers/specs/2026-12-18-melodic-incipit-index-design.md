@@ -17,7 +17,11 @@ each other so they are easy to organize.
 
 ## Non-goals
 
-- No fuzzy or prefix grouping of near-versions (decided: sort only, for now).
+- No fuzzy or prefix grouping of near-versions (decided: sort only, for now;
+  contour grouping is EPIC-12 5e).
+- No tonic-based keynote; the incipit keeps counting from the final note
+  (EPIC-12 5i).
+- None of the other methods in EPIC-12 Phase 5.
 - No interval strings, no Parsons-contour index.
 - No change to `match_tune` or to the empty-incipit matching bug (tracked
   separately in `docs/TECHNICAL_DEBT.md`).
@@ -41,10 +45,15 @@ share one row. Nothing else merges.
 
 ## Design
 
-- `hymnal/indices.rs`: new `MelodicRow { incipit: DegreeIncipit, tunes: Vec<IndexRow> }`
+- `hymnal/indices.rs`: new `MelodicRow { incipit: DegreeIncipit, tunes: Vec<MelodicTune> }`,
+  `MelodicTune { name: String, contour: Contour, numbers: Vec<HymnNumber> }`,
   and a new field `Indices::melodic: Vec<MelodicRow>`, built in `Indices::build`.
   - One row per distinct `DegreeIncipit`; under it, tune names with their
-    hymn numbers (`IndexRow`, via `build_rows`).
+    hymn numbers, ordered like `build_rows`.
+  - Each tune carries its Parsons `Contour` (`Contour::of`, whole lyric
+    stream). Contour codes tolerate variants, so later search (EPIC-08,
+    EPIC-12 5e) can find versions that differ by a note or two. Data only:
+    not printed. (Decided.)
   - Honors `XrefPolicy` the same way the tune-name index does.
   - Sort key, per note: degree number (1–7), then octave (`D` < plain < `U`);
     a shorter incipit that is a prefix of a longer one sorts first.
@@ -57,9 +66,12 @@ share one row. Nothing else merges.
 - `codec/form.rs`: `HymnalPlanForm` gets `print-melodic-index`, `#[serde(default)]`.
   Existing YAML plans parse unchanged; round-trip stays exact.
 - `engrave/book.rs`: when `hymnal.print_melodic_index` is true, append a
-  `\bookpart` after the metrical index: each row's incipit in human form
-  (`5 1 7 6 5 …`), then tune name and numbers. Text goes through the existing
-  escape helpers.
+  `\bookpart` after the metrical index: each row's incipit, then tune name
+  and numbers. Text goes through the existing escape helpers.
+  - The incipit prints in phrase groups, as the Hymn Tune Index and
+    hymnary.org do: `11231 34554`. Notes with octave marks keep them
+    (`517D6`). Group lengths come from the phrases (`Melody::lyric_capacity`)
+    of the row's lowest-numbered tune. *(Builder's call, from the survey.)*
 
 ## Constraints
 
@@ -73,7 +85,8 @@ share one row. Nothing else merges.
 
 - `indices.rs`: ordering (sort key incl. octave marks and prefixes), identical
   incipits share a row, `XrefPolicy` honored, empty incipits skipped, seed
-  corpus rows.
+  corpus rows, each tune's contour equals `Contour::of` its melody.
+- `book.rs`: phrase grouping of the printed incipit, including octave marks.
 - `form.rs`: plan YAML with and without `print-melodic-index` round-trips.
 - `book.rs`: golden with the switch on (page present) and off (output
   unchanged from today).

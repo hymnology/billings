@@ -268,7 +268,63 @@ whether 12a (real similarity/tune-family work) is warranted.
 - [ ] **4a.** EPIC-08 ripple: `textures`, `incipits` columns + fit queries.
 - [ ] **4b.** EPIC-07 ripple: `match_tune` in the review queue; `CorpusNumber`
       allocation at promotion, recorded in provenance.
-- [ ] **4c.** EPIC-09 ripple: optional melodic-incipit index behind plan opt-in.
+- [ ] **4c.** EPIC-09 ripple: melodic-incipit index. Always built into
+      `Indices` (each tune row also carries its `Contour`); the printed
+      `\book` page is behind the plan opt-in `print-melodic-index`.
+      Design: `docs/superpowers/specs/2026-12-18-melodic-incipit-index-design.md`.
+
+### Phase 5 — Backlog: further classification methods
+
+Folded in from Christoph's survey *Methods for organizing and classifying hymn
+tunes* (2026-12-18). The survey's bibliographic details are from general
+knowledge and approximate: verify dates and volume counts before citing them.
+Items marked *(listed)* already appear in the Prior-art table above.
+
+By name:
+- [ ] **5a.** Proper vs. common tune: whether a tune is bound to one text or
+      usable with any text of its meter.
+- [ ] **5b.** Alternate name forms: text-incipit names (German tradition,
+      *Ein feste Burg*) and psalm-number names (GENEVAN 42, OLD 100TH) as
+      aliases of one tune.
+
+By meter:
+- [ ] **5c.** Metre qualifiers: foot type (iambic, trochaic, dactylic) and PM
+      (peculiar meter). "With refrain" and "irregular" are EPIC-01 1c.
+- [ ] **5d.** Zahn strophic ordering: lines per stanza, then syllable pattern,
+      as an optional metrical-index sort.
+
+By melodic incipit:
+- [ ] **5e.** Contour index / contour grouping of near-versions *(listed)*.
+      4c stores the contour per tune; grouping by it comes here.
+- [ ] **5f.** Interval sequences *(listed; deferred)*.
+- [ ] **5g.** Transposed letter-name incipits (Barlow & Morgenstern) *(listed
+      under contour)*.
+- [ ] **5h.** Plaine & Easie export *(listed; register export format)*.
+- [ ] **5i.** Keynote choice: `DegreeIncipit` counts from the final note (HTI);
+      the survey and hymnary.org count from the tonic. Same note for most hymn
+      tunes; decide whether modal tunes need a tonic-based variant.
+
+By catalogue number (Layer 3 register, *listed* as "Registry numbers"):
+- [ ] **5j.** External catalogue IDs on a tune: Zahn, Bäumker, DKL, Frost,
+      HTI, Pidoux, Stäblein, Cantus ID. A tune may carry several.
+
+By mode or tonal system:
+- [ ] **5k.** Key and major/minor classification.
+- [ ] **5l.** Church mode (8, or 12 after Glarean), psalm tone, Octoechos —
+      for chant and early chorales.
+
+By form and genre:
+- [ ] **5m.** Phrase structure as a letter scheme (AAB bar form, AABA, ABAB).
+- [ ] **5n.** Genre (plain tune, fuging tune, set piece, anthem), rhythmic form
+      (isometric vs. original chorale rhythm), Anglican chant type
+      (single, double, triple).
+
+By kinship (overlaps `EPIC-12a_SIDEQUEST_Tune_Families`):
+- [ ] **5o.** Tune families (Bayard, G. P. Jackson).
+- [ ] **5p.** Cadence-note ordering (Krohn; Bartók, Kodály): sort by each
+      phrase's final note.
+- [ ] **5q.** Bronson's method: mode plus contour features.
+- [ ] **5r.** Essen (EsAC) encoding export *(listed)*.
 
 ---
 
