@@ -9,12 +9,26 @@ use super::Lily;
 use super::{EngraveOptions, StanzaSelection};
 
 impl Lily {
-    /// The LilyPond identifier for the n-th selected stanza: `verseA`, `verseB`, …
-    /// (LilyPond variable names must be all-letters, so no `verse1`).
+    /// Spreadsheet-column letters for `i`, starting at `first` (`b'A'` or
+    /// `b'a'`): 0 → `A`, 25 → `Z`, 26 → `AA`, 27 → `AB`, … Every index gets a
+    /// distinct, all-letter name, as LilyPond variable names require.
+    pub(super) fn letters(mut i: usize, first: u8) -> String {
+        let mut s = String::new();
+        loop {
+            s.insert(0, (first + (i % 26) as u8) as char);
+            if i < 26 {
+                break;
+            }
+            i = i / 26 - 1;
+        }
+        s
+    }
+
+    /// The LilyPond identifier for the n-th selected stanza: `verseA` … `verseZ`,
+    /// then `verseAA`, … (LilyPond variable names must be all-letters, so no
+    /// `verse1`). Upper case keeps it apart from a book's lower-case suffix.
     fn verse_name(nth: usize) -> String {
-        // 26 letters is far more than any hymn's stanza count; wrap defensively.
-        let letter = (b'A' + (nth % 26) as u8) as char;
-        format!("verse{letter}")
+        format!("verse{}", Self::letters(nth, b'A'))
     }
 
     /// The stanza indices to engrave, in order.
@@ -91,5 +105,31 @@ impl Lily {
             defs.push('\n');
         }
         (defs, names)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn engrave_lyrics_lily_verse_name_counts_past_z() {
+        assert_eq!(Lily::verse_name(0), "verseA");
+        assert_eq!(Lily::verse_name(25), "verseZ");
+        assert_eq!(Lily::verse_name(26), "verseAA");
+        assert_eq!(Lily::verse_name(27), "verseAB");
+        assert_eq!(Lily::verse_name(701), "verseZZ");
+        assert_eq!(Lily::verse_name(702), "verseAAA");
+    }
+
+    #[test]
+    fn engrave_lyrics_lily_verse_name_is_unique_and_all_letters() {
+        let names: std::collections::HashSet<String> = (0..2000).map(Lily::verse_name).collect();
+        assert_eq!(names.len(), 2000);
+        assert!(
+            names
+                .iter()
+                .all(|n| n.chars().all(|c| c.is_ascii_alphabetic()))
+        );
     }
 }

@@ -67,3 +67,5 @@ crates yet.
   arrangement lacks. Lyrics attach to the highest voice present, and only
   staves with a voice are drawn. Before, a setting without a soprano produced
   LilyPond that failed to compile.
+- Lyric variable names no longer wrap after 26 stanzas: stanza 27 is
+  `verseAA`, not a second `verseA` that overwrote stanza 1's lyrics.

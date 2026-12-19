@@ -34,17 +34,9 @@ impl Default for BookOptions {
 
 impl Lily {
     /// A letters-only variable suffix for entry `i` (LilyPond identifiers may not
-    /// contain digits): `a`, `b`, …, `z`, `ba`, `bb`, …
-    fn entry_suffix(mut i: usize) -> String {
-        let mut s = String::new();
-        loop {
-            s.insert(0, (b'a' + (i % 26) as u8) as char);
-            if i < 26 {
-                break;
-            }
-            i = i / 26 - 1;
-        }
-        s
+    /// contain digits): `a`, `b`, …, `z`, `aa`, `ab`, …
+    fn entry_suffix(i: usize) -> String {
+        Self::letters(i, b'a')
     }
 
     /// Engrave a composed hymnal as a complete, compilable LilyPond `\book`.
