@@ -193,7 +193,8 @@ kernel's `validate`, never hidden).
 ## `hymnals/<slug>.yaml` — a HymnalPlan
 
 The recipe for a composed book (EPIC-09): a title, ordered sections listing
-pairing slugs, a numbering plan, and a cross-reference policy. `compose` turns
+pairing slugs, a numbering plan, a cross-reference policy, and an optional
+melodic-index print switch. `compose` turns
 it plus the realized hymns into a numbered, indexed `Hymnal`.
 
 ```yaml
@@ -205,6 +206,7 @@ sections:
   - while-shepherds-winchester
 numbering: !sequential 1        # or: !section-blocks [1, 100]  |  preserve-source
 cross-reference: omit           # or: cross-reference
+print-melodic-index: true       # optional; default false, left out when false
 ```
 
 `numbering` is one of:
@@ -217,6 +219,12 @@ cross-reference: omit           # or: cross-reference
 
 `cross-reference: cross-reference` makes a shared tune's index row list every
 hymn that uses it; `omit` lists only the first.
+
+`print-melodic-index: true` prints a "Melodic Index" page after the metrical
+index: each tune's opening notes as scale degrees in phrase groups
+(`53213543 234221 3`), then the tunes and their numbers. The index data is
+always built into the composed `Hymnal`; this key only controls the printed
+page.
 
 ## Round-trip guarantee
 

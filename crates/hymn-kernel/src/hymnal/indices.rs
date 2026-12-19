@@ -6,6 +6,7 @@
 //! Sort order is locale-simple v1: Unicode-lowercased with leading articles
 //! (`The`/`A`/`An`) folded out; proper collation is an adapter concern later.
 
+use crate::classify::identity::{Contour, DegreeIncipit};
 use crate::text::ScriptureRef;
 use crate::text::meter::Meter;
 
@@ -29,6 +30,62 @@ pub struct MetricalRow {
     pub tunes: Vec<IndexRow>,
 }
 
+/// One melodic-incipit index row: a scale-degree incipit and the tunes that
+/// open with it. Rows sort by incipit, so versions of a tune that share their
+/// opening notes sit side by side.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct MelodicRow {
+    /// The transposed scale-degree incipit.
+    pub incipit: DegreeIncipit,
+    /// Lyric notes per phrase of the row's lowest-numbered tune — the print
+    /// grouping of the incipit.
+    pub phrase_lengths: Vec<u8>,
+    /// The tunes with this incipit, by name, with their numbers.
+    pub tunes: Vec<MelodicTune>,
+}
+
+/// One tune under a [`MelodicRow`].
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct MelodicTune {
+    /// The tune name.
+    pub name: String,
+    /// The tune's Parsons contour — a variant-tolerant key for later search.
+    pub contour: Contour,
+    /// The hymn numbers using this tune, ascending.
+    pub numbers: Vec<HymnNumber>,
+}
+
+impl MelodicRow {
+    /// The incipit in phrase groups, Hymn Tune Index style: `"11231 34554"`.
+    /// Octave marks stay (`"517D 6"`); empty phrases are skipped; the last
+    /// group stops where the incipit ends.
+    pub fn grouped(&self) -> String {
+        let mut degrees = self.incipit.degrees().iter();
+        let mut groups: Vec<String> = Vec::new();
+        for &len in &self.phrase_lengths {
+            let group: String = degrees
+                .by_ref()
+                .take(usize::from(len))
+                .map(ToString::to_string)
+                .collect();
+            if !group.is_empty() {
+                groups.push(group);
+            }
+        }
+        groups.join(" ")
+    }
+}
+
+/// One entry's input to the melodic index (crate-private).
+#[derive(Clone, Debug)]
+pub(crate) struct MelodicSource {
+    pub(crate) incipit: DegreeIncipit,
+    pub(crate) name: String,
+    pub(crate) contour: Contour,
+    pub(crate) number: HymnNumber,
+    pub(crate) phrase_lengths: Vec<u8>,
+}
+
 /// The six indices of a composed hymnal.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Indices {
@@ -46,6 +103,9 @@ pub struct Indices {
     pub topical: Vec<IndexRow>,
     /// Scripture references, in canonical book order.
     pub scriptural: Vec<IndexRow>,
+    /// Melodic incipits → their tunes (EPIC-12 4c). Always built; printing is
+    /// the plan's choice.
+    pub melodic: Vec<MelodicRow>,
 }
 
 impl Indices {
@@ -147,6 +207,23 @@ impl Indices {
             }
         }
 
+        let melodic = Self::build_melodic(
+            entries
+                .iter()
+                .map(|e| {
+                    let tune = e.hymn.tune();
+                    MelodicSource {
+                        incipit: DegreeIncipit::of(&tune.melody),
+                        name: tune.name.to_string(),
+                        contour: Contour::of(&tune.melody),
+                        number: e.number,
+                        phrase_lengths: tune.melody.lyric_capacity(),
+                    }
+                })
+                .collect(),
+            xref,
+        );
+
         Indices {
             first_line: Self::build_rows(first_line),
             tune_name,
@@ -155,6 +232,7 @@ impl Indices {
             composers: Self::build_rows(composers),
             topical: Self::build_rows(topical),
             scriptural,
+            melodic,
         }
     }
 }
@@ -240,6 +318,70 @@ impl Indices {
         words.join(" ")
     }
 
+    /// Order incipits note by note: degree, then octave (`D` < plain < `U`);
+    /// a prefix sorts before its extensions.
+    fn incipit_cmp(a: &DegreeIncipit, b: &DegreeIncipit) -> core::cmp::Ordering {
+        let key = |i: &DegreeIncipit| -> Vec<(u8, i8)> {
+            i.degrees().iter().map(|d| (d.degree, d.octave)).collect()
+        };
+        key(a).cmp(&key(b))
+    }
+
+    /// Group entries into melodic rows: one per distinct non-empty incipit,
+    /// tunes by name inside it (contour from the first occurrence), rows in
+    /// [`Self::incipit_cmp`] order. `Omit` keeps only a tune's first number.
+    pub(crate) fn build_melodic(
+        mut sources: Vec<MelodicSource>,
+        xref: XrefPolicy,
+    ) -> Vec<MelodicRow> {
+        sources.retain(|s| !s.incipit.degrees().is_empty());
+        sources.sort_by(|a, b| {
+            Self::incipit_cmp(&a.incipit, &b.incipit)
+                .then_with(|| Self::sort_key(&a.name).cmp(&Self::sort_key(&b.name)))
+                .then_with(|| a.name.cmp(&b.name))
+                .then_with(|| a.number.cmp(&b.number))
+        });
+        let mut rows: Vec<MelodicRow> = Vec::new();
+        for s in sources {
+            if rows.last().is_none_or(|r| r.incipit != s.incipit) {
+                rows.push(MelodicRow {
+                    incipit: s.incipit.clone(),
+                    phrase_lengths: s.phrase_lengths.clone(),
+                    tunes: Vec::new(),
+                });
+            }
+            let Some(row) = rows.last_mut() else {
+                continue;
+            };
+            if row
+                .tunes
+                .iter()
+                .flat_map(|t| &t.numbers)
+                .all(|n| *n > s.number)
+            {
+                row.phrase_lengths = s.phrase_lengths.clone();
+            }
+            match row.tunes.last_mut() {
+                Some(t) if t.name == s.name => {
+                    if !t.numbers.contains(&s.number) {
+                        t.numbers.push(s.number);
+                    }
+                }
+                _ => row.tunes.push(MelodicTune {
+                    name: s.name,
+                    contour: s.contour,
+                    numbers: vec![s.number],
+                }),
+            }
+        }
+        if xref == XrefPolicy::Omit {
+            for t in rows.iter_mut().flat_map(|r| &mut r.tunes) {
+                t.numbers.truncate(1);
+            }
+        }
+        rows
+    }
+
     /// Group `(label, number)` pairs into sorted, de-duplicated index rows.
     fn build_rows(mut pairs: Vec<(String, HymnNumber)>) -> Vec<IndexRow> {
         pairs.sort_by(|a, b| {
@@ -303,11 +445,12 @@ impl Indices {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::classify::identity::{Contour, DegreeIncipit};
     use crate::hymn::{Hymn, HymnId, PairingPolicy};
     use crate::hymnal::{Hymnal, HymnalPlan, NumberingPlan, SectionPlan};
     use crate::text::HymnText;
     use crate::tune::Arrangement;
-    use crate::tune::Tune;
+    use crate::tune::{Tune, TuneName};
 
     /// Shared builders for these tests.
     struct Fixture;
@@ -344,6 +487,19 @@ mod tests {
                 }],
                 numbering: NumberingPlan::Sequential { start: 1 },
                 cross_reference: xref,
+                print_melodic_index: false,
+            }
+        }
+
+        fn inc(s: &str) -> DegreeIncipit {
+            s.parse().unwrap()
+        }
+
+        fn row(incipit: &str, phrase_lengths: &[u8]) -> MelodicRow {
+            MelodicRow {
+                incipit: Self::inc(incipit),
+                phrase_lengths: phrase_lengths.to_vec(),
+                tunes: Vec::new(),
             }
         }
 
@@ -483,5 +639,132 @@ mod tests {
             .map(|r| r.label.as_str())
             .collect();
         assert_eq!(refs, vec!["1 Chronicles 17:16-17", "Luke 2:8-14"]);
+    }
+
+    // --- EPIC-12 4c: melodic-incipit index ---
+
+    #[test]
+    fn hymnal_indices_incipit_cmp_orders_degree_then_octave_then_prefix() {
+        use core::cmp::Ordering::{Greater, Less};
+        assert_eq!(
+            Indices::incipit_cmp(&Fixture::inc("1-2"), &Fixture::inc("1-3")),
+            Less
+        );
+        assert_eq!(
+            Indices::incipit_cmp(&Fixture::inc("5D"), &Fixture::inc("5")),
+            Less
+        );
+        assert_eq!(
+            Indices::incipit_cmp(&Fixture::inc("5"), &Fixture::inc("5U")),
+            Less
+        );
+        assert_eq!(
+            Indices::incipit_cmp(&Fixture::inc("1-2"), &Fixture::inc("1-2-3")),
+            Less
+        );
+        assert_eq!(
+            Indices::incipit_cmp(&Fixture::inc("2"), &Fixture::inc("1-7-7")),
+            Greater
+        );
+    }
+
+    #[test]
+    fn hymnal_indices_melodic_row_grouped_splits_by_phrase() {
+        assert_eq!(
+            Fixture::row("1-1-2-3-1-3-4-5-5-4", &[5, 5]).grouped(),
+            "11231 34554"
+        );
+        assert_eq!(Fixture::row("5-1-7D-6", &[3, 4]).grouped(), "517D 6");
+        assert_eq!(Fixture::row("1-2-3", &[2, 8, 8]).grouped(), "12 3");
+        assert_eq!(Fixture::row("1-2-3", &[0, 3]).grouped(), "123");
+    }
+
+    #[test]
+    fn hymnal_indices_build_melodic_lists_seed_tunes_in_incipit_order() {
+        let book = Fixture::book_two();
+        let rows = &book.indices.melodic;
+        assert_eq!(rows.len(), 2);
+        assert_eq!(
+            Indices::incipit_cmp(&rows[0].incipit, &rows[1].incipit),
+            core::cmp::Ordering::Less
+        );
+        for tune in [Tune::azmon(), Tune::winchester_old()] {
+            let r = rows
+                .iter()
+                .find(|r| r.tunes.iter().any(|t| t.name == tune.name.as_str()))
+                .unwrap();
+            assert_eq!(r.incipit, DegreeIncipit::of(&tune.melody));
+            assert_eq!(r.phrase_lengths, tune.melody.lyric_capacity());
+            assert_eq!(r.tunes.len(), 1);
+            assert_eq!(r.tunes[0].contour, Contour::of(&tune.melody));
+        }
+    }
+
+    #[test]
+    fn hymnal_indices_build_melodic_keeps_distinct_tunes_with_equal_incipits() {
+        let mut twin = Tune::azmon();
+        twin.name = TuneName::new("AZMON II");
+        let twin_hymn = Hymn::pair(
+            HymnId::new("twin").unwrap(),
+            HymnText::amazing_grace(),
+            twin,
+            Arrangement::azmon_satb(),
+            PairingPolicy::Strict,
+        )
+        .unwrap();
+        let book = Hymnal::compose(
+            &Fixture::plan(XrefPolicy::Omit, &["ag", "twin"]),
+            vec![Fixture::ag("ag"), twin_hymn],
+        )
+        .unwrap();
+        assert_eq!(book.indices.melodic.len(), 1);
+        let names: Vec<&str> = book.indices.melodic[0]
+            .tunes
+            .iter()
+            .map(|t| t.name.as_str())
+            .collect();
+        assert_eq!(names, vec!["AZMON", "AZMON II"]);
+    }
+
+    #[test]
+    fn hymnal_indices_build_melodic_honors_xref_policy() {
+        let hymns = || vec![Fixture::ag("a"), Fixture::ag("b")];
+        let numbers = |xref| {
+            let book = Hymnal::compose(&Fixture::plan(xref, &["a", "b"]), hymns()).unwrap();
+            book.indices.melodic[0].tunes[0].numbers.clone()
+        };
+        assert_eq!(
+            numbers(XrefPolicy::CrossReference),
+            vec![HymnNumber(1), HymnNumber(2)]
+        );
+        assert_eq!(numbers(XrefPolicy::Omit), vec![HymnNumber(1)]);
+    }
+
+    #[test]
+    fn hymnal_indices_build_melodic_skips_empty_incipits() {
+        // A note-less melody cannot pass Hymn::pair, so feed the row builder
+        // directly.
+        let azmon = Tune::azmon();
+        let rows = Indices::build_melodic(
+            vec![
+                MelodicSource {
+                    incipit: DegreeIncipit::default(),
+                    name: "EMPTY".to_owned(),
+                    contour: Contour::default(),
+                    number: HymnNumber(1),
+                    phrase_lengths: Vec::new(),
+                },
+                MelodicSource {
+                    incipit: DegreeIncipit::of(&azmon.melody),
+                    name: "AZMON".to_owned(),
+                    contour: Contour::of(&azmon.melody),
+                    number: HymnNumber(2),
+                    phrase_lengths: azmon.melody.lyric_capacity(),
+                },
+            ],
+            XrefPolicy::Omit,
+        );
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].tunes[0].name, "AZMON");
     }
 }

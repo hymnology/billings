@@ -208,9 +208,29 @@ mod tests {
                 starts: vec![1, 100],
             },
             cross_reference: XrefPolicy::CrossReference,
+            print_melodic_index: false,
         };
         let yaml = Yaml::hymnal_plan_to_string(&plan).unwrap();
         assert_eq!(Yaml::hymnal_plan_from_str(&yaml).unwrap(), plan);
+    }
+
+    #[test]
+    fn codec_yaml_hymnal_plan_print_melodic_index_round_trips() {
+        let yaml = "title: T\nsections:\n- name: All\n  hymns:\n  - a\nnumbering: !sequential 1\ncross-reference: omit\nprint-melodic-index: true\n";
+        let plan = Yaml::hymnal_plan_from_str(yaml).unwrap();
+        assert!(plan.print_melodic_index);
+        let out = Yaml::hymnal_plan_to_string(&plan).unwrap();
+        assert!(out.contains("print-melodic-index: true"), "got: {out}");
+        assert_eq!(Yaml::hymnal_plan_from_str(&out).unwrap(), plan);
+    }
+
+    #[test]
+    fn codec_yaml_hymnal_plan_without_print_melodic_index_defaults_off() {
+        let yaml = include_str!("../../../../corpus/hymnals/seed-booklet.yaml");
+        let plan = Yaml::hymnal_plan_from_str(yaml).unwrap();
+        assert!(!plan.print_melodic_index);
+        let out = Yaml::hymnal_plan_to_string(&plan).unwrap();
+        assert!(!out.contains("print-melodic-index"), "got: {out}");
     }
 
     // --- Phase 1b: unknown-field rejection + x- escape ---

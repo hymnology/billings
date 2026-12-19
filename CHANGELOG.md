@@ -5,6 +5,22 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — EPIC-12 4c: melodic-incipit index
+
+- `HymnalPlan::print_melodic_index` and YAML key `print-melodic-index`
+  (optional, default `false`, left out when `false`). `Hymnal::compose` copies
+  it onto `Hymnal::print_melodic_index`.
+- `Indices::melodic: Vec<MelodicRow>`, always built: one row per distinct
+  `DegreeIncipit`, sorted note by note, each `MelodicTune` with its name,
+  Parsons `Contour` and hymn numbers. `MelodicRow::grouped()` gives the incipit
+  in phrase groups (`11231 34554`).
+- `Lily::book` prints a "Melodic Index" `\bookpart` after the metrical index
+  when `print_melodic_index` is set. With it off, output is unchanged. New
+  golden: `crates/hymn-kernel/tests/golden/seed_booklet_melodic.ly`.
+
+**Breaking:** `HymnalPlan`, `Hymnal` and `Indices` gain public fields, so code that builds
+them field by field must add the new fields.
+
 ### Breaking — EPIC-13: every function hangs off a type
 
 Every module-level function moved onto a type. Arguments, return values and

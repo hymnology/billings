@@ -35,7 +35,7 @@ Legend: ✅ done · ▶ unblocked, ready · ⏳ blocked on a prerequisite · �
 | 09 | [Hymnal Composition & Indices](docs/EPIC-09_Hymnal_Composition.md) | hymn-kernel | ✅ Done | — | — |
 | 10 | [WIT Boundary & WASM Component](docs/EPIC-10_WIT_Boundary.md) | hymn-component | ▶ Ready | 6 | — (09 done) |
 | 11 | [Web Hymnal Delivery](docs/EPIC-11_Web_Hymnal_Delivery.md) | hymn-web | 🔒 Gated (design only) | 6 | 10 |
-| 12 | [Classification & Identity](docs/EPIC-12_Classification_And_Identity.md) | hymn-kernel | ✅ Kernel done; ripples open | 3 (4a–4c) | 4a → 08, 4b → 07, 4c → none |
+| 12 | [Classification & Identity](docs/EPIC-12_Classification_And_Identity.md) | hymn-kernel | ✅ Kernel done; ripples open | 2 (4a, 4b) + backlog 5a–5r | 4a → 08, 4b → 07 |
 | 13 | [Associated-Function Convention](docs/EPIC-13_Associated_Function_Convention.md) | hymn-kernel, hymn-render | ✅ Done (2026-11-30) | — | — |
 | 66 | [*Sidequest:* kernel error traits](docs/EPIC-66_Kernel_Error_Traits.md) | hymn-kernel | ✅ Done | — | — |
 
@@ -66,8 +66,9 @@ None open. (EPIC-13, the no-free-functions refactor, is done and guarded by
 
 ## Chore / deferred phases
 
-- [ ] **EPIC-12 4c — melodic-incipit index** behind a hymnal-plan opt-in. Unblocked
-  (09 done); small, pure-kernel. ([EPIC-12:271](docs/EPIC-12_Classification_And_Identity.md))
+- [ ] **EPIC-12 Phase 5 — classification backlog (5a–5r):** further tune
+  classification methods from the 2026-12-18 survey (catalogue IDs, mode, form,
+  kinship, contour grouping, …). ([EPIC-12 Phase 5](docs/EPIC-12_Classification_And_Identity.md))
 - [ ] **EPIC-12 4a / 4b — ripples** into EPIC-08 (texture/incipit columns) and
   EPIC-07 (`match_tune` in the review queue). Do inside those EPICs.
   ([EPIC-12:268–269](docs/EPIC-12_Classification_And_Identity.md))
@@ -101,6 +102,9 @@ follow-up); ~~render `basename` path traversal~~ (`f580890`); ~~score assumes a
 None open. No open PRs.
 
 ## Recently completed
+
+- 2026-12-18: EPIC-12 4c — melodic-incipit index (always built, with contours);
+  printed page behind `print-melodic-index`.
 
 - 2026-12-18: score engraves settings without a soprano; stanza names no longer wrap after 26.
 - 2026-12-15: `Pitch::transpose` no longer overflows (`f26bf79`).
