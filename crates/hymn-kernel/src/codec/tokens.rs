@@ -67,9 +67,11 @@ impl Token {
                 'b' => alter -= 1,
                 other => return Err(format!("unexpected '{other}' in pitch class '{s}'")),
             }
-        }
-        if !(-2..=2).contains(&alter) {
-            return Err(format!("alteration out of range (−2..=2) in '{s}'"));
+            // Stop at the first mark past the limit, so a long run of marks
+            // can never overflow the counter.
+            if alter.abs() > Pitch::MAX_ALTER {
+                return Err(format!("alteration out of range (−2..=2) in '{s}'"));
+            }
         }
         Ok(PitchClass { step, alter })
     }
@@ -330,6 +332,24 @@ mod tests {
     fn bad_pitch_reports_message() {
         assert!(Token::parse_pitch("H4").is_err());
         assert!(Token::parse_pitch("C").is_err()); // no octave
+    }
+
+    #[test]
+    fn codec_tokens_token_parse_pitch_class_refuses_many_accidentals_without_panic() {
+        // 200 marks would overflow an i8 counter (panic in debug builds).
+        for mark in ["#", "b"] {
+            let s = format!("C{}", mark.repeat(200));
+            assert!(Token::parse_pitch_class(&s).is_err(), "{mark}");
+            assert!(Token::parse_pitch(&format!("{s}4")).is_err(), "{mark}");
+        }
+    }
+
+    #[test]
+    fn codec_tokens_token_parse_pitch_class_takes_up_to_two_accidentals() {
+        assert_eq!(Token::parse_pitch_class("C##").unwrap().alter, 2);
+        assert_eq!(Token::parse_pitch_class("Cbb").unwrap().alter, -2);
+        assert!(Token::parse_pitch_class("C###").is_err());
+        assert!(Token::parse_pitch_class("Cbbb").is_err());
     }
 
     #[test]

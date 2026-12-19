@@ -105,6 +105,9 @@ crates yet.
 
 ### Fixed
 
+- The YAML pitch parser (`Token::parse_pitch_class`) no longer panics on a
+  long run of accidentals (128+ `#` or `b` overflowed an `i8` in debug
+  builds). It now stops with an error at the first mark past two.
 - `cargo doc` with `-D warnings` is clean again (8 broken or redundant
   intra-doc links).
 - `Hymn::pair` with `PairingPolicy::Strict` no longer rejects a text whose
