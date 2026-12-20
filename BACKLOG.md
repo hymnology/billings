@@ -30,7 +30,7 @@ Legend: ✅ done · ▶ unblocked, ready · ⏳ blocked on a prerequisite · �
 | 04 | [YAML Codec & Corpus Schema](docs/EPIC-04_YAML_Codec.md) | hymn-kernel (feature) | ✅ Done | — | — |
 | 05 | [LilyPond Transformation](docs/EPIC-05_LilyPond_Transformation.md) | hymn-kernel | ✅ Done | — | — |
 | 06 | [Render Adapter (PDF/SVG/MIDI)](docs/EPIC-06_Render_Adapter.md) | hymn-render | ✅ Done | — | — |
-| 07 | [Hymnal Ingestion (scan/OMR)](docs/EPIC-07_Hymnal_Ingestion.md) | hymn-ingest | ▶ In progress (0a, 0b done) | 6 | — (04 done) |
+| 07 | [Hymnal Ingestion (scan/OMR)](docs/EPIC-07_Hymnal_Ingestion.md) | hymn-ingest | ▶ In progress (0a, 0b done; 1a drafted, in review) | 6 | — (04 done) |
 | 08 | [Persistence & Search](docs/EPIC-08_Persistence.md) | hymn-store | ▶ Ready | 6 | — (04 done) |
 | 09 | [Hymnal Composition & Indices](docs/EPIC-09_Hymnal_Composition.md) | hymn-kernel | ✅ Done | — | — |
 | 10 | [WIT Boundary & WASM Component](docs/EPIC-10_WIT_Boundary.md) | hymn-component | ▶ Ready | 6 | — (09 done) |

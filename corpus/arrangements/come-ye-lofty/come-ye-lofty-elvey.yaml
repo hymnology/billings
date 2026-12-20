@@ -1,0 +1,504 @@
+id: come-ye-lofty-elvey
+tune: come-ye-lofty
+key: D major
+time: 4/4
+voices:
+  soprano:
+  - - pitch: D4
+      dur: '4.'
+    - pitch: D4
+      dur: '8'
+    - pitch: G4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: D4
+      dur: '4.'
+    - pitch: D4
+      dur: '8'
+    - pitch: B4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+  - - pitch: D5
+      dur: '4.'
+    - pitch: D5
+      dur: '8'
+    - pitch: C#5
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+      slur: start
+    - pitch: E4
+      dur: '4'
+      slur: continue
+  - - pitch: D4
+      dur: '4.'
+    - pitch: D4
+      dur: '8'
+    - pitch: G4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: D4
+      dur: '4.'
+    - pitch: D4
+      dur: '8'
+    - pitch: B4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+  - - pitch: D5
+      dur: '4.'
+    - pitch: D5
+      dur: '8'
+    - pitch: D5
+      dur: '4'
+    - pitch: C#5
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: A#4
+      dur: '4'
+    - pitch: B4
+      dur: '2'
+  - - pitch: B4
+      dur: '4.'
+    - pitch: B4
+      dur: '8'
+    - pitch: B4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: D5
+      dur: '4.'
+    - pitch: D5
+      dur: '8'
+    - pitch: D5
+      dur: '4'
+    - pitch: C#5
+      dur: '4'
+  - - pitch: D5
+      dur: '4.'
+    - pitch: D5
+      dur: '8'
+    - pitch: C#5
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: G#4
+      dur: '4'
+    - pitch: A4
+      dur: '2'
+  - - pitch: G4
+      dur: '4.'
+    - pitch: G4
+      dur: '8'
+    - pitch: G4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: C5
+      dur: '4.'
+    - pitch: C5
+      dur: '8'
+    - pitch: C5
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+  - - pitch: E5
+      dur: '4.'
+    - pitch: D5
+      dur: '8'
+    - pitch: C#5
+      dur: '4'
+    - pitch: D5
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: D4
+      dur: '2'
+  alto:
+  - - pitch: D4
+      dur: '4.'
+    - pitch: D4
+      dur: '8'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4.'
+    - pitch: D4
+      dur: '8'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+  - - pitch: D4
+      dur: '4.'
+    - pitch: D4
+      dur: '8'
+    - pitch: E4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: C#4
+      dur: '4'
+  - - pitch: D4
+      dur: '4.'
+    - pitch: D4
+      dur: '8'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4.'
+    - pitch: D4
+      dur: '8'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+  - - pitch: D4
+      dur: '4.'
+    - pitch: D4
+      dur: '8'
+    - pitch: G4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: F#4
+      dur: '2'
+  - - pitch: G4
+      dur: '4.'
+    - pitch: G4
+      dur: '8'
+    - pitch: G4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: F#4
+      dur: '4.'
+    - pitch: F#4
+      dur: '8'
+    - pitch: F#4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+  - - pitch: F#4
+      dur: '4.'
+    - pitch: E4
+      dur: '8'
+    - pitch: E4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: E4
+      dur: '2'
+  - - pitch: D4
+      dur: '4.'
+    - pitch: E4
+      dur: '8'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: C4
+      dur: '4.'
+    - pitch: D4
+      dur: '8'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+  - - pitch: G4
+      dur: '4.'
+    - pitch: G4
+      dur: '8'
+    - pitch: E4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: C#4
+      dur: '4'
+    - pitch: D4
+      dur: '2'
+  tenor:
+  - - pitch: D3
+      dur: '4.'
+    - pitch: D3
+      dur: '8'
+    - pitch: B3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: D3
+      dur: '4.'
+    - pitch: D3
+      dur: '8'
+    - pitch: G3
+      dur: '4'
+    - pitch: F#3
+      dur: '4'
+  - - pitch: B3
+      dur: '4.'
+    - pitch: B3
+      dur: '8'
+    - pitch: A3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+    - pitch: F#3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '2'
+  - - pitch: D3
+      dur: '4.'
+    - pitch: D3
+      dur: '8'
+    - pitch: B3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: D3
+      dur: '4.'
+    - pitch: D3
+      dur: '8'
+    - pitch: G3
+      dur: '4'
+    - pitch: F#3
+      dur: '4'
+  - - pitch: B3
+      dur: '4.'
+    - pitch: B3
+      dur: '8'
+    - pitch: B3
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: C#4
+      dur: '4'
+    - pitch: D4
+      dur: '2'
+  - - pitch: D4
+      dur: '4.'
+    - pitch: D4
+      dur: '8'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4.'
+    - pitch: B3
+      dur: '8'
+    - pitch: B3
+      dur: '4'
+    - pitch: A#3
+      dur: '4'
+  - - pitch: B3
+      dur: '4.'
+    - pitch: B3
+      dur: '8'
+    - pitch: A3
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: C#4
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+    - pitch: C#4
+      dur: '2'
+  - - pitch: B3
+      dur: '4.'
+    - pitch: A3
+      dur: '8'
+    - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: G3
+      dur: '4.'
+    - pitch: A3
+      dur: '8'
+    - pitch: G3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+  - - pitch: B3
+      dur: '4.'
+    - pitch: B3
+      dur: '8'
+    - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '8'
+    - pitch: B3
+      dur: '8'
+    - pitch: A3
+      dur: '4.'
+    - pitch: G3
+      dur: '8'
+    - pitch: F#3
+      dur: '2'
+  bass:
+  - - pitch: D3
+      dur: '4.'
+    - pitch: D3
+      dur: '8'
+    - pitch: D3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: D3
+      dur: '4.'
+    - pitch: D3
+      dur: '8'
+    - pitch: D3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+  - - pitch: B2
+      dur: '4.'
+    - pitch: B2
+      dur: '8'
+    - pitch: C#3
+      dur: '4'
+    - pitch: C#3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: F#3
+      dur: '4'
+    - pitch: A3
+      dur: '2'
+  - - pitch: D3
+      dur: '4.'
+    - pitch: D3
+      dur: '8'
+    - pitch: D3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: D3
+      dur: '4.'
+    - pitch: D3
+      dur: '8'
+    - pitch: D3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+  - - pitch: B2
+      dur: '4.'
+    - pitch: B2
+      dur: '8'
+    - pitch: E3
+      dur: '4'
+    - pitch: E3
+      dur: '4'
+    - pitch: F#3
+      dur: '4'
+    - pitch: F#3
+      dur: '4'
+    - pitch: B2
+      dur: '2'
+  - - pitch: G2
+      dur: '4.'
+    - pitch: B2
+      dur: '8'
+    - pitch: D3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: B2
+      dur: '4.'
+    - pitch: D3
+      dur: '8'
+    - pitch: F#3
+      dur: '4'
+    - pitch: F#3
+      dur: '4'
+  - - pitch: B3
+      dur: '4.'
+    - pitch: G#3
+      dur: '8'
+    - pitch: A3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: E3
+      dur: '4'
+    - pitch: E3
+      dur: '4'
+    - pitch: A2
+      dur: '2'
+  - - pitch: B2
+      dur: '4.'
+    - pitch: C#3
+      dur: '8'
+    - pitch: D3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: E3
+      dur: '4.'
+    - pitch: F#3
+      dur: '8'
+    - pitch: G3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+  - - pitch: E3
+      dur: '4.'
+    - pitch: G3
+      dur: '8'
+    - pitch: A3
+      dur: '4'
+    - pitch: F#3
+      dur: '8'
+    - pitch: G3
+      dur: '8'
+    - pitch: A3
+      dur: '4'
+    - pitch: A2
+      dur: '4'
+    - pitch: D3
+      dur: '2'
+arranger:
+- name: George J. Elvey
+  years: 1816-1893
+rights:
+  public-domain: pre-1931

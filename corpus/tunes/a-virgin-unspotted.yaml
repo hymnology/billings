@@ -1,0 +1,229 @@
+id: a-virgin-unspotted
+name: A VIRGIN UNSPOTTED
+melody:
+- - pitch: A4
+    dur: '8'
+    slur: start
+  - pitch: Bb4
+    dur: '8'
+    slur: continue
+  - pitch: C5
+    dur: '4'
+  - pitch: D5
+    dur: '4'
+  - pitch: C5
+    dur: '8'
+    slur: start
+  - pitch: Bb4
+    dur: '8'
+    slur: continue
+  - pitch: A4
+    dur: '4'
+  - pitch: G4
+    dur: '4'
+  - pitch: C5
+    dur: '8'
+    slur: start
+  - pitch: A4
+    dur: '8'
+    slur: continue
+  - pitch: Bb4
+    dur: '8'
+    slur: start
+  - pitch: C5
+    dur: '8'
+    slur: continue
+  - pitch: D5
+    dur: '4'
+  - pitch: C5
+    dur: '4'
+  - pitch: F4
+    dur: '2'
+- - pitch: A4
+    dur: '8'
+    slur: start
+  - pitch: Bb4
+    dur: '8'
+    slur: continue
+  - pitch: C5
+    dur: '4'
+  - pitch: D5
+    dur: '4'
+  - pitch: C5
+    dur: '8'
+    slur: start
+  - pitch: Bb4
+    dur: '8'
+    slur: continue
+  - pitch: A4
+    dur: '4'
+  - pitch: G4
+    dur: '4'
+  - pitch: C5
+    dur: '8'
+    slur: start
+  - pitch: A4
+    dur: '8'
+    slur: continue
+  - pitch: Bb4
+    dur: '8'
+    slur: start
+  - pitch: C5
+    dur: '8'
+    slur: continue
+  - pitch: D5
+    dur: '4'
+  - pitch: C5
+    dur: '4'
+  - pitch: F4
+    dur: '2'
+- - pitch: F4
+    dur: '8'
+    slur: start
+  - pitch: G4
+    dur: '8'
+    slur: continue
+  - pitch: A4
+    dur: '4'
+  - pitch: G4
+    dur: '4'
+  - pitch: C5
+    dur: '4'
+  - pitch: Bb4
+    dur: '8'
+    slur: start
+  - pitch: A4
+    dur: '8'
+    slur: continue
+  - pitch: G4
+    dur: '4'
+  - pitch: D5
+    dur: '4'
+  - pitch: C5
+    dur: '4'
+  - pitch: F5
+    dur: '8'
+    slur: start
+  - pitch: E5
+    dur: '8'
+    slur: continue
+  - pitch: D5
+    dur: '4'
+  - pitch: C5
+    dur: '2'
+- - pitch: A4
+    dur: '8'
+    slur: start
+  - pitch: Bb4
+    dur: '8'
+    slur: continue
+  - pitch: C5
+    dur: '4'
+  - pitch: D5
+    dur: '4'
+  - pitch: C5
+    dur: '8'
+    slur: start
+  - pitch: Bb4
+    dur: '8'
+    slur: continue
+  - pitch: A4
+    dur: '4'
+  - pitch: G4
+    dur: '4'
+  - pitch: C5
+    dur: '8'
+    slur: start
+  - pitch: A4
+    dur: '8'
+    slur: continue
+  - pitch: Bb4
+    dur: '8'
+    slur: start
+  - pitch: C5
+    dur: '8'
+    slur: continue
+  - pitch: D5
+    dur: '4'
+  - pitch: C5
+    dur: '4'
+  - pitch: F4
+    dur: '2'
+- - pitch: F4
+    dur: '8'
+  - pitch: G4
+    dur: '8'
+  - pitch: A4
+    dur: '4'
+  - pitch: G4
+    dur: '4'
+  - pitch: C5
+    dur: '4'
+  - pitch: Bb4
+    dur: '8'
+    slur: start
+  - pitch: A4
+    dur: '8'
+    slur: continue
+  - pitch: G4
+    dur: '4'
+  - pitch: D5
+    dur: '4'
+  - pitch: C5
+    dur: '4'
+  - pitch: F5
+    dur: '8'
+    slur: start
+  - pitch: E5
+    dur: '8'
+    slur: continue
+  - pitch: D5
+    dur: '4'
+  - pitch: C5
+    dur: '2'
+- - pitch: A4
+    dur: '8'
+    slur: start
+  - pitch: Bb4
+    dur: '8'
+    slur: continue
+  - pitch: C5
+    dur: '4'
+  - pitch: D5
+    dur: '4'
+  - pitch: C5
+    dur: '8'
+    slur: start
+  - pitch: Bb4
+    dur: '8'
+    slur: continue
+  - pitch: A4
+    dur: '4'
+  - pitch: G4
+    dur: '4'
+  - pitch: C5
+    dur: '8'
+    slur: start
+  - pitch: A4
+    dur: '8'
+    slur: continue
+  - pitch: Bb4
+    dur: '8'
+    slur: start
+  - pitch: C5
+    dur: '8'
+    slur: continue
+  - pitch: D5
+    dur: '4'
+  - pitch: C5
+    dur: '4'
+  - pitch: F4
+    dur: '2'
+composer:
+- name: Traditional
+origin:
+- collection: Christmas Carols New and Old
+  year: 1871
+  page: No. III, p. 6
+rights:
+  public-domain: pre-1931

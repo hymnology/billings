@@ -1,0 +1,6 @@
+id: come-tune-your-heart-ouseley
+text: come-tune-your-heart
+tune: come-tune-your-heart
+arrangement: come-tune-your-heart-ouseley
+policy: !force
+  reason: stanzas 2-5 have 11 syllables in lines 3 and 6 where the tune carries 14 (stanza 1 repeats with praises and it raises)

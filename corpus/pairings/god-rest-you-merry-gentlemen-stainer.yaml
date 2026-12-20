@@ -1,0 +1,6 @@
+id: god-rest-you-merry-gentlemen-stainer
+text: god-rest-you-merry-gentlemen
+tune: god-rest-you-merry
+arrangement: god-rest-you-merry-stainer
+policy: !force
+  reason: Stanzas 2 to 7 have seven-syllable lines where the tune has eight notes; sung by custom with the last syllable over two notes, which the text format cannot mark. Stanza 1 and the refrain pair strictly.

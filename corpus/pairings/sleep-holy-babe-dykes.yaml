@@ -1,0 +1,6 @@
+id: sleep-holy-babe-dykes
+text: sleep-holy-babe
+tune: sleep-holy-babe
+arrangement: sleep-holy-babe-dykes
+policy: !force
+  reason: stanza 2 lines 3 and 4 (the Incarnate, reverent) have one syllable more than the notes unless elided in singing

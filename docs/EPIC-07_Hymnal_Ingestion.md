@@ -191,6 +191,14 @@ the hymnal's own metadata system audits our recognition of it.
 - [ ] **1a.** Hand-author 10 hymns from that hymnal into `corpus/` (schema
       from EPIC-04), full provenance. These are the benchmark and the demo
       corpus.
+      **Progress (2026-12-20):** Nos. I–X drafted into `corpus/` (texts,
+      tunes, Stainer-book arrangements, pairings), checked with
+      `render_pairing`, **awaiting Christoph's review**. Three pair strict
+      (VII, X — 0 violations); seven need `!force` because later stanzas
+      differ in syllable count from stanza 1 (and II/IX have two settings or
+      repeats). Open kernel gaps found: no pickup (anacrusis), no per-stanza
+      alignment in the YAML (forced pairings render without lyrics), no
+      repeats or last-verse-only endings.
 
 ### Phase 2 — Pure mapper
 

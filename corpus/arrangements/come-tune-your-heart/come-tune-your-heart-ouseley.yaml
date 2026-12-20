@@ -1,0 +1,417 @@
+id: come-tune-your-heart-ouseley
+tune: come-tune-your-heart
+key: Eb major
+time: 2/2
+voices:
+  soprano:
+  - - pitch: Eb4
+      dur: '2'
+    - pitch: G4
+      dur: '2'
+    - pitch: Ab4
+      dur: '2'
+    - pitch: Bb4
+      dur: '2'
+  - - pitch: G4
+      dur: '2'
+    - pitch: Ab4
+      dur: '2'
+    - pitch: C5
+      dur: '2'
+    - pitch: Bb4
+      dur: '2'
+  - - pitch: Bb4
+      dur: '2'
+    - pitch: Eb5
+      dur: '2'
+    - pitch: D5
+      dur: '4'
+      slur: start
+    - pitch: C5
+      dur: '4'
+      slur: continue
+    - pitch: Bb4
+      dur: '2'
+    - pitch: A4
+      dur: '4'
+      slur: start
+    - pitch: G4
+      dur: '4'
+      slur: continue
+    - pitch: F4
+      dur: '2'
+    - pitch: C5
+      dur: '2'
+    - pitch: Bb4
+      dur: '2'
+    - pitch: D5
+      dur: '2'
+    - pitch: F5
+      dur: '1'
+    - pitch: D5
+      dur: '2'
+    - pitch: Bb4
+      dur: '2'
+    - pitch: C5
+      dur: '1'
+    - pitch: Bb4
+      dur: '2'
+  - - pitch: Bb4
+      dur: '2'
+    - pitch: G4
+      dur: '2'
+    - pitch: F4
+      dur: '2'
+    - pitch: Eb4
+      dur: '2'
+  - - pitch: C5
+      dur: '2'
+    - pitch: Ab4
+      dur: '2'
+    - pitch: G4
+      dur: '2'
+    - pitch: F4
+      dur: '2'
+  - - pitch: G4
+      dur: '2'
+    - pitch: Ab4
+      dur: '2'
+    - pitch: Bb4
+      dur: '2'
+    - pitch: C5
+      dur: '2'
+    - pitch: C5
+      dur: '2'
+    - pitch: D5
+      dur: '2'
+    - pitch: Eb5
+      dur: '4'
+      slur: start
+    - pitch: C5
+      dur: '4'
+      slur: continue
+    - pitch: Bb4
+      dur: '2'
+    - pitch: Bb4
+      dur: '2'
+    - pitch: C5
+      dur: '1'
+    - pitch: Bb4
+      dur: '2'
+    - pitch: Bb4
+      dur: '2'
+    - pitch: F4
+      dur: '1'
+    - pitch: Eb4
+      dur: '2'
+  alto:
+  - - pitch: Bb3
+      dur: '2'
+    - pitch: Eb4
+      dur: '2'
+    - pitch: Eb4
+      dur: '2'
+    - pitch: D4
+      dur: '2'
+  - - pitch: Eb4
+      dur: '2'
+    - pitch: Eb4
+      dur: '2'
+    - pitch: Eb4
+      dur: '2'
+    - pitch: Eb4
+      dur: '2'
+  - - pitch: F4
+      dur: '2'
+    - pitch: Eb4
+      dur: '2'
+    - pitch: F4
+      dur: '2'
+    - pitch: G4
+      dur: '2'
+    - pitch: C4
+      dur: '2'
+    - pitch: D4
+      dur: '2'
+    - pitch: Eb4
+      dur: '2'
+    - pitch: D4
+      dur: '2'
+    - pitch: Bb4
+      dur: '2'
+    - pitch: Bb4
+      dur: '2'
+      slur: start
+    - pitch: A4
+      dur: '2'
+      slur: continue
+    - pitch: Bb4
+      dur: '2'
+    - pitch: Bb4
+      dur: '2'
+    - pitch: Bb4
+      dur: '2'
+      slur: start
+    - pitch: A4
+      dur: '2'
+      slur: continue
+    - pitch: Bb4
+      dur: '2'
+  - - pitch: Eb4
+      dur: '2'
+    - pitch: Eb4
+      dur: '2'
+    - pitch: D4
+      dur: '2'
+    - pitch: Eb4
+      dur: '2'
+  - - pitch: F4
+      dur: '2'
+    - pitch: F4
+      dur: '2'
+    - pitch: E4
+      dur: '2'
+    - pitch: F4
+      dur: '2'
+  - - pitch: Eb4
+      dur: '2'
+    - pitch: Eb4
+      dur: '2'
+    - pitch: Eb4
+      dur: '2'
+    - pitch: Eb4
+      dur: '2'
+    - pitch: Eb4
+      dur: '2'
+    - pitch: Ab4
+      dur: '2'
+    - pitch: Ab4
+      dur: '2'
+    - pitch: Ab4
+      dur: '2'
+    - pitch: G4
+      dur: '2'
+    - pitch: G4
+      dur: '2'
+      slur: start
+    - pitch: F4
+      dur: '4'
+      slur: continue
+    - pitch: Eb4
+      dur: '4'
+      slur: continue
+    - pitch: F4
+      dur: '2'
+    - pitch: Eb4
+      dur: '2'
+    - pitch: Eb4
+      dur: '2'
+      slur: start
+    - pitch: D4
+      dur: '2'
+      slur: continue
+    - pitch: Eb4
+      dur: '2'
+  tenor:
+  - - pitch: G3
+      dur: '2'
+    - pitch: G3
+      dur: '2'
+    - pitch: Eb3
+      dur: '2'
+    - pitch: F3
+      dur: '2'
+  - - pitch: Eb3
+      dur: '2'
+    - pitch: Ab3
+      dur: '2'
+    - pitch: Ab3
+      dur: '2'
+    - pitch: G3
+      dur: '2'
+  - - pitch: Bb3
+      dur: '2'
+    - pitch: C4
+      dur: '2'
+    - pitch: Bb3
+      dur: '4'
+      slur: start
+    - pitch: Ab3
+      dur: '4'
+      slur: continue
+    - pitch: G3
+      dur: '2'
+    - pitch: Bb3
+      dur: '2'
+    - pitch: Bb3
+      dur: '2'
+    - pitch: A3
+      dur: '2'
+    - pitch: Bb3
+      dur: '2'
+    - pitch: Bb3
+      dur: '2'
+    - pitch: C4
+      dur: '1'
+    - pitch: D4
+      dur: '2'
+    - pitch: E4
+      dur: '2'
+    - pitch: F4
+      dur: '1'
+    - pitch: D4
+      dur: '2'
+  - - pitch: Bb3
+      dur: '2'
+    - pitch: C4
+      dur: '2'
+    - pitch: Ab3
+      dur: '2'
+    - pitch: G3
+      dur: '2'
+  - - pitch: C4
+      dur: '2'
+    - pitch: Db4
+      dur: '2'
+    - pitch: Bb3
+      dur: '2'
+    - pitch: Ab3
+      dur: '2'
+  - - pitch: Bb3
+      dur: '2'
+    - pitch: Ab3
+      dur: '2'
+    - pitch: G3
+      dur: '2'
+    - pitch: Ab3
+      dur: '2'
+    - pitch: Ab3
+      dur: '2'
+    - pitch: Ab3
+      dur: '2'
+    - pitch: C4
+      dur: '2'
+    - pitch: F4
+      dur: '2'
+    - pitch: Eb4
+      dur: '2'
+    - pitch: Eb4
+      dur: '2'
+      slur: start
+    - pitch: C4
+      dur: '2'
+      slur: continue
+    - pitch: D4
+      dur: '2'
+    - pitch: Eb4
+      dur: '4'
+      slur: start
+    - pitch: Bb3
+      dur: '4'
+      slur: continue
+    - pitch: Bb3
+      dur: '2.'
+      slur: start
+    - pitch: Ab3
+      dur: '4'
+      slur: continue
+    - pitch: G3
+      dur: '2'
+  bass:
+  - - pitch: Eb3
+      dur: '2'
+    - pitch: D3
+      dur: '2'
+    - pitch: C3
+      dur: '2'
+    - pitch: Bb2
+      dur: '2'
+  - - pitch: Eb3
+      dur: '2'
+    - pitch: C3
+      dur: '2'
+    - pitch: Ab2
+      dur: '2'
+    - pitch: Eb3
+      dur: '2'
+  - - pitch: D3
+      dur: '2'
+    - pitch: C3
+      dur: '2'
+    - pitch: D3
+      dur: '2'
+    - pitch: Eb3
+      dur: '2'
+    - pitch: E3
+      dur: '2'
+    - pitch: F3
+      dur: '2'
+    - pitch: F3
+      dur: '2'
+    - pitch: Bb3
+      dur: '2'
+    - pitch: G3
+      dur: '2'
+    - pitch: F3
+      dur: '1'
+    - pitch: Bb3
+      dur: '2'
+    - pitch: G3
+      dur: '2'
+    - pitch: F3
+      dur: '1'
+    - pitch: Bb3
+      dur: '2'
+  - - pitch: G2
+      dur: '2'
+    - pitch: Ab2
+      dur: '2'
+    - pitch: Bb2
+      dur: '2'
+    - pitch: C3
+      dur: '2'
+  - - pitch: Ab2
+      dur: '2'
+    - pitch: Bb2
+      dur: '2'
+    - pitch: C3
+      dur: '2'
+    - pitch: Db3
+      dur: '2'
+  - - pitch: Db3
+      dur: '2'
+    - pitch: C3
+      dur: '2'
+    - pitch: Bb2
+      dur: '2'
+    - pitch: Ab2
+      dur: '2'
+    - pitch: Ab3
+      dur: '4'
+      slur: start
+    - pitch: G3
+      dur: '4'
+      slur: continue
+    - pitch: F3
+      dur: '2'
+    - pitch: Eb3
+      dur: '2'
+    - pitch: D3
+      dur: '2'
+    - pitch: Eb3
+      dur: '2'
+    - pitch: Ab2
+      dur: '1'
+    - pitch: Ab2
+      dur: '2'
+    - pitch: G2
+      dur: '2'
+    - pitch: Bb2
+      dur: '1'
+    - pitch: Eb3
+      dur: '2'
+arranger:
+- name: Frederick A. G. Ouseley
+  years: 1825-1889
+rights:
+  public-domain: pre-1931

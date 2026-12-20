@@ -5,6 +5,15 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — EPIC-07 Phase 1a draft: carols I–X from Christmas Carols New and Old
+
+- Ten carols (Nos. I–X) in `corpus/`: a text, tune, arrangement and pairing
+  each, with page provenance. Drafts, not yet reviewed against the scan.
+- New example `render_pairing`: checks one pairing straight from `corpus/`,
+  can rewrite its files in canonical form, and renders PDF + MIDI for review.
+- `docs/SCHEMA.md` now shows the real forced-pairing syntax (`policy: !force`
+  with an indented `reason:`); the old `{ force: … }` form never parsed.
+
 ### Added — EPIC-07 Phase 0b: hymnal manifest and `inventory` command
 
 - `hymn-ingest` gains `HymnalManifest` (reads `hymnals/<slug>/manifest.yaml`

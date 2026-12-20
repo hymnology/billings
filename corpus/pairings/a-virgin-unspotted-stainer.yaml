@@ -1,0 +1,6 @@
+id: a-virgin-unspotted-stainer
+text: a-virgin-unspotted
+tune: a-virgin-unspotted
+arrangement: a-virgin-unspotted-stainer
+policy: !force
+  reason: Stanza 2 line 3 (All for to be taxed with many one moe) has 10 syllables and stanza 4 line 4 (But against the next morning our Saviour was born) has 12, where every phrase carries 11; sung by custom with a note split or slurred, which the text format cannot mark. Stanza 1 and the others pair strictly.

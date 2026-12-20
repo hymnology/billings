@@ -1,0 +1,6 @@
+id: the-manger-throne-stainer
+text: like-silver-lamps-in-a-distant-shrine
+tune: the-manger-throne
+arrangement: the-manger-throne-stainer
+policy: !force
+  reason: The book sets verses 1, 4, 5 to this music and verses 2, 3 to a different setting that is not transcribed; line lengths vary from verse to verse, so only verse 1 aligns note for note.

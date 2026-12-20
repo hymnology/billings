@@ -1,0 +1,6 @@
+id: the-first-nowell-stainer
+text: the-first-nowell
+tune: the-first-nowell
+arrangement: the-first-nowell-stainer
+policy: !force
+  reason: only stanza 1 fits the tune's note counts (9.12.9.10 plus a 16-syllable chorus); stanzas 2-6 have 8-10 syllables per line and are sung with notes repeated or elided by custom

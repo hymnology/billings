@@ -1,0 +1,446 @@
+id: tempus-adest-floridum-stainer
+tune: tempus-adest-floridum
+key: A major
+time: 2/2
+voices:
+  soprano:
+  - - pitch: A4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: E4
+      dur: '2'
+  - - pitch: F#4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: G#4
+      dur: '4'
+    - pitch: A4
+      dur: '2'
+    - pitch: A4
+      dur: '2'
+  - - pitch: A4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: E4
+      dur: '2'
+  - - pitch: F#4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: G#4
+      dur: '4'
+    - pitch: A4
+      dur: '2'
+    - pitch: A4
+      dur: '2'
+  - - pitch: E5
+      dur: '4'
+    - pitch: D5
+      dur: '4'
+    - pitch: C#5
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: C#5
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: A4
+      dur: '2'
+  - - pitch: F#4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: G#4
+      dur: '4'
+    - pitch: A4
+      dur: '2'
+    - pitch: A4
+      dur: '2'
+  - - pitch: E4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: G#4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: B4
+      dur: '2'
+  - - pitch: E5
+      dur: '4'
+    - pitch: D5
+      dur: '4'
+    - pitch: C#5
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: A4
+      dur: '2'
+      slur: start
+    - pitch: D5
+      dur: '2'
+      slur: continue
+    - pitch: A4
+      dur: '1'
+  alto:
+  - - pitch: E4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: B3
+      dur: '2'
+  - - pitch: D4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: E4
+      dur: '2'
+    - pitch: E4
+      dur: '2'
+  - - pitch: E4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: B3
+      dur: '2'
+  - - pitch: D4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: E4
+      dur: '2'
+    - pitch: E4
+      dur: '2'
+  - - pitch: A4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: G#4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: G#4
+      dur: '4'
+    - pitch: F#4
+      dur: '2'
+  - - pitch: A3
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: E4
+      dur: '2'
+    - pitch: E4
+      dur: '2'
+  - - pitch: E4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: C#4
+      dur: '4'
+    - pitch: C#4
+      dur: '4'
+    - pitch: E4
+      dur: '2'
+  - - pitch: E4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: G#4
+      dur: '4'
+    - pitch: A4
+      dur: '2'
+      slur: start
+    - pitch: F#4
+      dur: '2'
+      slur: continue
+    - pitch: E4
+      dur: '1'
+  tenor:
+  - - pitch: C#4
+      dur: '4'
+    - pitch: C#4
+      dur: '4'
+    - pitch: C#4
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+    - pitch: C#4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: G#3
+      dur: '2'
+  - - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+    - pitch: C#4
+      dur: '2'
+    - pitch: C#4
+      dur: '2'
+  - - pitch: C#4
+      dur: '4'
+    - pitch: C#4
+      dur: '4'
+    - pitch: C#4
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+    - pitch: C#4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: G#3
+      dur: '2'
+  - - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+    - pitch: C#4
+      dur: '2'
+    - pitch: C#4
+      dur: '2'
+  - - pitch: E4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: C#4
+      dur: '2'
+  - - pitch: D4
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+    - pitch: C#4
+      dur: '2'
+    - pitch: C#4
+      dur: '2'
+  - - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: G#3
+      dur: '2'
+  - - pitch: A3
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: C#4
+      dur: '2'
+      slur: start
+    - pitch: D4
+      dur: '2'
+      slur: continue
+    - pitch: C#4
+      dur: '1'
+  bass:
+  - - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: F#3
+      dur: '4'
+    - pitch: G#3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: E3
+      dur: '2'
+  - - pitch: D3
+      dur: '4'
+    - pitch: C#3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: B2
+      dur: '4'
+    - pitch: A2
+      dur: '2'
+    - pitch: A2
+      dur: '2'
+  - - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: F#3
+      dur: '4'
+    - pitch: G#3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: E3
+      dur: '2'
+  - - pitch: D3
+      dur: '4'
+    - pitch: C#3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: B2
+      dur: '4'
+    - pitch: A2
+      dur: '2'
+    - pitch: A2
+      dur: '2'
+  - - pitch: C#3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: E3
+      dur: '4'
+    - pitch: E3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: E3
+      dur: '4'
+    - pitch: F#3
+      dur: '2'
+  - - pitch: D3
+      dur: '4'
+    - pitch: C#3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: B2
+      dur: '4'
+    - pitch: A2
+      dur: '2'
+    - pitch: A2
+      dur: '2'
+  - - pitch: C#3
+      dur: '4'
+    - pitch: C#3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: B2
+      dur: '4'
+    - pitch: F#3
+      dur: '4'
+    - pitch: F#3
+      dur: '4'
+    - pitch: E3
+      dur: '2'
+  - - pitch: C#3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: E3
+      dur: '4'
+    - pitch: E3
+      dur: '4'
+    - pitch: F#3
+      dur: '2'
+      slur: start
+    - pitch: D3
+      dur: '2'
+      slur: continue
+    - pitch: A3
+      dur: '1'
+arranger:
+- name: John Stainer
+  years: 1840-1901
+rights:
+  public-domain: pre-1931

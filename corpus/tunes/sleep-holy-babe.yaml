@@ -1,0 +1,107 @@
+id: sleep-holy-babe
+name: SLEEP HOLY BABE
+melody:
+- - pitch: D4
+    dur: '1'
+  - pitch: Eb4
+    dur: '2.'
+  - pitch: Ab4
+    dur: '4'
+  - pitch: G4
+    dur: '1.'
+  - pitch: Eb5
+    dur: '2'
+  - pitch: Eb5
+    dur: '2'
+  - pitch: D5
+    dur: '4'
+    slur: start
+  - pitch: C5
+    dur: '4'
+    slur: continue
+  - pitch: Bb4
+    dur: '2.'
+  - pitch: Ab4
+    dur: '4'
+  - pitch: G4
+    dur: '1'
+- - pitch: G4
+    dur: '2'
+  - pitch: G4
+    dur: '2.'
+  - pitch: G4
+    dur: '4'
+  - pitch: A4
+    dur: '2'
+  - pitch: B4
+    dur: '2'
+  - pitch: D5
+    dur: '2.'
+  - pitch: G4
+    dur: '4'
+  - pitch: G4
+    dur: '2'
+- - pitch: G4
+    dur: '2'
+  - pitch: G4
+    dur: '2'
+  - pitch: Eb5
+    dur: '2'
+  - pitch: Eb5
+    dur: '2'
+  - pitch: D5
+    dur: '4'
+    slur: start
+  - pitch: C5
+    dur: '4'
+    slur: continue
+  - pitch: C5
+    dur: '2.'
+  - pitch: Bb4
+    dur: '4'
+  - pitch: Bb4
+    dur: '2'
+- - pitch: Bb4
+    dur: '2'
+  - pitch: Bb4
+    dur: '2.'
+  - pitch: Eb4
+    dur: '4'
+  - pitch: Eb4
+    dur: '2'
+  - pitch: Eb4
+    dur: '2'
+  - pitch: Eb4
+    dur: '1.'
+- - pitch: Eb4
+    dur: '2'
+  - pitch: Eb4
+    dur: '4'
+    slur: start
+  - pitch: G4
+    dur: '4'
+    slur: continue
+  - pitch: Bb4
+    dur: '4'
+    slur: start
+  - pitch: C5
+    dur: '4'
+    slur: continue
+  - pitch: Bb4
+    dur: '2.'
+  - pitch: D4
+    dur: '4'
+  - pitch: Eb4
+    dur: '1'
+    tie: true
+  - pitch: Eb4
+    dur: '1'
+composer:
+- name: John Bacchus Dykes
+  years: 1823-1876
+origin:
+- collection: Christmas Carols New and Old
+  year: 1871
+  page: No. IX, p. 18
+rights:
+  public-domain: pre-1931
