@@ -181,7 +181,14 @@ id: amazing-grace-azmon
 text: amazing-grace
 tune: azmon
 arrangement: azmon-satb
-policy: strict                 # or: { force: { reason: "irregular carol, sung thus by custom" } }
+policy: strict
+```
+
+A forced pairing uses the YAML tag form:
+
+```yaml
+policy: !force
+  reason: irregular carol, sung thus by custom
 ```
 
 `policy` defaults to `strict` if omitted. `strict` requires the text's meter to
