@@ -1,7 +1,6 @@
 //! Exact rational note durations (no floats), time signatures, and keys.
 
 use core::cmp::Ordering;
-use core::ops::Add;
 
 use super::pitch::PitchClass;
 
@@ -22,10 +21,11 @@ impl Dur {
         if num == 0 {
             return Some(Dur { num: 0, den: 1 });
         }
-        let g = Dur::gcd64(u64::from(num), u64::from(den)).max(1);
+        let g = Dur::gcd128(u128::from(num), u128::from(den)).max(1);
+        // Dividing by a common factor only shrinks, so both still fit.
         Some(Dur {
-            num: u32::try_from(u64::from(num) / g).unwrap_or(num),
-            den: u32::try_from(u64::from(den) / g).unwrap_or(den),
+            num: u32::try_from(u128::from(num) / g).ok()?,
+            den: u32::try_from(u128::from(den) / g).ok()?,
         })
     }
 
@@ -53,21 +53,21 @@ impl Dur {
     pub fn den(&self) -> u32 {
         self.den
     }
-}
 
-impl Add for Dur {
-    type Output = Dur;
-    fn add(self, rhs: Dur) -> Dur {
-        // a/b + c/d = (a*d + c*b) / (b*d), then reduce. u64 intermediates avoid
-        // overflow for any realistic hymn duration.
+    /// The exact sum, or `None` when its reduced numerator or denominator does
+    /// not fit in a `u32` (e.g. `1/p + 1/q` for two large primes). There is no
+    /// `+` operator: a sum that cannot be held is never clamped or wrapped.
+    pub fn checked_add(self, rhs: Dur) -> Option<Dur> {
+        // a/b + c/d = (a*d + c*b) / (b*d), then reduce. Each product is below
+        // 2^64, so the u128 sum cannot overflow.
         let num =
-            u64::from(self.num) * u64::from(rhs.den) + u64::from(rhs.num) * u64::from(self.den);
-        let den = u64::from(self.den) * u64::from(rhs.den);
-        let g = Dur::gcd64(num, den).max(1);
-        Dur {
-            num: u32::try_from(num / g).unwrap_or(u32::MAX),
-            den: u32::try_from(den / g).unwrap_or(1),
-        }
+            u128::from(self.num) * u128::from(rhs.den) + u128::from(rhs.num) * u128::from(self.den);
+        let den = u128::from(self.den) * u128::from(rhs.den);
+        let g = Dur::gcd128(num, den).max(1);
+        Some(Dur {
+            num: u32::try_from(num / g).ok()?,
+            den: u32::try_from(den / g).ok()?,
+        })
     }
 }
 
@@ -113,7 +113,7 @@ pub struct Key {
 }
 
 impl Dur {
-    fn gcd64(mut a: u64, mut b: u64) -> u64 {
+    fn gcd128(mut a: u128, mut b: u128) -> u128 {
         while b != 0 {
             let t = b;
             b = a % b;
@@ -130,7 +130,10 @@ mod tests {
     #[test]
     fn dotted_quarter_is_3_8() {
         // quarter + eighth = 3/8, exactly.
-        let dotted = Dur::new(1, 4).unwrap() + Dur::new(1, 8).unwrap();
+        let dotted = Dur::new(1, 4)
+            .unwrap()
+            .checked_add(Dur::new(1, 8).unwrap())
+            .unwrap();
         assert_eq!((dotted.num(), dotted.den()), (3, 8));
     }
 
@@ -144,8 +147,25 @@ mod tests {
     fn dur_sum_exact_no_floats() {
         // four quarters sum to exactly one whole.
         let q = Dur::new(1, 4).unwrap();
-        let sum = q + q + q + q;
-        assert_eq!(sum, Dur::whole());
+        let sum = [q, q, q].iter().try_fold(q, |acc, d| acc.checked_add(*d));
+        assert_eq!(sum, Some(Dur::whole()));
+    }
+
+    #[test]
+    fn tune_duration_dur_checked_add_survives_a_cross_product_past_u64() {
+        // a*d + c*b = 2 * (2^32 - 1)^2 > u64::MAX, but the reduced sum,
+        // u32::MAX / ((u32::MAX - 1) / 2), fits.
+        let big = Dur::new(u32::MAX, u32::MAX - 1).unwrap();
+        let sum = big.checked_add(big).unwrap();
+        assert_eq!((sum.num(), sum.den()), (u32::MAX, (u32::MAX - 1) / 2));
+    }
+
+    #[test]
+    fn tune_duration_dur_checked_add_is_none_when_the_sum_does_not_fit() {
+        // Two large primes: the reduced denominator is their product.
+        let a = Dur::new(1, 4_294_967_291).unwrap();
+        let b = Dur::new(1, 4_294_967_279).unwrap();
+        assert_eq!(a.checked_add(b), None);
     }
 
     #[test]

@@ -218,6 +218,12 @@ pub enum ArrangementViolation {
         /// This voice's total duration.
         found: Dur,
     },
+    /// A voice's exact total duration does not fit in a [`Dur`], so it cannot
+    /// be compared with the other voices.
+    DurationOverflow {
+        /// The offending voice.
+        voice: Voice,
+    },
 }
 
 /// The **Arrangement** aggregate: one concrete setting of a tune — a
@@ -280,12 +286,15 @@ impl Arrangement {
     pub fn check(&self) -> Vec<ArrangementViolation> {
         let mut violations = Vec::new();
         let mut voices = self.voices.iter();
-        let Some((_, reference)) = voices.next() else {
+        let Some((ref_voice, reference)) = voices.next() else {
             violations.push(ArrangementViolation::EmptyVoicing);
             return violations;
         };
         let ref_phrases = reference.phrases.len();
         let ref_dur = reference.duration();
+        if ref_dur.is_none() {
+            violations.push(ArrangementViolation::DurationOverflow { voice: ref_voice });
+        }
         for (voice, melody) in voices {
             if melody.phrases.len() != ref_phrases {
                 violations.push(ArrangementViolation::PhraseCountMismatch {
@@ -294,13 +303,19 @@ impl Arrangement {
                     found: melody.phrases.len(),
                 });
             }
-            let dur = melody.duration();
-            if dur != ref_dur {
-                violations.push(ArrangementViolation::DurationMismatch {
-                    voice,
-                    expected: ref_dur,
-                    found: dur,
-                });
+            match (melody.duration(), ref_dur) {
+                (None, _) => {
+                    violations.push(ArrangementViolation::DurationOverflow { voice });
+                }
+                (Some(found), Some(expected)) if found != expected => {
+                    violations.push(ArrangementViolation::DurationMismatch {
+                        voice,
+                        expected,
+                        found,
+                    });
+                }
+                // Equal, or the reference itself overflowed (reported above).
+                _ => {}
             }
         }
         violations
@@ -428,6 +443,29 @@ mod tests {
                 }
             )),
             "expected a tenor DurationMismatch, got {violations:?}"
+        );
+    }
+
+    #[test]
+    fn tune_arrangement_check_reports_a_voice_whose_duration_does_not_fit() {
+        // The tenor gains two rests on large primes: its total cannot be held
+        // exactly, so check() must say so rather than compare a wrong number.
+        let mut arr = Arrangement::azmon_satb();
+        let mut tenor = arr.part(Voice::Tenor).unwrap().clone();
+        let last = tenor.phrases.last_mut().unwrap();
+        last.events.push(melody::Event::Rest {
+            dur: Dur::new(1, 4_294_967_291).unwrap(),
+        });
+        last.events.push(melody::Event::Rest {
+            dur: Dur::new(1, 4_294_967_279).unwrap(),
+        });
+        arr.voices = arr.voices.with(Voice::Tenor, tenor);
+
+        assert_eq!(
+            arr.check(),
+            vec![ArrangementViolation::DurationOverflow {
+                voice: Voice::Tenor
+            }]
         );
     }
 

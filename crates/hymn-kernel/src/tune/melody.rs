@@ -118,11 +118,12 @@ impl Phrase {
         u8::try_from(count).unwrap_or(u8::MAX)
     }
 
-    /// The total sounding length of the phrase (notes and rests summed).
-    pub fn duration(&self) -> Dur {
+    /// The total sounding length of the phrase (notes and rests summed), or
+    /// `None` when the exact total does not fit in a [`Dur`].
+    pub fn duration(&self) -> Option<Dur> {
         self.events
             .iter()
-            .fold(Dur::zero(), |acc, ev| acc + ev.dur())
+            .try_fold(Dur::zero(), |acc, ev| acc.checked_add(ev.dur()))
     }
 
     /// Transpose every note in the phrase by a spelled interval.
@@ -160,11 +161,12 @@ impl Melody {
         self.phrases.iter().map(Phrase::lyric_capacity).collect()
     }
 
-    /// The total length of the whole melody.
-    pub fn duration(&self) -> Dur {
+    /// The total length of the whole melody, or `None` when the exact total
+    /// does not fit in a [`Dur`].
+    pub fn duration(&self) -> Option<Dur> {
         self.phrases
             .iter()
-            .fold(Dur::zero(), |acc, p| acc + p.duration())
+            .try_fold(Dur::zero(), |acc, p| acc.checked_add(p.duration()?))
     }
 
     /// Transpose the whole melody by a spelled interval.
@@ -381,7 +383,22 @@ mod tests {
             Fixture::rest(),
         ]);
         // two quarters = one half.
-        assert_eq!(p.duration(), Dur::new(1, 2).unwrap());
+        assert_eq!(p.duration(), Dur::new(1, 2));
+    }
+
+    #[test]
+    fn tune_melody_phrase_duration_is_none_when_the_total_does_not_fit() {
+        // Two rests on large primes: the exact total needs a denominator past u32.
+        let p = Phrase::new(vec![
+            Event::Rest {
+                dur: Dur::new(1, 4_294_967_291).unwrap(),
+            },
+            Event::Rest {
+                dur: Dur::new(1, 4_294_967_279).unwrap(),
+            },
+        ]);
+        assert_eq!(p.duration(), None);
+        assert_eq!(Melody::new(vec![p]).duration(), None);
     }
 
     use proptest::strategy::Strategy as _;

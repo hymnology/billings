@@ -5,6 +5,23 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Breaking — `Dur` addition is checked, never clamped
+
+Adding two `Dur` values could overflow `u64` (a panic in debug builds), and a
+sum too big for `u32` was quietly turned into `u32::MAX/1`.
+
+- `impl Add for Dur` is removed. Use the new `Dur::checked_add(self, rhs) ->
+  Option<Dur>`. It works in `u128` and returns `None` when the reduced sum does
+  not fit in `u32`.
+- `Phrase::duration` and `Melody::duration` now return `Option<Dur>`.
+- New `ArrangementViolation::DurationOverflow { voice }`. `Arrangement::check`
+  reports it for a voice whose total does not fit, instead of comparing a
+  wrong number.
+
+**Migration:** replace `a + b` with `a.checked_add(b)` and handle `None`. Handle
+`Option` from `duration()`. Add an arm for the new violation where you match
+`ArrangementViolation` in full.
+
 ### Breaking — `hymn-render` never hands back a stale or partial file
 
 - New `RenderError::MissingOutput(Format)`. `Lilypond::render` returns it when
