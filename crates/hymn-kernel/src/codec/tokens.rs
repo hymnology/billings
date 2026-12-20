@@ -265,21 +265,45 @@ impl Token {
     }
 
     /// Parse a lyric line: spaces split words, `-` splits a word into syllables.
-    pub fn parse_line(s: &str) -> Line {
+    /// `\-` is a literal hyphen inside a syllable and `\\` a literal backslash.
+    ///
+    /// Fails on an empty syllable (`a--b`, a leading or trailing `-`) and on a
+    /// `\` that is not followed by `-` or `\`.
+    pub fn parse_line(s: &str) -> Result<Line, String> {
         let mut syllables = Vec::new();
         for word in s.split_whitespace() {
-            let mut parts = word.split('-');
-            if let Some(first) = parts.next() {
-                syllables.push(Syllable::word(first));
+            let mut text = String::new();
+            let mut starts_word = true;
+            let mut chars = word.chars();
+            while let Some(c) = chars.next() {
+                match c {
+                    '\\' => match chars.next() {
+                        Some(e @ ('-' | '\\')) => text.push(e),
+                        _ => return Err(format!("bad escape in lyric word '{word}'")),
+                    },
+                    '-' => {
+                        syllables.push(Self::syllable(word, starts_word, &mut text)?);
+                        starts_word = false;
+                    }
+                    other => text.push(other),
+                }
             }
-            for part in parts {
-                syllables.push(Syllable::cont(part));
-            }
+            syllables.push(Self::syllable(word, starts_word, &mut text)?);
         }
-        Line { syllables }
+        Ok(Line { syllables })
     }
 
-    /// Display a lyric line: words joined by spaces, syllables by `-`.
+    /// Take the syllable gathered in `text`, refusing an empty one.
+    fn syllable(word: &str, starts_word: bool, text: &mut String) -> Result<Syllable, String> {
+        if text.is_empty() {
+            return Err(format!("empty syllable in lyric word '{word}'"));
+        }
+        let text = core::mem::take(text);
+        Ok(Syllable { text, starts_word })
+    }
+
+    /// Display a lyric line: words joined by spaces, syllables by `-`. A `-` or
+    /// `\` inside a syllable is escaped as `\-` or `\\`.
     pub fn display_line(line: &Line) -> String {
         let mut s = String::new();
         for syllable in &line.syllables {
@@ -290,7 +314,12 @@ impl Token {
             } else {
                 s.push('-');
             }
-            s.push_str(&syllable.text);
+            for c in syllable.text.chars() {
+                if matches!(c, '-' | '\\') {
+                    s.push('\\');
+                }
+                s.push(c);
+            }
         }
         s
     }
@@ -350,6 +379,73 @@ mod tests {
         assert_eq!(Token::parse_pitch_class("Cbb").unwrap().alter, -2);
         assert!(Token::parse_pitch_class("C###").is_err());
         assert!(Token::parse_pitch_class("Cbbb").is_err());
+    }
+
+    #[test]
+    fn codec_tokens_token_parse_line_splits_words_and_syllables() {
+        let line = Token::parse_line("A-maz-ing grace").unwrap();
+        assert_eq!(
+            line.syllables,
+            vec![
+                Syllable::word("A"),
+                Syllable::cont("maz"),
+                Syllable::cont("ing"),
+                Syllable::word("grace"),
+            ]
+        );
+    }
+
+    #[test]
+    fn codec_tokens_token_parse_line_refuses_empty_syllables() {
+        for s in ["a--b", "-ab", "ab-", "x -", "-", "ok a--b"] {
+            assert!(Token::parse_line(s).is_err(), "{s:?}");
+        }
+    }
+
+    #[test]
+    fn codec_tokens_token_parse_line_reads_escaped_hyphen_and_backslash() {
+        // `\-` is a literal hyphen inside a syllable; `\\` is a backslash.
+        let line = Token::parse_line(r"well\-a-day back\\slash").unwrap();
+        assert_eq!(
+            line.syllables,
+            vec![
+                Syllable::word("well-a"),
+                Syllable::cont("day"),
+                Syllable::word(r"back\slash"),
+            ]
+        );
+    }
+
+    #[test]
+    fn codec_tokens_token_parse_line_refuses_a_bad_escape() {
+        for s in [r"a\b", r"ab\"] {
+            assert!(Token::parse_line(s).is_err(), "{s:?}");
+        }
+    }
+
+    #[test]
+    fn codec_tokens_token_display_line_escapes_hyphen_and_backslash() {
+        let line = Line {
+            syllables: vec![Syllable::word("well-a"), Syllable::cont(r"d\y")],
+        };
+        assert_eq!(Token::display_line(&line), r"well\-a-d\\y");
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn codec_tokens_token_parse_line_round_trips_display_line(
+            first in r"[a-z'\-\\]{1,6}",
+            rest in proptest::collection::vec((r"[a-z'\-\\]{1,6}", proptest::bool::ANY), 0..8),
+        ) {
+            let mut syllables = vec![Syllable::word(first)];
+            syllables.extend(rest.into_iter().map(|(text, starts_word)| Syllable {
+                text,
+                starts_word,
+            }));
+            let line = Line { syllables };
+            let text = Token::display_line(&line);
+            proptest::prop_assert_eq!(Token::parse_line(&text), Ok(line));
+        }
     }
 
     #[test]

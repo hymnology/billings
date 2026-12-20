@@ -401,13 +401,27 @@ impl TextForm {
             stanzas: self
                 .stanzas
                 .iter()
-                .map(|lines| Stanza {
-                    lines: lines.iter().map(|l| Token::parse_line(l)).collect(),
+                .map(|lines| {
+                    Ok(Stanza {
+                        lines: lines
+                            .iter()
+                            .map(|l| Token::parse_line(l))
+                            .collect::<Result<_, _>>()?,
+                    })
                 })
-                .collect(),
-            refrain: self.refrain.as_ref().map(|lines| Refrain {
-                lines: lines.iter().map(|l| Token::parse_line(l)).collect(),
-            }),
+                .collect::<Result<_, String>>()?,
+            refrain: self
+                .refrain
+                .as_ref()
+                .map(|lines| {
+                    Ok::<_, String>(Refrain {
+                        lines: lines
+                            .iter()
+                            .map(|l| Token::parse_line(l))
+                            .collect::<Result<_, _>>()?,
+                    })
+                })
+                .transpose()?,
             attribution: self.attribution.to_domain()?,
             origin: self.origin.iter().map(SourceForm::to_domain).collect(),
             topics: self.topics.iter().map(|t| Topic(t.clone())).collect(),
