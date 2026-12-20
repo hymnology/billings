@@ -86,18 +86,10 @@ impl Degree {
 impl fmt::Display for Degree {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.degree)?;
-        match self.octave.cmp(&0) {
-            core::cmp::Ordering::Greater => {
-                for _ in 0..self.octave {
-                    f.write_str("U")?;
-                }
-            }
-            core::cmp::Ordering::Less => {
-                for _ in 0..-self.octave {
-                    f.write_str("D")?;
-                }
-            }
-            core::cmp::Ordering::Equal => {}
+        // `unsigned_abs` so `i8::MIN` (128 octaves down) cannot overflow.
+        let mark = if self.octave < 0 { "D" } else { "U" };
+        for _ in 0..self.octave.unsigned_abs() {
+            f.write_str(mark)?;
         }
         Ok(())
     }
@@ -115,11 +107,12 @@ impl FromStr for Degree {
         }
         let mut octave: i8 = 0;
         for c in s[digits.len()..].chars() {
-            match c {
-                'U' => octave += 1,
-                'D' => octave -= 1,
+            octave = match c {
+                'U' => octave.checked_add(1),
+                'D' => octave.checked_sub(1),
                 _ => return Err(IdentityParseError("degree octave mark")),
             }
+            .ok_or(IdentityParseError("degree octave out of range"))?;
         }
         Ok(Degree { degree, octave })
     }
@@ -371,6 +364,23 @@ mod tests {
     impl Fixture {
         fn key(incipit: &str) -> String {
             TextKey::fold_line(incipit)
+        }
+    }
+
+    #[test]
+    fn classify_identity_degree_from_str_refuses_too_many_octave_marks_without_panic() {
+        // 200 marks would overflow an i8 counter (panic in debug builds).
+        for mark in ["U", "D"] {
+            let s = format!("1{}", mark.repeat(200));
+            assert!(s.parse::<Degree>().is_err(), "{mark}");
+        }
+    }
+
+    #[test]
+    fn classify_identity_degree_display_round_trips_the_extreme_octaves() {
+        for octave in [i8::MIN, i8::MAX] {
+            let d = Degree { degree: 1, octave };
+            assert_eq!(d.to_string().parse::<Degree>(), Ok(d), "{octave}");
         }
     }
 

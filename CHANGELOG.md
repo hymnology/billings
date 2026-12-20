@@ -121,6 +121,10 @@ crates yet.
 
 ### Fixed
 
+- `Degree` (`"1UU"`, `"5D"`) no longer overflows. `from_str` returns
+  `IdentityParseError("degree octave out of range")` past the `i8` range
+  instead of panicking in debug builds, and `Display` writes `i8::MIN` as 128
+  `D` marks instead of panicking.
 - The YAML pitch parser (`Token::parse_pitch_class`) no longer panics on a
   long run of accidentals (128+ `#` or `b` overflowed an `i8` in debug
   builds). It now stops with an error at the first mark past two.
