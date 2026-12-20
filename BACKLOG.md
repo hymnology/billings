@@ -54,10 +54,8 @@ With 05, 06 and 09 shipped, **EPIC-11's only remaining gate is EPIC-10.**
 
 ### Suggested order
 
-1. **The open 🤖 bugs** (below) — small, and each produces broken output
-   today. Empty-incipit matches first: a wrong answer, and a small guard.
-2. **EPIC-10** — unblocks EPIC-11 (the songbook reborn), the project's heritage goal.
-3. **EPIC-08**, then **EPIC-07** — 08 absorbs EPIC-12 ripple 4a; 07 absorbs 4b.
+1. **EPIC-10** — unblocks EPIC-11 (the songbook reborn), the project's heritage goal.
+2. **EPIC-08**, then **EPIC-07** — 08 absorbs EPIC-12 ripple 4a; 07 absorbs 4b.
 
 ## Refactor
 
@@ -82,13 +80,12 @@ None open. (EPIC-13, the no-free-functions refactor, is done and guarded by
 
 Detail in [`docs/TECHNICAL_DEBT.md`](docs/TECHNICAL_DEBT.md). The second deep
 review (2026-12-06, all code except `text/`) found 11 likely bugs and 11 debt
-items; **1 bug + 2 follow-ups and 11 debt items are open.**
+items; **the 11 likely bugs and their follow-ups are fixed; 11 debt items are open.**
 
-Also open: 🤖 `Degree::between` wrap (follow-up), lyric grammar, empty
-incipit matches, plus the 11 debt items (subprocess timeout, validation gaps,
-YAML round-trip gaps, thin test coverage, …).
+Open: the 11 debt items (subprocess timeout, validation gaps, YAML
+round-trip gaps, thin test coverage, …).
 
-Fixed: ~~`Dur` overflow / clamp~~ (2026-12-19); ~~`Degree` parse/display overflow~~ (2026-12-19); ~~render cache stale/non-atomic~~ (2026-12-19); ~~YAML pitch parser overflow~~ (2026-12-19); ~~`Pitch::transpose` mis-spells~~ (2026-12-19); ~~strict pairing rejects refrain texts~~ (`b897bf7`); ~~refrain lyrics
+Fixed: ~~empty incipits match as `Exact`~~ (2026-12-19); ~~lyric grammar empty syllables~~ (2026-12-19); ~~`Degree::between` wrap~~ (2026-12-19); ~~`Dur` overflow / clamp~~ (2026-12-19); ~~`Degree` parse/display overflow~~ (2026-12-19); ~~render cache stale/non-atomic~~ (2026-12-19); ~~YAML pitch parser overflow~~ (2026-12-19); ~~`Pitch::transpose` mis-spells~~ (2026-12-19); ~~strict pairing rejects refrain texts~~ (`b897bf7`); ~~refrain lyrics
 never engraved~~ (2026-12-19); ~~render `basename` path traversal~~ (`f580890`); ~~score assumes a
 `soprano` voice~~ (2026-12-18); ~~`verse_name` wraps after 26~~ (2026-12-18).
 
@@ -98,6 +95,7 @@ None open. No open PRs.
 
 ## Recently completed
 
+- 2026-12-19: `Match::rank` ignores empty melodies; `Degree::between` saturates; `Token::parse_line` refuses empty syllables and reads `\-` escapes (breaking).
 - 2026-12-19: `Dur` addition is checked (`checked_add`); durations that do not fit are `None`, never clamped (breaking).
 - 2026-12-19: `Degree` parse and display no longer overflow (128+ `U`/`D` marks, `i8::MIN`).
 - 2026-12-19: `hymn-render` renders in a private temp dir, errors on a missing format, and places files atomically (breaking: `RenderError::MissingOutput`).

@@ -5,6 +5,28 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Breaking — lyric lines refuse empty syllables; `\-` writes a hyphen
+
+`Token::parse_line` turned `a--b`, `-ab` and `ab-` into empty syllables, and a
+syllable could not hold a literal hyphen.
+
+- `Token::parse_line` now returns `Result<Line, String>`. It fails on an empty
+  syllable and on a `\` not followed by `-` or `\`. A text YAML file with such
+  a line now fails to decode.
+- `\-` is a hyphen inside a syllable, and `\\` is a backslash.
+  `Token::display_line` writes these escapes, so every line round-trips.
+
+**Migration:** handle the `Result` from `Token::parse_line`. Escape any literal
+`-` or `\` inside a syllable in corpus lyrics.
+
+### Fixed — melody matching and degree octaves
+
+- `Match::rank` no longer matches a melody with no notes (an empty OMR read
+  was an `Exact` match for another empty tune). It skips known tunes with an
+  empty incipit, and a `ContourOnly` match needs at least one move.
+- `Degree::between` saturates the octave at `i8::MIN`/`i8::MAX` instead of
+  wrapping when two hand-built pitches are more than 127 octaves apart.
+
 ### Breaking — `Dur` addition is checked, never clamped
 
 Adding two `Dur` values could overflow `u64` (a panic in debug builds), and a
