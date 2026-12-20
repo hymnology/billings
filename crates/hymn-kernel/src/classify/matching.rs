@@ -41,15 +41,23 @@ impl Match {
     /// Rank `candidate` against `known` (each `(id, incipit, contour)`), returning
     /// only the tunes that match at some tier, best match first. The candidate list
     /// is the caller's to assemble (the store/ingest layer owns retrieval).
+    ///
+    /// A melody with no notes matches nothing, and no known tune with an empty
+    /// incipit is matched. A contour match needs at least one move, so two
+    /// one-note melodies do not match on contour alone.
     pub fn rank(
         candidate: &Melody,
         known: &[(TuneId, DegreeIncipit, Contour)],
     ) -> Vec<(TuneId, Match)> {
         let cand_incipit = DegreeIncipit::of(candidate);
         let cand_contour = Contour::of(candidate);
+        if cand_incipit.degrees().is_empty() {
+            return Vec::new();
+        }
 
         let mut out: Vec<(TuneId, Match)> = known
             .iter()
+            .filter(|(_, incipit, _)| !incipit.degrees().is_empty())
             .filter_map(|(id, incipit, contour)| {
                 let m = if *incipit == cand_incipit {
                     Some(Match::Exact)
@@ -57,7 +65,7 @@ impl Match {
                     let prefix = Self::common_prefix_len(cand_incipit.degrees(), incipit.degrees());
                     if prefix >= MIN_PREFIX {
                         Some(Match::IncipitPrefix(prefix.min(usize::from(u8::MAX)) as u8))
-                    } else if *contour == cand_contour {
+                    } else if !cand_contour.moves().is_empty() && *contour == cand_contour {
                         Some(Match::ContourOnly)
                     } else {
                         None
@@ -129,5 +137,45 @@ mod tests {
         let known = [Fixture::known_of(&Tune::azmon())];
         // One-note candidate: no 4-degree prefix, contour empty vs AZMON's — no match.
         assert!(Match::rank(&single, &known).is_empty());
+    }
+
+    #[test]
+    fn classify_matching_match_rank_never_matches_an_empty_candidate() {
+        // A failed OMR read can give a melody with no notes. Its incipit and
+        // contour are empty, and it must not match a known empty tune.
+        let empty = Melody::new(Vec::new());
+        let id = TuneId::new("empty").unwrap();
+        let known = [(id, DegreeIncipit::of(&empty), Contour::of(&empty))];
+        assert!(Match::rank(&empty, &known).is_empty());
+    }
+
+    #[test]
+    fn classify_matching_match_rank_needs_a_move_for_a_contour_match() {
+        // Two one-note melodies on different degrees have equal (empty)
+        // contours. That is no evidence of a match.
+        use crate::tune::duration::Dur;
+        use crate::tune::melody::{Event, Phrase, SlurFlag};
+        use crate::tune::pitch::{Pitch, Step};
+        let one = |step| {
+            Melody::new(vec![Phrase::new(vec![Event::Note {
+                pitch: Pitch {
+                    step,
+                    alter: 0,
+                    octave: 4,
+                },
+                dur: Dur::quarter(),
+                tie: false,
+                slur: SlurFlag::None,
+                fermata: false,
+            }])])
+        };
+        // Each one-note melody codes as degree 1 of itself, so give the known
+        // entry a different hand-built incipit with an empty contour.
+        let known = [(
+            TuneId::new("other").unwrap(),
+            "5".parse::<DegreeIncipit>().unwrap(),
+            Contour::of(&one(Step::G)),
+        )];
+        assert!(Match::rank(&one(Step::C), &known).is_empty());
     }
 }
