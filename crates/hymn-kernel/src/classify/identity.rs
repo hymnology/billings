@@ -72,13 +72,18 @@ pub struct Degree {
 
 impl Degree {
     /// The degree of `note` measured from `keynote` (diatonic, letter-based).
+    /// An octave gap past the `i8` range saturates at `i8::MIN` / `i8::MAX`
+    /// (only hand-built pitches can be that far apart).
     fn between(keynote: &Pitch, note: &Pitch) -> Degree {
         let key = i32::from(keynote.octave) * 7 + i32::from(keynote.step.index());
         let pos = i32::from(note.octave) * 7 + i32::from(note.step.index());
         let diff = pos - key;
+        let octave = diff
+            .div_euclid(7)
+            .clamp(i32::from(i8::MIN), i32::from(i8::MAX));
         Degree {
             degree: (diff.rem_euclid(7) + 1) as u8,
-            octave: diff.div_euclid(7) as i8,
+            octave: octave as i8,
         }
     }
 }
@@ -382,6 +387,24 @@ mod tests {
             let d = Degree { degree: 1, octave };
             assert_eq!(d.to_string().parse::<Degree>(), Ok(d), "{octave}");
         }
+    }
+
+    #[test]
+    fn classify_identity_degree_between_saturates_a_huge_octave_gap() {
+        use crate::tune::pitch::Step;
+        let low = Pitch {
+            step: Step::C,
+            alter: 0,
+            octave: i8::MIN,
+        };
+        let high = Pitch {
+            step: Step::C,
+            alter: 0,
+            octave: i8::MAX,
+        };
+        // 255 octaves apart: an `as i8` cast wraps this to -1 and +1.
+        assert_eq!(Degree::between(&low, &high).octave, i8::MAX);
+        assert_eq!(Degree::between(&high, &low).octave, i8::MIN);
     }
 
     // --- Phase 2a: DegreeIncipit ---
