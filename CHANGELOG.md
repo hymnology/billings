@@ -5,6 +5,14 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — EPIC-07 Phase 0a: XML crate chosen, `hymn-ingest` scaffold
+
+- `roxmltree` is the chosen MusicXML reader for the future `import-musicxml`
+  kernel feature. `deny.toml`, the Makefile and `kernel-purity.yml` ban it
+  from every crate except `hymn-kernel`, and from the pure default graph.
+- New empty workspace member `crates/hymn-ingest` (the ingestion adapter).
+  `make no-free-fns` now checks it.
+
 ### Breaking — lyric lines refuse empty syllables; `\-` writes a hyphen
 
 `Token::parse_line` turned `a--b`, `-ab` and `ab-` into empty syllables, and a

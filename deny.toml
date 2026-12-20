@@ -22,6 +22,9 @@ deny = [
     # out of the no-default-features tree.
     { name = "serde_yaml_ng", wrappers = ["hymn-kernel"] },
     { name = "serde_yaml_bw" },
+    # The MusicXML reader (EPIC-07 Phase 0a): same rule as serde_yaml_ng. Only
+    # hymn-kernel's import-musicxml feature may pull it in.
+    { name = "roxmltree", wrappers = ["hymn-kernel"] },
     # Async runtimes:
     { name = "tokio" },
     { name = "async-std" },

@@ -33,8 +33,9 @@ UI later), audio.
 
 | Component | Status |
 |---|---|
+| XML-crate decision | **Done** (`roxmltree`, Phase 0a) |
 | Kernel `import-musicxml` feature (pure mapping) | Planned |
-| hymn-ingest crate + pipeline skeleton | Planned |
+| hymn-ingest crate + pipeline skeleton | Crate scaffolded (0a); pipeline planned |
 | Hymnal inventory manifest format | Planned |
 | OMR stage (Audiveris orchestration) | Planned |
 | OCR stage (texts & hymnal indices) | Planned |
@@ -97,6 +98,23 @@ The XML crate (e.g. `roxmltree` — small, no-copy, well-maintained; decided
 at 0a like EPIC-04's crate decision) is optional, feature-only, banned from
 the default graph.
 
+> **0a decision (corrigendum, 2026-12-19).** Chosen: **`roxmltree` v0.21**.
+> The mapper walks a whole score — parts, measures, notes, attributes — so a
+> read-only tree fits it better than a stream. `roxmltree` has no
+> dependencies of its own, never copies the input, and needs no `unsafe` in
+> the mapper. `quick-xml` (v0.42) was the runner-up: faster and streaming,
+> but walking events by hand is more code for no gain at hymn size, and its
+> serde route ties the mapper to MusicXML's schema shape. **Two notes for
+> 2a:** (1) Audiveris writes a `<!DOCTYPE score-partwise …>` line, and
+> `roxmltree` refuses any DTD by default (`allow_dtd: false`), so the mapper
+> must parse with `ParsingOptions { allow_dtd: true, .. }`. It still resolves
+> no external entities. (2) Compressed `.mxl` files are zip archives; the
+> kernel takes only the XML string, so unzipping is `hymn-ingest`'s job.
+> `roxmltree` is banned in `deny.toml` (allowed only as `hymn-kernel`'s own
+> dependency) and listed in `BANNED` in the Makefile and `kernel-purity.yml`.
+> The optional dependency and the `import-musicxml` feature arrive with the
+> code in 2a, so no unused dependency sits in the manifest until then.
+
 ### `crates/hymn-ingest`: the pipeline
 
 ```rust
@@ -141,9 +159,9 @@ the hymnal's own metadata system audits our recognition of it.
 
 ### Phase 0 — Decisions & scaffold
 
-- [ ] **0a.** Choose XML crate for the kernel mapper; record decision;
-      update `deny.toml` bans accordingly. Crate scaffold + workspace
-      membership for `hymn-ingest`.
+- [x] **0a.** Chose `roxmltree` (corrigendum note above); `deny.toml` and
+      the `BANNED` lists gain the ban. `crates/hymn-ingest` scaffolded and a
+      workspace member; `make no-free-fns` covers it.
 - [ ] **0b.** `HymnalManifest` + inventory command over the first real
       hymnal from the collection (Christoph picks — ideally the Christmas
       one, for the EPIC-11 story).

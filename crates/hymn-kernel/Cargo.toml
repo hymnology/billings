@@ -15,7 +15,8 @@ default = []
 #   serde           — the serde dependency, enabling the codec's schema structs
 #   codec-yaml      — EPIC-04: YAML text<->types codec (opaque CodecError)
 #   full            — umbrella for examples/tests (currently == codec-yaml)
-#   import-musicxml — EPIC-07: pure MusicXML -> tune/arrangement mapping
+#   import-musicxml — EPIC-07: pure MusicXML -> tune/arrangement mapping, on
+#                     `roxmltree` (chosen in EPIC-07 Phase 0a; added in 2a)
 serde = ["dep:serde"]
 codec-yaml = ["serde", "dep:serde_yaml_ng"]
 full = ["codec-yaml"]

@@ -1,0 +1,14 @@
+[package]
+name = "hymn-ingest"
+description = "Deliberately-impure hymnal ingestion pipeline: scans -> OMR/OCR -> reviewed YAML corpus files"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# This is an ADAPTER crate (EPIC-07): it spawns OMR/OCR tools and reads and
+# writes files. The kernel-purity gates bind hymn-kernel only, not this crate.
+
+# No dependencies yet. Phase 0b adds hymn-kernel (codec-yaml for Emit); Phase
+# 2a adds its import-musicxml feature for Map. The XML and YAML crates stay
+# behind those kernel features — never a direct dependency here.
