@@ -1,0 +1,17 @@
+# EPIC-07 inventory manifest — the first hymnal (golden-set source). Check it:
+#   cargo run -p hymn-ingest -- inventory hymnals/christmas-carols-new-and-old/manifest.yaml
+slug: christmas-carols-new-and-old
+title: Christmas Carols New and Old
+# First series 1871. This scan is the complete edition (70 carols), printed
+# undated after 1888 (the title page says "Sir John Stainer"). Words edited by
+# Henry Ramsden Bramley; music edited by John Stainer.
+year: 1871
+publisher: Novello, Ewer and Co., London & New York
+# Attestation: every printing is behind the 95-year wall (1930-or-earlier as
+# of 2026, EPIC-00).
+pd-basis: pre-1931
+scan:
+  origin: https://archive.org/details/christ00bram
+  file: "../../docs/pdfs/Christmas Carols New and Old - Stainer.pdf"
+  pages: 196
+  sha256: e954e516a8bba4438c3c57999f36b8272ecef6adf3068ad90da0db8e5821fe79

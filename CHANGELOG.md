@@ -5,6 +5,18 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — EPIC-07 Phase 0b: hymnal manifest and `inventory` command
+
+- `hymn-ingest` gains `HymnalManifest` (reads `hymnals/<slug>/manifest.yaml`
+  and checks every field), the Inventory stage (`Inventory::take` hashes the
+  scan and counts its pages with `pdfinfo`) and a `hymn-ingest inventory
+  <manifest.yaml>` command.
+- First manifest: `hymnals/christmas-carols-new-and-old/manifest.yaml`
+  (Bramley & Stainer, Novello, 1871; 196 pages), pinned by SHA-256. A second
+  manifest, `hymnals/alleluia-1915/manifest.yaml`, is kept for later runs.
+- Scan added: `docs/pdfs/Christmas Carols New and Old - Stainer.pdf`.
+- `deny.toml` lets `hymn-ingest` use `serde_yaml_ng` for its manifest.
+
 ### Added — EPIC-07 Phase 0a: XML crate chosen, `hymn-ingest` scaffold
 
 - `roxmltree` is the chosen MusicXML reader for the future `import-musicxml`

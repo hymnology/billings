@@ -35,8 +35,8 @@ UI later), audio.
 |---|---|
 | XML-crate decision | **Done** (`roxmltree`, Phase 0a) |
 | Kernel `import-musicxml` feature (pure mapping) | Planned |
-| hymn-ingest crate + pipeline skeleton | Crate scaffolded (0a); pipeline planned |
-| Hymnal inventory manifest format | Planned |
+| hymn-ingest crate + pipeline skeleton | Crate + `inventory` command (0a, 0b); later stages planned |
+| Hymnal inventory manifest format | **Done** (0b; first hymnal: `christmas-carols-new-and-old`) |
 | OMR stage (Audiveris orchestration) | Planned |
 | OCR stage (texts & hymnal indices) | Planned |
 | Review queue & triage metrics | Planned |
@@ -162,9 +162,29 @@ the hymnal's own metadata system audits our recognition of it.
 - [x] **0a.** Chose `roxmltree` (corrigendum note above); `deny.toml` and
       the `BANNED` lists gain the ban. `crates/hymn-ingest` scaffolded and a
       workspace member; `make no-free-fns` covers it.
-- [ ] **0b.** `HymnalManifest` + inventory command over the first real
-      hymnal from the collection (Christoph picks — ideally the Christmas
-      one, for the EPIC-11 story).
+- [x] **0b.** `HymnalManifest` + inventory command over the first real
+      hymnal. Christoph picked the Christmas one: **Christmas Carols New and
+      Old** (Bramley & Stainer, Novello; first series 1871; this scan is the
+      complete 70-carol edition, 196 pages). It feeds the EPIC-11 story.
+      `hymn-ingest inventory hymnals/christmas-carols-new-and-old/manifest.yaml`
+      passes. A second manifest, `alleluia-1915` (Sheppard, 1915), is kept
+      for later runs; the test checks every manifest under `hymnals/`.
+
+> **0b corrigendum (2026-12-19).** Where the build differs from the sketch:
+> - `ScanInfo` has `origin` (where the scan came from), `file` (path relative
+>   to the manifest's folder), `dpi` (optional — archive PDFs do not say),
+>   `pages`, and **one `sha256` for the whole file**, not one per page. A
+>   page is pinned by that hash plus its page number. Per-page hashes return
+>   if image-folder scans are added; only PDF scans are read so far.
+> - `year` is `u16` and `pd-basis` is a string in the corpus token form
+>   (`pre-1931`), as sketched. The kernel's token parser is crate-private;
+>   Emit (3b) turns the string into `Rights` through the codec.
+> - The manifest is the adapter's own config, so `hymn-ingest` reads it with
+>   `serde_yaml_ng` directly. `deny.toml` now lets `hymn-ingest` wrap that
+>   crate. The pure kernel graph is unchanged.
+> - Page counts come from `pdfinfo` (poppler). If it is missing, the command
+>   says so and exits 2; the real-scan test skips loudly.
+> - Exit codes: 0 scan matches, 1 mismatch, 2 could not run.
 
 ### Phase 1 — The golden set (by hand)
 
@@ -209,7 +229,7 @@ the hymnal's own metadata system audits our recognition of it.
 |---|---|
 | `crates/hymn-kernel/src/import/musicxml.rs` | pure MusicXML mapping |
 | `crates/hymn-ingest/src/*` | manifest, stages, review queue |
-| `hymnals/<slug>/manifest.yaml` | per-hymnal inventory + attestation |
+| `hymnals/<slug>/manifest.yaml` | per-hymnal inventory + attestation (first: `christmas-carols-new-and-old`) |
 | `corpus-incoming/` vs `corpus/` | machine output vs reviewed truth |
 
 ## Reuse (do NOT recreate)

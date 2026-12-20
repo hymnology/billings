@@ -16,11 +16,11 @@ deny = [
     # the DEFAULT-feature graph cargo-deny resolves — the ban only fires if one
     # ever leaks into `default`.
     { name = "serde_yaml" },      # archived upstream — superseded in EPIC-04
-    # The chosen codec crate: permitted only as hymn-kernel's own optional dep
-    # (the codec-yaml feature). `wrappers` allows that one edge and still bans
+    # The chosen codec crate: permitted as hymn-kernel's own optional dep (the
+    # codec-yaml feature) and in the hymn-ingest adapter (its manifest file). `wrappers` allows that one edge and still bans
     # any other crate pulling it in; `make check-purity` / CI assert it stays
     # out of the no-default-features tree.
-    { name = "serde_yaml_ng", wrappers = ["hymn-kernel"] },
+    { name = "serde_yaml_ng", wrappers = ["hymn-kernel", "hymn-ingest"] },
     { name = "serde_yaml_bw" },
     # The MusicXML reader (EPIC-07 Phase 0a): same rule as serde_yaml_ng. Only
     # hymn-kernel's import-musicxml feature may pull it in.

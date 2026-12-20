@@ -9,5 +9,14 @@
 //! `import-musicxml` feature; YAML emission is the kernel's `codec-yaml`
 //! feature; review PDFs come from `hymn-render`.
 //!
-//! Status: scaffold only (EPIC-07 Phase 0a). The manifest and inventory
-//! command arrive in Phase 0b.
+//! Status: Phase 0b. The [`HymnalManifest`] (`hymnals/<slug>/manifest.yaml`)
+//! and the Inventory stage, which checks that a scan is the one its manifest
+//! pins. Run it with `hymn-ingest inventory <manifest.yaml>`.
+
+pub mod error;
+pub mod inventory;
+pub mod manifest;
+
+pub use error::IngestError;
+pub use inventory::{Inventory, InventoryReport, Mismatch, Pdfinfo, ScanFacts};
+pub use manifest::{HymnalManifest, ScanInfo};
