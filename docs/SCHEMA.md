@@ -143,11 +143,17 @@ to a melody each (same event grammar); any subset is allowed (a unison setting
 is just `soprano`). All present voices must agree on phrase count and total
 duration.
 
+`pickup` is the length of the music before the first bar line (the upbeat, or
+anacrusis), as a duration token. Leave it out when the setting starts on beat
+one. It must be shorter than one bar. In *God rest you merry*, "God" is the
+pickup and "rest" is beat one, so its file has `pickup: '4'`.
+
 ```yaml
 id: azmon-satb
 tune: azmon                    # the tune this sets, by id
 key: G major
 time: 4/4
+# pickup: '4'                  # optional; music before the first bar line
 voices:
   soprano:
   - - { pitch: D5, dur: '4' }

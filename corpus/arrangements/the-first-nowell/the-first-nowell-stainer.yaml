@@ -2,6 +2,7 @@ id: the-first-nowell-stainer
 tune: the-first-nowell
 key: D major
 time: 3/4
+pickup: '4'
 voices:
   soprano:
   - - pitch: F#4

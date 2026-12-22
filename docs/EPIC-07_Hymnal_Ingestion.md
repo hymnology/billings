@@ -198,8 +198,8 @@ the hymnal's own metadata system audits our recognition of it.
       differ in syllable count from stanza 1 (and II/IX have two settings or
       repeats). Pairing files now take `splits:` (per-line note splits); with
       them I (God rest you merry) pairs strict and renders every verse.
-      Open kernel gaps found: no pickup (anacrusis), no repeats or
-      last-verse-only endings.
+      Arrangement files now take `pickup:` (anacrusis); I, III, VI and VIII
+      use it. Open kernel gaps found: no repeats or last-verse-only endings.
 
 ### Phase 2 — Pure mapper
 

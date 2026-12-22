@@ -2,6 +2,7 @@ id: god-rest-you-merry-stainer
 tune: god-rest-you-merry
 key: E minor
 time: 2/2
+pickup: '4'
 voices:
   soprano:
   - - pitch: E4

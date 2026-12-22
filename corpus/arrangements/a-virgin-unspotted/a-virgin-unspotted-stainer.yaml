@@ -2,6 +2,7 @@ id: a-virgin-unspotted-stainer
 tune: a-virgin-unspotted
 key: F major
 time: 3/4
+pickup: '4'
 voices:
   soprano:
   - - pitch: A4

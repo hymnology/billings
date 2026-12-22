@@ -182,13 +182,7 @@ impl Lily {
         out.push_str(&Self::header(hymn, opts));
         out.push('\n');
 
-        out.push_str(&format!(
-            "global = {{\n  \\key {}\n  \\time {}/{}\n}}\n\n",
-            Self::key(&arrangement.key),
-            arrangement.time.beats,
-            arrangement.time.unit
-        ));
-
+        out.push_str(&Self::global_definition(&arrangement, ""));
         out.push_str(&Self::voice_definitions(&arrangement, ""));
 
         let (lyric_defs, lyric_vars) = Self::lyric_definitions(hymn, opts, "");
@@ -327,6 +321,7 @@ mod tests {
                     mode: Mode::Major,
                 },
                 time: TimeSig { beats: 4, unit: 4 },
+                pickup: None,
                 voices: Voicing::new().with(Voice::Soprano, melody),
                 arranger: vec![],
                 rights: crate::common::Rights::PublicDomain {

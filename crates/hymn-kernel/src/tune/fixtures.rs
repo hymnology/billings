@@ -326,6 +326,7 @@ impl Arrangement {
             tune: TuneId::new("azmon").unwrap(),
             key: Notes::g_major(),
             time: TimeSig { beats: 4, unit: 4 },
+            pickup: None,
             voices,
             arranger: vec![Credit {
                 name: "Lowell Mason".to_owned(),
@@ -349,6 +350,7 @@ impl Arrangement {
             tune: TuneId::new("winchester-old").unwrap(),
             key: Notes::g_major(),
             time: TimeSig { beats: 4, unit: 4 },
+            pickup: None,
             voices: Voicing::new().with(Voice::Soprano, Notes::melody(&WINCHESTER_OLD_SOPRANO)),
             arranger: vec![],
             rights: Rights::PublicDomain {

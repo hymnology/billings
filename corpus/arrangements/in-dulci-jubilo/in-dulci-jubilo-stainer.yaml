@@ -2,6 +2,7 @@ id: in-dulci-jubilo-stainer
 tune: in-dulci-jubilo
 key: F major
 time: 6/8
+pickup: '8'
 voices:
   soprano:
   - - pitch: F4

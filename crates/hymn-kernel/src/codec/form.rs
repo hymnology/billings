@@ -526,6 +526,8 @@ pub(crate) struct ArrangementForm {
     tune: String,
     key: String,
     time: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pickup: Option<String>,
     voices: VoicesForm,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     arranger: Vec<PersonForm>,
@@ -541,6 +543,7 @@ impl ArrangementForm {
                 .map_err(|e| format!("bad tune id '{}': {e:?}", self.tune))?,
             key: Token::parse_key(&self.key)?,
             time: Token::parse_time_sig(&self.time)?,
+            pickup: self.pickup.as_deref().map(Token::parse_dur).transpose()?,
             voices: self.voices.to_domain()?,
             arranger: self
                 .arranger
@@ -557,6 +560,7 @@ impl ArrangementForm {
             tune: a.tune.to_string(),
             key: Token::display_key(&a.key),
             time: Token::display_time_sig(&a.time),
+            pickup: a.pickup.as_ref().map(Token::display_dur),
             voices: VoicesForm::from_domain(&a.voices),
             arranger: a.arranger.iter().map(PersonForm::from_credit).collect(),
             rights: RightsForm::from_domain(&a.rights),

@@ -54,12 +54,7 @@ impl Lily {
         for (i, entry) in hymnal.entries().enumerate() {
             let suffix = Self::entry_suffix(i);
             let arr = entry.hymn.arrangement();
-            out.push_str(&format!(
-                "global{suffix} = {{\n  \\key {}\n  \\time {}/{}\n}}\n\n",
-                Self::key(&arr.key),
-                arr.time.beats,
-                arr.time.unit
-            ));
+            out.push_str(&Self::global_definition(arr, &suffix));
             out.push_str(&Self::voice_definitions(arr, &suffix));
             let (lyric_defs, lyric_vars) =
                 Self::lyric_definitions(&entry.hymn, &entry_opts, &suffix);

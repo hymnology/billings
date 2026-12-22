@@ -94,6 +94,13 @@ pub struct TimeSig {
     pub unit: u8,
 }
 
+impl TimeSig {
+    /// The length of one full bar, or `None` when the beat unit is zero.
+    pub fn bar(&self) -> Option<Dur> {
+        Dur::new(u32::from(self.beats), u32::from(self.unit))
+    }
+}
+
 /// Major or minor mode.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Mode {
@@ -171,6 +178,14 @@ mod tests {
     #[test]
     fn dur_rejects_zero_denominator() {
         assert_eq!(Dur::new(1, 0), None);
+    }
+
+    #[test]
+    fn tune_duration_time_sig_bar_is_beats_over_unit() {
+        let bar = |beats, unit| TimeSig { beats, unit }.bar();
+        assert_eq!(bar(2, 2), Some(Dur::whole()));
+        assert_eq!(bar(6, 8), Dur::new(3, 4));
+        assert_eq!(bar(4, 0), None);
     }
 
     #[test]

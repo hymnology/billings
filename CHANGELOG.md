@@ -5,6 +5,20 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — pickup (upbeat) in arrangements (EPIC-07 Phase 1a)
+
+- An arrangement file may give `pickup:`, the length of the music before the
+  first bar line. The engraver writes it as LilyPond's `\partial`, for a
+  single hymn and in a book. Files without `pickup` are unchanged.
+- Kernel: `TimeSig::bar` gives the length of one bar. `Arrangement::check`
+  reports a pickup that is empty or not shorter than a bar.
+- **Breaking:** `Arrangement` gains a `pickup` field, and
+  `ArrangementViolation` gains `PickupOutOfRange`.
+- Carol I (God rest you merry) has a quarter-note pickup, so "rest" is now
+  the downbeat, as printed in the 1871 book. Carols III (A Virgin unspotted),
+  VI (The First Nowell) and VIII (Good Christian men, rejoice) have their
+  printed pickups too.
+
 ### Added — per-line note splits in pairings (EPIC-07 Phase 1a)
 
 - Kernel: `LineSplit` (notes per syllable for one stanza line),

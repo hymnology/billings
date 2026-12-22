@@ -50,6 +50,21 @@ impl Lily {
             .join("\n    ")
     }
 
+    /// The `global = { … }` definition every staff opens with: key, time and,
+    /// when the setting starts before beat one, the pickup as `\partial`.
+    /// `suffix` namespaces the name as in [`Lily::voice_definitions`].
+    pub(crate) fn global_definition(arr: &Arrangement, suffix: &str) -> String {
+        let partial = arr.pickup.map_or_else(String::new, |p| {
+            format!("  \\partial {}\n", Self::duration(&p))
+        });
+        format!(
+            "global{suffix} = {{\n  \\key {}\n  \\time {}/{}\n{partial}}}\n\n",
+            Self::key(&arr.key),
+            arr.time.beats,
+            arr.time.unit
+        )
+    }
+
     /// The `soprano = { … }` … music variable definitions, one per present voice.
     /// `suffix` namespaces the variable names so a book can hold many entries
     /// (empty for a standalone hymn).
@@ -182,6 +197,7 @@ impl Lily {
 mod tests {
     use super::*;
     use crate::tune::Voicing;
+    use crate::tune::duration::Dur;
 
     /// Shared builders for these tests.
     struct Fixture;
@@ -208,6 +224,26 @@ mod tests {
                 None,
             )
         }
+    }
+
+    #[test]
+    fn engrave_score_lily_global_definition_prints_the_pickup_as_partial() {
+        let arr = Arrangement {
+            pickup: Some(Dur::quarter()),
+            ..Arrangement::azmon_satb()
+        };
+        assert_eq!(
+            Lily::global_definition(&arr, "a"),
+            "globala = {\n  \\key g \\major\n  \\time 4/4\n  \\partial 4\n}\n\n"
+        );
+    }
+
+    #[test]
+    fn engrave_score_lily_global_definition_without_pickup_has_no_partial() {
+        assert_eq!(
+            Lily::global_definition(&Arrangement::azmon_satb(), ""),
+            "global = {\n  \\key g \\major\n  \\time 4/4\n}\n\n"
+        );
     }
 
     #[test]
