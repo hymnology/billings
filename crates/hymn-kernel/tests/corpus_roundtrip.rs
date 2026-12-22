@@ -55,6 +55,14 @@ fn pairing_record_realizes_into_a_valid_hymn() {
     assert_eq!(record.tune, tune.id);
     assert_eq!(record.arrangement, arrangement.id);
 
-    let hymn = Hymn::pair(record.id, text, tune, arrangement, record.policy).expect("pairs");
+    let hymn = Hymn::pair_with_splits(
+        record.id,
+        text,
+        tune,
+        arrangement,
+        record.policy,
+        record.splits,
+    )
+    .expect("pairs");
     assert_eq!(hymn.validate(), vec![]);
 }

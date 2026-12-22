@@ -28,7 +28,7 @@ verseA = \lyricmode { While shep -- herds watched their flocks by night All seat
       \global
       \new Voice = "soprano" { \soprano }
     >>
-    \new Lyrics \lyricsto "soprano" \verseA
+    \new Lyrics \with { ignoreMelismata = ##t } \lyricsto "soprano" \verseA
   >>
   \layout { }
 }

@@ -64,7 +64,7 @@ verseAb = \lyricmode { While shep -- herds watched their flocks by night All sea
           \new Voice = "soprano" { \voiceOne \sopranoa }
           \new Voice = "alto" { \voiceTwo \altoa }
         >>
-        \new Lyrics \lyricsto "soprano" \verseAa
+        \new Lyrics \with { ignoreMelismata = ##t } \lyricsto "soprano" \verseAa
         \new Staff <<
           \globala
           \clef bass
@@ -83,7 +83,7 @@ verseAb = \lyricmode { While shep -- herds watched their flocks by night All sea
           \globalb
           \new Voice = "soprano" { \sopranob }
         >>
-        \new Lyrics \lyricsto "soprano" \verseAb
+        \new Lyrics \with { ignoreMelismata = ##t } \lyricsto "soprano" \verseAb
       >>
       \layout { }
     }

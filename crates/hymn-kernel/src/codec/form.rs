@@ -11,6 +11,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::common::{Credit, CreditRole, Rights, SourceRef};
+use crate::hymn::alignment::LineSplit;
 use crate::hymn::{HymnId, PairingPolicy, PairingRecord};
 use crate::hymnal::{HymnalPlan, NumberingPlan, SectionPlan, XrefPolicy};
 use crate::text::{
@@ -577,6 +578,40 @@ enum PolicyForm {
     },
 }
 
+/// One authored line split. `stanza` and `line` count from 1, as a hymnal
+/// prints verse numbers; the domain counts from 0.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "kebab-case")]
+struct SplitForm {
+    stanza: usize,
+    line: usize,
+    notes: Vec<u16>,
+}
+
+impl SplitForm {
+    fn to_domain(&self) -> Result<LineSplit, String> {
+        if self.stanza == 0 || self.line == 0 {
+            return Err(format!(
+                "split stanza {} line {}: stanza and line count from 1",
+                self.stanza, self.line
+            ));
+        }
+        Ok(LineSplit {
+            stanza: self.stanza - 1,
+            line: self.line - 1,
+            notes: self.notes.clone(),
+        })
+    }
+
+    fn from_domain(sp: &LineSplit) -> SplitForm {
+        SplitForm {
+            stanza: sp.stanza + 1,
+            line: sp.line + 1,
+            notes: sp.notes.clone(),
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 pub(crate) struct PairingForm {
@@ -586,6 +621,8 @@ pub(crate) struct PairingForm {
     arrangement: String,
     #[serde(default)]
     policy: PolicyForm,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    splits: Vec<SplitForm>,
 }
 
 impl PairingForm {
@@ -604,6 +641,11 @@ impl PairingForm {
                     reason: reason.clone(),
                 },
             },
+            splits: self
+                .splits
+                .iter()
+                .map(SplitForm::to_domain)
+                .collect::<Result<_, _>>()?,
         })
     }
 
@@ -619,6 +661,7 @@ impl PairingForm {
                     reason: reason.clone(),
                 },
             },
+            splits: p.splits.iter().map(SplitForm::from_domain).collect(),
         }
     }
 }

@@ -52,7 +52,7 @@ verseA = \lyricmode { A -- maz -- ing "sound," how sweet the sound That saved a 
       \new Voice = "soprano" { \voiceOne \soprano }
       \new Voice = "alto" { \voiceTwo \alto }
     >>
-    \new Lyrics \lyricsto "soprano" \verseA
+    \new Lyrics \with { ignoreMelismata = ##t } \lyricsto "soprano" \verseA
     \new Staff <<
       \global
       \clef bass

@@ -195,6 +195,27 @@ policy: !force
 fit the tune's capacity; `force` builds anyway and records why (surfaced by the
 kernel's `validate`, never hidden).
 
+### `splits` — when a later stanza fits the notes differently
+
+By default each syllable takes the next slur group of its phrase. When a line
+has a different syllable count from its phrase's slur groups, give it a split:
+how many notes each syllable is sung on, in order. Lines with no split keep
+the default.
+
+```yaml
+splits:
+- stanza: 2          # counts from 1, as the hymnal prints verse numbers
+  line: 1            # counts from 1
+  notes: [1, 1, 1, 1, 1, 2, 1]   # "In Beth-le-hem in Jew-ry": "Jew" on 2 notes
+```
+
+Rules: one count per syllable; each count is at least 1; the counts add up to
+the phrase's notes (rests excluded). A split can join two slur groups under
+one syllable, or break a slur so two syllables share it. It cannot add a note.
+A bad split is an alignment failure (an error under `strict`). The canonical
+form writes `notes` as a block list. The `render_pairing` example prints
+every line that needs a split, with its note count.
+
 ---
 
 ## `hymnals/<slug>.yaml` — a HymnalPlan

@@ -95,7 +95,9 @@ impl Lily {
     ///
     /// Only staves with at least one present voice are drawn. Lyrics attach to
     /// the highest voice present (soprano in a full setting); with no voice at
-    /// all, no lyric lines are emitted.
+    /// all, no lyric lines are emitted. Each lyric line sets
+    /// `ignoreMelismata`, so the lyric tokens alone (one per note, from the
+    /// alignment) place the syllables; slurs and ties do not.
     pub(crate) fn score_block(
         arr: &Arrangement,
         lyric_vars: &[String],
@@ -108,7 +110,11 @@ impl Lily {
         let lyric_lines: String = match target {
             Some((_, name)) => lyric_vars
                 .iter()
-                .map(|v| format!("    \\new Lyrics \\lyricsto \"{name}\" \\{v}\n"))
+                .map(|v| {
+                    format!(
+                        "    \\new Lyrics \\with {{ ignoreMelismata = ##t }} \\lyricsto \"{name}\" \\{v}\n"
+                    )
+                })
                 .collect(),
             None => String::new(),
         };

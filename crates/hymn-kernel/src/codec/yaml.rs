@@ -186,9 +186,21 @@ mod tests {
             policy: PairingPolicy::Force {
                 reason: "long custom".to_owned(),
             },
+            splits: vec![crate::hymn::alignment::LineSplit {
+                stanza: 2,
+                line: 0,
+                notes: vec![1, 2, 1],
+            }],
         };
         let yaml = Yaml::pairing_to_string(&original).unwrap();
+        assert!(yaml.contains("stanza: 3"), "splits count from 1: {yaml}");
         assert_eq!(Yaml::pairing_from_str(&yaml).unwrap(), original);
+    }
+
+    #[test]
+    fn codec_yaml_pairing_from_str_rejects_zero_based_split() {
+        let yaml = "id: a-b\ntext: a\ntune: b\narrangement: b-satb\nsplits:\n- stanza: 0\n  line: 1\n  notes: [1]\n";
+        assert!(Yaml::pairing_from_str(yaml).is_err());
     }
 
     #[test]

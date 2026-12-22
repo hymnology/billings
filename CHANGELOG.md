@@ -5,6 +5,29 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — per-line note splits in pairings (EPIC-07 Phase 1a)
+
+- Kernel: `LineSplit` (notes per syllable for one stanza line),
+  `Alignment::of_with_splits`, and `Hymn::pair_with_splits`. `Hymn::pair`
+  is unchanged and calls it with no splits. `Hymn::validate` re-checks the
+  alignment with the hymn's splits; `Hymn::splits` returns them.
+- **Breaking:** `PairingRecord` gains a `splits` field, and `AlignError`
+  gains `SplitLineMissing`, `SplitSyllableCountMismatch` and
+  `SplitNoteCountMismatch`.
+- YAML: a pairing file may list `splits:`, with `stanza` and `line` counted
+  from 1. Files without splits are unchanged.
+- `render_pairing` lists every line that needs a split.
+- Carol I (God rest you merry) now pairs strict with 11 splits and renders
+  words under every verse.
+
+### Fixed — lyrics follow the alignment exactly
+
+- The engraver now writes one lyric token per note: a syllable on several
+  notes is followed by a blank `_` for each further note, and every lyric
+  line sets `ignoreMelismata`. Before, LilyPond held a syllable only over
+  slurred notes, so a split melisma (no slur in the music) shifted every
+  later syllable one note early. Golden `.ly` files updated.
+
 ### Added — EPIC-07 Phase 1a draft: carols I–X from Christmas Carols New and Old
 
 - Ten carols (Nos. I–X) in `corpus/`: a text, tune, arrangement and pairing

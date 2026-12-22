@@ -115,12 +115,13 @@ impl SeedCorpus {
         let tune = Yaml::tune_from_str(Self::lookup(TUNES, record.tune.as_str())?)?;
         let arrangement =
             Yaml::arrangement_from_str(Self::lookup(ARRANGEMENTS, record.arrangement.as_str())?)?;
-        Ok(Hymn::pair(
+        Ok(Hymn::pair_with_splits(
             record.id.clone(),
             text,
             tune,
             arrangement,
             record.policy.clone(),
+            record.splits.clone(),
         )?)
     }
 

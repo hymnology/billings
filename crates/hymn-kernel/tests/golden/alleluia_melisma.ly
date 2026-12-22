@@ -17,7 +17,7 @@ soprano = {
     c'4 d'4 e'4 g'4( f'4)
 }
 
-verseA = \lyricmode { Al -- le -- lu -- ia __ }
+verseA = \lyricmode { Al -- le -- lu -- ia __ _ }
 
 \score {
   \new ChoirStaff <<
@@ -25,7 +25,7 @@ verseA = \lyricmode { Al -- le -- lu -- ia __ }
       \global
       \new Voice = "soprano" { \soprano }
     >>
-    \new Lyrics \lyricsto "soprano" \verseA
+    \new Lyrics \with { ignoreMelismata = ##t } \lyricsto "soprano" \verseA
   >>
   \layout { }
 }

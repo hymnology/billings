@@ -13,12 +13,18 @@
 //! (default `corpus-render/`). With `--canonicalize` it rewrites the four
 //! files in the codec's canonical form first. Each file that is not already
 //! canonical is reported.
+//!
+//! It also lists every stanza line whose syllable count differs from its
+//! phrase's slur groups, with the phrase's note count, so a `splits:` entry
+//! can be written for it. Stanza and line numbers in that list count from 1,
+//! as in the pairing file.
 
 use std::path::{Path, PathBuf};
 
 use hymn_kernel::codec::Yaml;
 use hymn_kernel::engrave::{EngraveOptions, Lily};
 use hymn_kernel::hymn::Hymn;
+use hymn_kernel::tune::melody::Event;
 use hymn_render::{Formats, Lilypond, RenderRequest};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -89,6 +95,48 @@ impl CorpusFile {
     }
 }
 
+/// The lines that need a split: syllables against the phrase's slur groups.
+struct SplitReport;
+
+impl SplitReport {
+    fn print(hymn: &Hymn) {
+        let phrases = &hymn.tune().melody.phrases;
+        let refrain = hymn.text().refrain.as_ref().map_or(0, |r| r.lines.len());
+        for (s, stanza) in hymn.text().stanzas.iter().enumerate() {
+            let mut count = phrases.len();
+            if refrain > 0 && count == stanza.lines.len() + refrain {
+                count = stanza.lines.len();
+            }
+            if count == 0 || !stanza.lines.len().is_multiple_of(count) {
+                continue;
+            }
+            for (l, line) in stanza.lines.iter().enumerate() {
+                let phrase = &phrases[l % count];
+                let groups = usize::from(phrase.lyric_capacity());
+                let syllables = line.syllable_count();
+                if syllables == groups {
+                    continue;
+                }
+                let notes = phrase
+                    .events
+                    .iter()
+                    .filter(|ev| matches!(ev, Event::Note { .. }))
+                    .count();
+                let split = hymn
+                    .splits()
+                    .iter()
+                    .any(|sp| sp.stanza == s && sp.line == l);
+                println!(
+                    "  needs split: stanza {} line {}: {syllables} syllables, {groups} groups, {notes} notes{}",
+                    s + 1,
+                    l + 1,
+                    if split { " (has split)" } else { "" }
+                );
+            }
+        }
+    }
+}
+
 fn main() -> Res<()> {
     let o = Opts::parse()?;
     let c = &o.corpus;
@@ -140,12 +188,20 @@ fn main() -> Res<()> {
         o.canonicalize,
     )?;
 
-    let hymn = Hymn::pair(record.id.clone(), text, tune, arr, record.policy.clone())
-        .map_err(|e| format!("pair {}: {e}", o.slug))?;
+    let hymn = Hymn::pair_with_splits(
+        record.id.clone(),
+        text,
+        tune,
+        arr,
+        record.policy.clone(),
+        record.splits.clone(),
+    )
+    .map_err(|e| format!("pair {}: {e}", o.slug))?;
     let violations = hymn.validate();
     for v in &violations {
         println!("  violation: {v:?}");
     }
+    SplitReport::print(&hymn);
     println!("{}: paired, {} violation(s)", o.slug, violations.len());
 
     let source = Lily::engrave(

@@ -69,7 +69,9 @@ impl Hymn {
                 .map(Violation::Arrangement),
         );
 
-        if let Err((stanza, detail)) = Alignment::of(self.text(), &self.tune().melody) {
+        if let Err((stanza, detail)) =
+            Alignment::of_with_splits(self.text(), &self.tune().melody, self.splits())
+        {
             out.push(Violation::Alignment { stanza, detail });
         }
 

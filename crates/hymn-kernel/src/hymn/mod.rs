@@ -20,7 +20,7 @@ pub mod alignment;
 pub mod compat;
 pub mod validate;
 
-use alignment::{AlignError, Alignment};
+use alignment::{AlignError, Alignment, LineSplit};
 use compat::MeterClash;
 
 /// A validated slug identifying a [`Hymn`], e.g. `amazing-grace-azmon`.
@@ -69,7 +69,7 @@ pub enum PairingPolicy {
 /// The corpus form of a pairing: the id-triple plus policy, as authored in a
 /// `corpus/pairings/*.yaml` file. It is *not* a [`Hymn`] — adapters
 /// (EPIC-07/08) load the three referenced aggregates and call [`Hymn::pair`] to
-/// realize one. Alignment overrides are deferred until the corpus needs them.
+/// realize one with its `splits`.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct PairingRecord {
     /// The hymn id this pairing will produce.
@@ -82,6 +82,9 @@ pub struct PairingRecord {
     pub arrangement: ArrangementId,
     /// How strictly to pair.
     pub policy: PairingPolicy,
+    /// Authored note splits for lines that do not fit the tune mechanically.
+    /// Empty for most pairings.
+    pub splits: Vec<LineSplit>,
 }
 
 /// Why a [`Hymn::pair`] attempt failed. Incompatibility is a value, never a panic.
@@ -164,6 +167,7 @@ pub struct Hymn {
     arrangement: Arrangement,
     alignment: Alignment,
     policy: PairingPolicy,
+    splits: Vec<LineSplit>,
 }
 
 impl Hymn {
@@ -190,6 +194,10 @@ impl Hymn {
     /// The pairing policy (records a forced override, if any).
     pub fn policy(&self) -> &PairingPolicy {
         &self.policy
+    }
+    /// The authored note splits the alignment used.
+    pub fn splits(&self) -> &[LineSplit] {
+        &self.splits
     }
 
     /// One chorister's page: the melody a voice sings plus the syllables it
@@ -269,6 +277,23 @@ impl Hymn {
         arrangement: Arrangement,
         policy: PairingPolicy,
     ) -> Result<Hymn, PairError> {
+        Self::pair_with_splits(id, text, tune, arrangement, policy, Vec::new())
+    }
+
+    /// Like [`Hymn::pair`], but the lines `splits` names take the authored
+    /// note split instead of the mechanical one (see [`LineSplit`]). A bad
+    /// split is an alignment failure: an error under `Strict`, surfaced by
+    /// [`validate`] under `Force`.
+    ///
+    /// [`validate`]: Hymn::validate
+    pub fn pair_with_splits(
+        id: HymnId,
+        text: HymnText,
+        tune: Tune,
+        arrangement: Arrangement,
+        policy: PairingPolicy,
+        splits: Vec<LineSplit>,
+    ) -> Result<Hymn, PairError> {
         if arrangement.tune != tune.id {
             return Err(PairError::ArrangementNotOfTune {
                 arrangement: arrangement.id.clone(),
@@ -298,7 +323,7 @@ impl Hymn {
             }
         }
 
-        let alignment = match Alignment::of(&text, &tune.melody) {
+        let alignment = match Alignment::of_with_splits(&text, &tune.melody, &splits) {
             Ok(alignment) => alignment,
             Err((stanza, detail)) => match policy {
                 // Force means "build anyway"; the unalignable stanza is surfaced by
@@ -317,6 +342,7 @@ impl Hymn {
             arrangement,
             alignment,
             policy,
+            splits,
         })
     }
 }
@@ -349,6 +375,45 @@ mod tests {
     }
 
     // --- Phase 3a: pair() and the 2x2 fixture matrix ---
+
+    #[test]
+    fn hymn_hymn_pair_with_splits_pairs_strict_and_validates_clean() {
+        // Line 0 loses a syllable; the split gives syllable 3 two notes, so
+        // alignment holds. The scan still flags the short line.
+        let mut text = HymnText::amazing_grace();
+        text.stanzas[0].lines[0].syllables.pop();
+        let split = alignment::LineSplit {
+            stanza: 0,
+            line: 0,
+            notes: vec![1, 1, 2, 1, 1, 1, 1],
+        };
+        assert!(
+            Hymn::pair(
+                Fixture::hid("short-line"),
+                text.clone(),
+                Tune::azmon(),
+                Arrangement::azmon_satb(),
+                PairingPolicy::Strict,
+            )
+            .is_err()
+        );
+        let hymn = Hymn::pair_with_splits(
+            Fixture::hid("short-line"),
+            text,
+            Tune::azmon(),
+            Arrangement::azmon_satb(),
+            PairingPolicy::Strict,
+            vec![split],
+        )
+        .unwrap();
+        assert_eq!(hymn.alignment().stanzas[0].phrases[0].len(), 7);
+        assert!(
+            !hymn
+                .validate()
+                .iter()
+                .any(|v| matches!(v, Violation::Alignment { .. }))
+        );
+    }
 
     #[test]
     fn strict_pair_accepts_text_whose_refrain_the_tune_carries() {
