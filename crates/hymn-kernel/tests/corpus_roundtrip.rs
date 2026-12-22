@@ -9,7 +9,10 @@
 
 use hymn_kernel::codec::Yaml;
 use hymn_kernel::hymn::Hymn;
+use hymn_kernel::tune::Voice;
 use hymn_kernel::tune::duration::Dur;
+use hymn_kernel::tune::melody::Event;
+use hymn_kernel::tune::pitch::Step;
 
 const AMAZING_GRACE: &str = include_str!("../../../corpus/texts/amazing-grace.yaml");
 const WHILE_SHEPHERDS: &str = include_str!("../../../corpus/texts/while-shepherds-watched.yaml");
@@ -43,12 +46,13 @@ fn seed_arrangement_round_trips() {
     assert_eq!(Yaml::arrangement_from_str(&reemitted).unwrap(), value);
 }
 
-/// The carols that start on an upbeat in *Christmas Carols New and Old*
-/// (1871), each with its pickup in 32nd notes.
-struct UpbeatCarols;
+/// The settings that start on an upbeat in their printed source, each with its
+/// pickup in 32nd notes.
+struct UpbeatTunes;
 
-impl UpbeatCarols {
-    const ALL: [(&str, u32); 4] = [
+impl UpbeatTunes {
+    const ALL: [(&str, u32); 5] = [
+        (AZMON_SATB, 16),
         (
             include_str!(
                 "../../../corpus/arrangements/god-rest-you-merry/god-rest-you-merry-stainer.yaml"
@@ -83,11 +87,34 @@ impl UpbeatCarols {
 }
 
 #[test]
-fn upbeat_carols_declare_the_pickup_the_book_prints() {
-    for (yaml, pickup) in UpbeatCarols::ALL {
+fn azmon_opens_with_its_published_incipit() {
+    // Hymnary.org gives AZMON as 51122 32123 34325; in A major that is:
+    let tune = Yaml::tune_from_str(AZMON).expect("parses");
+    let notes: Vec<Step> = tune
+        .melody
+        .phrases
+        .iter()
+        .flat_map(|p| &p.events)
+        .filter_map(|ev| match ev {
+            Event::Note { pitch, .. } => Some(pitch.step),
+            Event::Rest { .. } => None,
+        })
+        .take(15)
+        .collect();
+    use Step::{A, B, C, D, E};
+    assert_eq!(notes, [E, A, A, B, B, C, B, A, B, C, C, D, C, B, E]);
+
+    // The setting's soprano sings the tune.
+    let arr = Yaml::arrangement_from_str(AZMON_SATB).expect("parses");
+    assert_eq!(arr.part(Voice::Soprano), Some(&tune.melody));
+}
+
+#[test]
+fn upbeat_tunes_declare_the_pickup_the_book_prints() {
+    for (yaml, pickup) in UpbeatTunes::ALL {
         let arr = Yaml::arrangement_from_str(yaml).expect("parses");
         assert_eq!(
-            arr.pickup.map(UpbeatCarols::ticks),
+            arr.pickup.map(UpbeatTunes::ticks),
             Some(pickup),
             "{}",
             arr.id
@@ -97,15 +124,15 @@ fn upbeat_carols_declare_the_pickup_the_book_prints() {
 }
 
 #[test]
-fn upbeat_carols_hold_no_note_across_a_bar_line() {
-    for (yaml, _) in UpbeatCarols::ALL {
+fn upbeat_tunes_hold_no_note_across_a_bar_line() {
+    for (yaml, _) in UpbeatTunes::ALL {
         let arr = Yaml::arrangement_from_str(yaml).expect("parses");
-        let bar = UpbeatCarols::ticks(arr.time.bar().unwrap());
+        let bar = UpbeatTunes::ticks(arr.time.bar().unwrap());
         for (voice, melody) in arr.voices.iter() {
             // Where the next event starts inside its bar.
-            let mut at = arr.pickup.map_or(0, |p| bar - UpbeatCarols::ticks(p));
+            let mut at = arr.pickup.map_or(0, |p| bar - UpbeatTunes::ticks(p));
             for (i, ev) in melody.phrases.iter().flat_map(|p| &p.events).enumerate() {
-                at += UpbeatCarols::ticks(ev.dur());
+                at += UpbeatTunes::ticks(ev.dur());
                 assert!(at <= bar, "{} {voice} event {i} crosses a bar line", arr.id);
                 at %= bar;
             }

@@ -99,15 +99,15 @@ of **events**. A note is `{ pitch, dur }` with optional `tie`, `slur`,
 id: azmon
 name: AZMON                    # displayed in small caps by convention
 melody:
-- - { pitch: D5, dur: '4' }    # phrase 1 (8 notes = the "8" of 8.6.8.6)
-  - { pitch: B4, dur: '4' }
+- - { pitch: E4, dur: '2' }    # phrase 1 (8 notes = the "8" of 8.6.8.6)
   - { pitch: A4, dur: '4' }
-  - { pitch: G4, dur: '4' }
-  - { pitch: B4, dur: '4' }
-  - { pitch: D5, dur: '4' }
-  - { pitch: C5, dur: '4' }
+  - { pitch: A4, dur: '4' }
   - { pitch: B4, dur: '2' }
-- - { pitch: A4, dur: '4' }    # phrase 2 (6 notes)
+  - { pitch: B4, dur: '2' }
+  - { pitch: C#5, dur: '4' }
+  - { pitch: B4, dur: '4' }
+  - { pitch: A4, dur: '2' }
+- - { pitch: B4, dur: '2' }    # phrase 2 (6 notes)
   # …
 composer:                      # optional; list of { name, years? }
 - name: Carl G. Gläser
@@ -151,21 +151,21 @@ pickup and "rest" is beat one, so its file has `pickup: '4'`.
 ```yaml
 id: azmon-satb
 tune: azmon                    # the tune this sets, by id
-key: G major
-time: 4/4
-# pickup: '4'                  # optional; music before the first bar line
+key: A major
+time: 3/2
+pickup: '2'                    # optional; music before the first bar line
 voices:
   soprano:
-  - - { pitch: D5, dur: '4' }
+  - - { pitch: E4, dur: '2' }
     # … (the tune)
   alto:
-  - - { pitch: D4, dur: '4' }
+  - - { pitch: E4, dur: '2' }
     # …
   tenor:
-  - - { pitch: B3, dur: '4' }
+  - - { pitch: E3, dur: '2' }
     # …
   bass:
-  - - { pitch: G3, dur: '4' }
+  - - { pitch: E3, dur: '2' }
     # …
 arranger:                      # optional; list of { name, years? }
 - name: Lowell Mason

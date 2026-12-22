@@ -5,6 +5,19 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Fixed — AZMON is now the real tune
+
+- `corpus/tunes/azmon.yaml` and its SATB setting held made-up practice notes.
+  They now hold the tune and harmony printed in *American Hymn and Tune Book*
+  (1860), p. 94: A major, 3/2, with a half-note pickup. The Rust test
+  fixtures still use the practice notes. WINCHESTER OLD in `corpus/` is still
+  practice notes too.
+
+### Added — final bar line
+
+- Every hymn now ends with a final bar line (thin, then thick), alone and in
+  a book. Golden `.ly` files updated.
+
 ### Added — pickup (upbeat) in arrangements (EPIC-07 Phase 1a)
 
 - An arrangement file may give `pickup:`, the length of the music before the

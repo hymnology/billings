@@ -1,67 +1,74 @@
 id: azmon
 name: AZMON
 melody:
-- - pitch: D5
-    dur: '4'
-  - pitch: B4
-    dur: '4'
+- - pitch: E4
+    dur: '2'
   - pitch: A4
     dur: '4'
-  - pitch: G4
-    dur: '4'
-  - pitch: B4
-    dur: '4'
-  - pitch: D5
-    dur: '4'
-  - pitch: C5
+  - pitch: A4
     dur: '4'
   - pitch: B4
     dur: '2'
-- - pitch: A4
+  - pitch: B4
+    dur: '2'
+  - pitch: C#5
     dur: '4'
   - pitch: B4
     dur: '4'
-  - pitch: C5
-    dur: '4'
   - pitch: A4
-    dur: '4'
-  - pitch: A4
-    dur: '4'
-  - pitch: G4
     dur: '2'
 - - pitch: B4
+    dur: '2'
+  - pitch: C#5
+    dur: '4'
+  - pitch: C#5
     dur: '4'
   - pitch: D5
-    dur: '4'
-  - pitch: D5
-    dur: '4'
-  - pitch: C5
-    dur: '4'
+    dur: '2'
+  - pitch: C#5
+    dur: '2'
   - pitch: B4
+    dur: '1'
+- - pitch: E5
+    dur: '2'
+  - pitch: E5
     dur: '4'
+  - pitch: C#5
+    dur: '4'
+  - pitch: C#5
+    dur: '2'
+  - pitch: A4
+    dur: '2'
   - pitch: A4
     dur: '4'
-  - pitch: B4
+  - pitch: F#4
     dur: '4'
-  - pitch: G4
+  - pitch: F#4
     dur: '2'
 - - pitch: A4
     dur: '4'
-  - pitch: B4
+    slur: start
+  - pitch: F#4
+    dur: '4'
+    slur: continue
+  - pitch: E4
     dur: '4'
   - pitch: A4
     dur: '4'
-  - pitch: D5
-    dur: '4'
-  - pitch: D4
-    dur: '4'
-  - pitch: G4
+  - pitch: C#5
     dur: '2'
+  - pitch: B4
+    dur: '2'
+  - pitch: A4
+    dur: '1'
 composer:
 - name: Carl G. Gläser
   years: 1784-1829
 origin:
 - collection: Modern Psalmist
   year: 1839
+- collection: American Hymn and Tune Book
+  year: 1860
+  page: p. 94
 rights:
   public-domain: pre-1928
