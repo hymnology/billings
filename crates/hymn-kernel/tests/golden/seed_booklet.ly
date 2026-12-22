@@ -11,6 +11,7 @@ sopranoa = {
     a'4 b'4 c''4 a'4 a'4 g'2
     b'4 d''4 d''4 c''4 b'4 a'4 b'4 g'2
     a'4 b'4 a'4 d''4 d'4 g'2
+    \bar "|."
 }
 
 altoa = {
@@ -18,6 +19,7 @@ altoa = {
     d'4 d'4 e'4 fis'4 fis'4 d'2
     d'4 d'4 g'4 g'4 g'4 fis'4 g'4 d'2
     d'4 d'4 d'4 d'4 fis'4 g'2
+    \bar "|."
 }
 
 tenora = {
@@ -25,6 +27,7 @@ tenora = {
     d'4 d'4 c'4 c'4 d'4 b2
     g4 b4 b4 a4 g4 d'4 d'4 b2
     a4 g4 a4 d'4 d'4 b2
+    \bar "|."
 }
 
 bassa = {
@@ -32,6 +35,7 @@ bassa = {
     d4 g,4 a,4 d4 d4 g,2
     g4 g4 d4 a,4 b,4 d4 g,4 d2
     d4 d4 d4 a,4 d4 g,2
+    \bar "|."
 }
 
 verseAa = \lyricmode { A -- maz -- ing grace how sweet the sound That saved a wretch like me I once was lost but now am found Was blind but now I see }
@@ -46,6 +50,7 @@ sopranob = {
     b'4 a'4 g'4 e'4 d'4 d'2
     d'4 g'4 g'4 a'4 b'4 c''4 b'4 a'2
     g'4 a'4 b'4 a'4 g'4 g'2
+    \bar "|."
 }
 
 verseAb = \lyricmode { While shep -- herds watched their flocks by night All seat -- ed on the ground The an -- gel of the Lord came down And glo -- ry shone a -- round }

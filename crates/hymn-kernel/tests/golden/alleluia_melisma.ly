@@ -15,6 +15,7 @@ global = {
 
 soprano = {
     c'4 d'4 e'4 g'4( f'4)
+    \bar "|."
 }
 
 verseA = \lyricmode { Al -- le -- lu -- ia __ _ }

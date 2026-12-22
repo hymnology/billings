@@ -66,6 +66,7 @@ impl Lily {
     }
 
     /// The `soprano = { … }` … music variable definitions, one per present voice.
+    /// Every voice ends with the final bar line (thin, then thick).
     /// `suffix` namespaces the variable names so a book can hold many entries
     /// (empty for a standalone hymn).
     pub(crate) fn voice_definitions(arr: &Arrangement, suffix: &str) -> String {
@@ -73,7 +74,7 @@ impl Lily {
         for (voice, name) in VOICES {
             if let Some(m) = arr.part(voice) {
                 out.push_str(&format!(
-                    "{name}{suffix} = {{\n    {}\n}}\n\n",
+                    "{name}{suffix} = {{\n    {}\n    \\bar \"|.\"\n}}\n\n",
                     Self::render_melody(m)
                 ));
             }
@@ -244,6 +245,21 @@ mod tests {
             Lily::global_definition(&Arrangement::azmon_satb(), ""),
             "global = {\n  \\key g \\major\n  \\time 4/4\n}\n\n"
         );
+    }
+
+    #[test]
+    fn engrave_score_lily_voice_definitions_end_every_voice_with_a_final_bar() {
+        for voices in [
+            &[Voice::Soprano, Voice::Alto, Voice::Tenor, Voice::Bass][..],
+            &[Voice::Tenor][..],
+        ] {
+            let s = Lily::voice_definitions(&Fixture::azmon_with(voices), "");
+            assert_eq!(
+                s.matches("\n    \\bar \"|.\"\n}\n").count(),
+                voices.len(),
+                "{s}"
+            );
+        }
     }
 
     #[test]

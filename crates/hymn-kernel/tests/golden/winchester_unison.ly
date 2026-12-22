@@ -18,6 +18,7 @@ soprano = {
     b'4 a'4 g'4 e'4 d'4 d'2
     d'4 g'4 g'4 a'4 b'4 c''4 b'4 a'2
     g'4 a'4 b'4 a'4 g'4 g'2
+    \bar "|."
 }
 
 verseA = \lyricmode { While shep -- herds watched their flocks by night All seat -- ed on the ground The an -- gel of the Lord came down And glo -- ry shone a -- round }
