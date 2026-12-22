@@ -21,7 +21,7 @@ verseA = \lyricmode { Al -- le -- lu -- ia __ _ }
 
 \score {
   \new ChoirStaff <<
-    \new Staff <<
+    \new Staff \with { \consists Merge_rests_engraver } <<
       \global
       \new Voice = "soprano" { \soprano }
     >>

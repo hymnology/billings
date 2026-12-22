@@ -47,13 +47,13 @@ verseA = \lyricmode { A -- maz -- ing grace how sweet the sound That saved a wre
 
 \score {
   \new ChoirStaff <<
-    \new Staff <<
+    \new Staff \with { \consists Merge_rests_engraver } <<
       \global
       \new Voice = "soprano" { \voiceOne \soprano }
       \new Voice = "alto" { \voiceTwo \alto }
     >>
     \new Lyrics \with { ignoreMelismata = ##t } \lyricsto "soprano" \verseA
-    \new Staff <<
+    \new Staff \with { \consists Merge_rests_engraver } <<
       \global
       \clef bass
       \new Voice = "tenor" { \voiceOne \tenor }

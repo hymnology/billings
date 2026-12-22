@@ -28,6 +28,12 @@ pre-1.0 and unpublished, so a minor change may still break the API.
   slurred notes, so a split melisma (no slur in the music) shifted every
   later syllable one note early. Golden `.ly` files updated.
 
+### Fixed — one centered rest when two voices rest together
+
+- Each staff now consists LilyPond's `Merge_rests_engraver`. Two voices on
+  one staff with an equal rest at the same time print one centered rest,
+  not one rest above the other. Golden `.ly` files updated.
+
 ### Added — EPIC-07 Phase 1a draft: carols I–X from Christmas Carols New and Old
 
 - Ten carols (Nos. I–X) in `corpus/`: a text, tune, arrangement and pairing

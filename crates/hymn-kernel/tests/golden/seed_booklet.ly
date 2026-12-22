@@ -59,13 +59,13 @@ verseAb = \lyricmode { While shep -- herds watched their flocks by night All sea
     \header { piece = "1" title = "Amazing Grace" }
     \score {
       \new ChoirStaff <<
-        \new Staff <<
+        \new Staff \with { \consists Merge_rests_engraver } <<
           \globala
           \new Voice = "soprano" { \voiceOne \sopranoa }
           \new Voice = "alto" { \voiceTwo \altoa }
         >>
         \new Lyrics \with { ignoreMelismata = ##t } \lyricsto "soprano" \verseAa
-        \new Staff <<
+        \new Staff \with { \consists Merge_rests_engraver } <<
           \globala
           \clef bass
           \new Voice = "tenor" { \voiceOne \tenora }
@@ -79,7 +79,7 @@ verseAb = \lyricmode { While shep -- herds watched their flocks by night All sea
     \header { piece = "2" title = "While shepherds watched their flocks by night" }
     \score {
       \new ChoirStaff <<
-        \new Staff <<
+        \new Staff \with { \consists Merge_rests_engraver } <<
           \globalb
           \new Voice = "soprano" { \sopranob }
         >>

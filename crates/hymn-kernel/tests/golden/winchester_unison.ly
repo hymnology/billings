@@ -24,7 +24,7 @@ verseA = \lyricmode { While shep -- herds watched their flocks by night All seat
 
 \score {
   \new ChoirStaff <<
-    \new Staff <<
+    \new Staff \with { \consists Merge_rests_engraver } <<
       \global
       \new Voice = "soprano" { \soprano }
     >>

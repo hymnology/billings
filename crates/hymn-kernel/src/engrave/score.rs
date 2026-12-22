@@ -121,10 +121,13 @@ impl Lily {
         let target_on_upper = matches!(target, Some((Voice::Soprano | Voice::Alto, _)));
 
         let mut s = String::from("\\score {\n  \\new ChoirStaff <<\n");
+        // Two voices share each staff; equal rests at the same time print as
+        // one centered rest, not one above the other.
+        let staff = "    \\new Staff \\with { \\consists Merge_rests_engraver } <<\n";
 
         // Upper staff: soprano and alto, split stems when both are present.
         if has(Voice::Soprano) || has(Voice::Alto) {
-            s.push_str(&format!("    \\new Staff <<\n      \\global{suffix}\n"));
+            s.push_str(&format!("{staff}      \\global{suffix}\n"));
             s.push_str(&Self::staff_voices(
                 arr,
                 (Voice::Soprano, "soprano"),
@@ -143,7 +146,7 @@ impl Lily {
         // Lower staff: tenor and bass, bass clef, split stems.
         if has(Voice::Tenor) || has(Voice::Bass) {
             s.push_str(&format!(
-                "    \\new Staff <<\n      \\global{suffix}\n      \\clef bass\n"
+                "{staff}      \\global{suffix}\n      \\clef bass\n"
             ));
             s.push_str(&Self::staff_voices(
                 arr,
@@ -205,6 +208,18 @@ mod tests {
                 None,
             )
         }
+    }
+
+    #[test]
+    fn engrave_score_lily_score_block_merges_equal_rests_on_every_staff() {
+        let s = Fixture::score(&Arrangement::azmon_satb());
+        assert_eq!(s.matches("\\new Staff").count(), 2, "{s}");
+        assert_eq!(
+            s.matches("\\new Staff \\with { \\consists Merge_rests_engraver } <<")
+                .count(),
+            2,
+            "{s}"
+        );
     }
 
     #[test]
