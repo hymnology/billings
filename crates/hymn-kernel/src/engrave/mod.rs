@@ -685,6 +685,12 @@ mod tests {
             "\\line { \\bold \"2.\" \\column {\n      \"Se\\\"condmazing grace how sweet the sound\"\n"
         ), "{after}");
         assert!(!after.contains("Chorus"), "{after}");
+        // One empty line after every verse.
+        assert_eq!(
+            after.matches("    } }\n    \\vspace #1.5\n").count(),
+            39,
+            "{after}"
+        );
 
         // Two verses fit, and a caller's own choice wins over the page.
         assert!(!engrave(&short, LyricPlacement::OnePage).contains("\\markup"));

@@ -5,6 +5,10 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Changed — space between the verses after the music
+
+- An empty line now follows each verse that prints after the music.
+
 ### Fixed — the ten carols have their punctuation
 
 - Carols I–X now carry the commas, periods, quotation marks and other marks of

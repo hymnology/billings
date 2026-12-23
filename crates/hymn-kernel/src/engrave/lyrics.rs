@@ -81,7 +81,8 @@ impl Lily {
     }
 
     /// The verses that follow the music, as a `\\markup` in two columns: each
-    /// with its number, and "Chorus" where the chorus is sung again. Empty
+    /// with its number, "Chorus" where the chorus is sung again, and an empty
+    /// line after it. Empty
     /// when every verse is under the notes.
     pub(super) fn verses_after(hymn: &Hymn, verses: &Verses) -> String {
         if verses.after.is_empty() {
@@ -105,7 +106,8 @@ impl Lily {
                 if refrain {
                     out.push_str("      \\italic \"Chorus\"\n");
                 }
-                out.push_str("    } }\n    \\vspace #0.5\n");
+                // 1.5 is the height of one empty line.
+                out.push_str("    } }\n    \\vspace #1.5\n");
             }
             out.push_str("  }\n");
         }
