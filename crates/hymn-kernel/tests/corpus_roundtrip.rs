@@ -19,7 +19,13 @@ const WHILE_SHEPHERDS: &str = include_str!("../../../corpus/texts/while-shepherd
 const AZMON: &str = include_str!("../../../corpus/tunes/azmon.yaml");
 const WINCHESTER_OLD: &str = include_str!("../../../corpus/tunes/winchester-old.yaml");
 const AZMON_SATB: &str = include_str!("../../../corpus/arrangements/azmon/azmon-satb.yaml");
+const WINCHESTER_SATB: &str =
+    include_str!("../../../corpus/arrangements/winchester-old/winchester-old-satb.yaml");
+const WINCHESTER_UNISON: &str =
+    include_str!("../../../corpus/arrangements/winchester-old/winchester-old-unison.yaml");
 const PAIRING: &str = include_str!("../../../corpus/pairings/amazing-grace-azmon.yaml");
+const WINCHESTER_PAIRING: &str =
+    include_str!("../../../corpus/pairings/while-shepherds-winchester.yaml");
 
 #[test]
 fn seed_texts_round_trip() {
@@ -40,10 +46,12 @@ fn seed_tunes_round_trip() {
 }
 
 #[test]
-fn seed_arrangement_round_trips() {
-    let value = Yaml::arrangement_from_str(AZMON_SATB).expect("parses");
-    let reemitted = Yaml::arrangement_to_string(&value).expect("emits");
-    assert_eq!(Yaml::arrangement_from_str(&reemitted).unwrap(), value);
+fn seed_arrangements_round_trip() {
+    for s in [AZMON_SATB, WINCHESTER_SATB, WINCHESTER_UNISON] {
+        let value = Yaml::arrangement_from_str(s).expect("parses");
+        let reemitted = Yaml::arrangement_to_string(&value).expect("emits");
+        assert_eq!(Yaml::arrangement_from_str(&reemitted).unwrap(), value);
+    }
 }
 
 /// The settings that start on an upbeat in their printed source, each with its
@@ -51,8 +59,10 @@ fn seed_arrangement_round_trips() {
 struct UpbeatTunes;
 
 impl UpbeatTunes {
-    const ALL: [(&str, u32); 5] = [
+    const ALL: [(&str, u32); 7] = [
         (AZMON_SATB, 16),
+        (WINCHESTER_SATB, 8),
+        (WINCHESTER_UNISON, 8),
         (
             include_str!(
                 "../../../corpus/arrangements/god-rest-you-merry/god-rest-you-merry-stainer.yaml"
@@ -86,27 +96,73 @@ impl UpbeatTunes {
     }
 }
 
+/// Reads the opening of a corpus tune.
+struct Incipit;
+
+impl Incipit {
+    /// The first `n` notes of the tune in `yaml`, rests left out.
+    fn steps(yaml: &str, n: usize) -> Vec<Step> {
+        let tune = Yaml::tune_from_str(yaml).expect("parses");
+        tune.melody
+            .phrases
+            .iter()
+            .flat_map(|p| &p.events)
+            .filter_map(|ev| match ev {
+                Event::Note { pitch, .. } => Some(pitch.step),
+                Event::Rest { .. } => None,
+            })
+            .take(n)
+            .collect()
+    }
+}
+
 #[test]
 fn azmon_opens_with_its_published_incipit() {
     // Hymnary.org gives AZMON as 51122 32123 34325; in A major that is:
-    let tune = Yaml::tune_from_str(AZMON).expect("parses");
-    let notes: Vec<Step> = tune
-        .melody
-        .phrases
-        .iter()
-        .flat_map(|p| &p.events)
-        .filter_map(|ev| match ev {
-            Event::Note { pitch, .. } => Some(pitch.step),
-            Event::Rest { .. } => None,
-        })
-        .take(15)
-        .collect();
     use Step::{A, B, C, D, E};
-    assert_eq!(notes, [E, A, A, B, B, C, B, A, B, C, C, D, C, B, E]);
+    assert_eq!(
+        Incipit::steps(AZMON, 15),
+        [E, A, A, B, B, C, B, A, B, C, C, D, C, B, E]
+    );
+}
 
-    // The setting's soprano sings the tune.
-    let arr = Yaml::arrangement_from_str(AZMON_SATB).expect("parses");
-    assert_eq!(arr.part(Voice::Soprano), Some(&tune.melody));
+#[test]
+fn winchester_old_opens_with_its_published_incipit() {
+    // Hymnary.org gives WINCHESTER OLD as 13321 443...; in F major that is:
+    use Step::{A, B, F, G};
+    assert_eq!(Incipit::steps(WINCHESTER_OLD, 8), [F, A, A, G, F, B, B, A]);
+}
+
+#[test]
+fn seed_settings_sing_their_tune_in_the_soprano() {
+    for (setting, tune) in [
+        (AZMON_SATB, AZMON),
+        (WINCHESTER_SATB, WINCHESTER_OLD),
+        (WINCHESTER_UNISON, WINCHESTER_OLD),
+    ] {
+        let arr = Yaml::arrangement_from_str(setting).expect("parses");
+        let tune = Yaml::tune_from_str(tune).expect("parses");
+        assert_eq!(arr.part(Voice::Soprano), Some(&tune.melody), "{}", arr.id);
+    }
+}
+
+#[test]
+fn while_shepherds_pairs_with_the_four_voice_winchester_old() {
+    let record = Yaml::pairing_from_str(WINCHESTER_PAIRING).unwrap();
+    let arrangement = Yaml::arrangement_from_str(WINCHESTER_SATB).unwrap();
+    assert_eq!(record.arrangement, arrangement.id);
+    assert_eq!(arrangement.voices.iter().count(), 4);
+
+    let hymn = Hymn::pair_with_splits(
+        record.id,
+        Yaml::text_from_str(WHILE_SHEPHERDS).unwrap(),
+        Yaml::tune_from_str(WINCHESTER_OLD).unwrap(),
+        arrangement,
+        record.policy,
+        record.splits,
+    )
+    .expect("pairs");
+    assert_eq!(hymn.validate(), vec![]);
 }
 
 #[test]

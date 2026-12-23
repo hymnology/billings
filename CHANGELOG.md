@@ -10,8 +10,23 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 - `corpus/tunes/azmon.yaml` and its SATB setting held made-up practice notes.
   They now hold the tune and harmony printed in *American Hymn and Tune Book*
   (1860), p. 94: A major, 3/2, with a half-note pickup. The Rust test
-  fixtures still use the practice notes. WINCHESTER OLD in `corpus/` is still
-  practice notes too.
+  fixtures still use the practice notes.
+
+### Fixed — WINCHESTER OLD is now the real tune
+
+- `corpus/tunes/winchester-old.yaml` and its unison setting held made-up
+  practice notes. They now hold the tune of Este's *Psalmes* (1592): F major,
+  4/4, with a quarter-note pickup.
+- New four-voice setting `winchester-old-satb`, copied from an image of a
+  hymnal page found online (no. 254, book not named). "While shepherds
+  watched" now uses it, and has its six stanzas.
+
+### Changed — hymns with an upbeat break lines between phrases
+
+- When an arrangement has a `pickup`, a printed line now ends only where a
+  phrase ends, even inside a bar. The next line then opens with its own
+  upbeat, as hymnals print it. The first line has no indent, so two phrases
+  fit. Hymns without a pickup are unchanged.
 
 ### Added — final bar line
 

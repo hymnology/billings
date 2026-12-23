@@ -146,7 +146,9 @@ duration.
 `pickup` is the length of the music before the first bar line (the upbeat, or
 anacrusis), as a duration token. Leave it out when the setting starts on beat
 one. It must be shorter than one bar. In *God rest you merry*, "God" is the
-pickup and "rest" is beat one, so its file has `pickup: '4'`.
+pickup and "rest" is beat one, so its file has `pickup: '4'`. With a `pickup`, a
+printed line ends only where a phrase ends, so the next line opens with its
+own upbeat.
 
 ```yaml
 id: azmon-satb
@@ -256,7 +258,7 @@ hymn that uses it; `omit` lists only the first.
 
 `print-melodic-index: true` prints a "Melodic Index" page after the metrical
 index: each tune's opening notes as scale degrees in phrase groups
-(`53213543 234221 3`), then the tunes and their numbers. The index data is
+(`51122321 233432 5`), then the tunes and their numbers. The index data is
 always built into the composed `Hymnal`; this key only controls the printed
 page.
 

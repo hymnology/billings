@@ -37,8 +37,8 @@ const ARRANGEMENTS: &[(&str, &str)] = &[
         include_str!("../../../corpus/arrangements/azmon/azmon-satb.yaml"),
     ),
     (
-        "winchester-old-unison",
-        include_str!("../../../corpus/arrangements/winchester-old/winchester-old-unison.yaml"),
+        "winchester-old-satb",
+        include_str!("../../../corpus/arrangements/winchester-old/winchester-old-satb.yaml"),
     ),
 ];
 const PAIRINGS: &[&str] = &[
