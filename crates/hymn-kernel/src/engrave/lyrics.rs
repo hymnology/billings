@@ -8,6 +8,8 @@
 //! an extender `__`. Syllables that share one note (an empty span) join the
 //! syllable before them in a single token. One `\lyricmode` variable per
 //! selected stanza.
+//! When the verses do not all fit under the notes of one page, only the first is
+//! a `\lyricmode` variable; the others print as text after the music.
 //! A refrain the tune carries is sung once, after the first selected stanza,
 //! as most hymnals print it.
 
@@ -17,7 +19,16 @@ use crate::hymn::Hymn;
 use crate::text::Syllable;
 
 use super::Lily;
-use super::{EngraveOptions, StanzaSelection};
+use super::{EngraveOptions, LyricPlacement, StanzaSelection};
+
+/// The stanzas to print, by index: the ones under the notes and the ones after
+/// the music.
+pub(super) struct Verses {
+    /// The settled placement, never [`LyricPlacement::OnePage`].
+    pub(super) placement: LyricPlacement,
+    under_notes: Vec<usize>,
+    after: Vec<usize>,
+}
 
 impl Lily {
     /// Spreadsheet-column letters for `i`, starting at `first` (`b'A'` or
@@ -43,7 +54,7 @@ impl Lily {
     }
 
     /// The stanza indices to engrave, in order.
-    fn selected(hymn: &Hymn, opts: &EngraveOptions) -> Vec<usize> {
+    pub(super) fn selected(hymn: &Hymn, opts: &EngraveOptions) -> Vec<usize> {
         let count = hymn.text().stanzas.len();
         match &opts.stanzas {
             StanzaSelection::All => (0..count).collect(),
@@ -51,6 +62,55 @@ impl Lily {
                 indices.iter().copied().filter(|&i| i < count).collect()
             }
         }
+    }
+
+    /// Settle where each selected stanza prints.
+    pub(super) fn verses(hymn: &Hymn, opts: &EngraveOptions) -> Verses {
+        let placement = Self::placement(hymn, opts);
+        let mut under_notes = Self::selected(hymn, opts);
+        let after = if placement == LyricPlacement::VersesAfter && !under_notes.is_empty() {
+            under_notes.split_off(1)
+        } else {
+            Vec::new()
+        };
+        Verses {
+            placement,
+            under_notes,
+            after,
+        }
+    }
+
+    /// The verses that follow the music, as a `\\markup` in two columns: each
+    /// with its number, and "Chorus" where the chorus is sung again. Empty
+    /// when every verse is under the notes.
+    pub(super) fn verses_after(hymn: &Hymn, verses: &Verses) -> String {
+        if verses.after.is_empty() {
+            return String::new();
+        }
+        let refrain = hymn.alignment().refrain.is_some();
+        let mut out = String::from("\n\\markup \\fill-line {\n  \"\"\n");
+        for column in verses.after.chunks(verses.after.len().div_ceil(2)) {
+            out.push_str("  \\column {\n    \\vspace #1\n");
+            for &stanza in column {
+                let Some(lines) = hymn.text().stanzas.get(stanza).map(|s| &s.lines) else {
+                    continue;
+                };
+                out.push_str(&format!(
+                    "    \\line {{ \\bold \"{}.\" \\column {{\n",
+                    stanza + 1
+                ));
+                for line in lines {
+                    out.push_str(&format!("      {}\n", Self::quoted(&line.text())));
+                }
+                if refrain {
+                    out.push_str("      \\italic \"Chorus\"\n");
+                }
+                out.push_str("    } }\n    \\vspace #0.5\n");
+            }
+            out.push_str("  }\n");
+        }
+        out.push_str("  \"\"\n}\n");
+        out
     }
 
     /// Append aligned syllables to a lyric line, one token per note: each
@@ -131,18 +191,21 @@ impl Lily {
     /// The `verseX = \lyricmode { … }` definitions and the variable names to
     /// reference from the score, in stanza order. `suffix` namespaces the variable
     /// names for a book (empty for a standalone hymn).
-    pub(crate) fn lyric_definitions(
+    pub(super) fn lyric_definitions(
         hymn: &Hymn,
-        opts: &EngraveOptions,
+        verses: &Verses,
         suffix: &str,
     ) -> (String, Vec<String>) {
         let mut defs = String::new();
         let mut names = Vec::new();
-        for (nth, stanza) in Self::selected(hymn, opts).into_iter().enumerate() {
+        for (nth, stanza) in verses.under_notes.iter().copied().enumerate() {
             let name = format!("{}{suffix}", Self::verse_name(nth));
             let mut line = Self::stanza_lyrics(hymn, stanza);
             if nth == 0 {
                 Self::push_refrain(&mut line, hymn);
+            }
+            if !verses.after.is_empty() {
+                line.insert_str(0, &format!("\\set stanza = \"{}.\" ", stanza + 1));
             }
             defs.push_str(&format!("{name} = \\lyricmode {{ {line} }}\n"));
             names.push(name);

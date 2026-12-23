@@ -146,9 +146,11 @@ duration.
 `pickup` is the length of the music before the first bar line (the upbeat, or
 anacrusis), as a duration token. Leave it out when the setting starts on beat
 one. It must be shorter than one bar. In *God rest you merry*, "God" is the
-pickup and "rest" is beat one, so its file has `pickup: '4'`. With a `pickup`, a
-printed line ends only where a phrase ends, so the next line opens with its
-own upbeat.
+pickup and "rest" is beat one, so its file has `pickup: '4'`.
+
+Phrases also set the printed lines: a line ends only where a phrase ends, as
+near to four bars as the phrases allow, so the next line opens with its own
+upbeat.
 
 ```yaml
 id: azmon-satb

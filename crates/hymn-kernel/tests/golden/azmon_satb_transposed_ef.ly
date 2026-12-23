@@ -1,5 +1,6 @@
 \version "2.24.0"
 #(set-default-paper-size "a4")
+#(set-global-staff-size 16)
 
 \header {
   title = "Amazing Grace"
@@ -13,11 +14,13 @@
 global = {
   \key ees \major
   \time 4/4
+  \set Score.forbidBreakBetweenBarLines = ##f
+  \override Score.NonMusicalPaperColumn.line-break-permission = ##f
 }
 
 soprano = {
     bes'4 g'4 f'4 ees'4 g'4 bes'4 aes'4 g'2
-    f'4 g'4 aes'4 f'4 f'4 ees'2
+    f'4 g'4 aes'4 f'4 f'4 ees'2 \break
     g'4 bes'4 bes'4 aes'4 g'4 f'4 g'4 ees'2
     f'4 g'4 f'4 bes'4 bes4 ees'2
     \bar "|."
@@ -64,5 +67,5 @@ verseA = \lyricmode { A -- maz -- ing grace how sweet the sound That saved a wre
       \new Voice = "bass" { \voiceTwo \bass }
     >>
   >>
-  \layout { }
+  \layout { indent = 0 }
 }

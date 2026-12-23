@@ -42,43 +42,50 @@ impl Lily {
         tokens.join(" ")
     }
 
-    /// Render a voice, one phrase per source line. With `phrase_breaks`, the
-    /// printed line may end after each phrase (see
-    /// [`Lily::global_definition`]).
-    fn render_melody(m: &Melody, phrase_breaks: bool) -> String {
-        let join = if phrase_breaks {
-            " \\allowBreak\n    "
-        } else {
-            "\n    "
-        };
-        m.phrases
-            .iter()
-            .map(Self::render_phrase)
-            .collect::<Vec<_>>()
-            .join(join)
+    /// Render a voice, one phrase per source line. The printed line ends
+    /// before each phrase in `line_starts` (see [`Lily::global_definition`]).
+    /// A thin double bar and a label open the phrase `chorus`.
+    fn render_melody(m: &Melody, line_starts: &[usize], chorus: Option<usize>) -> String {
+        let mut out = String::new();
+        for (i, phrase) in m.phrases.iter().enumerate() {
+            if i > 0 {
+                if chorus == Some(i) {
+                    out.push_str(" \\bar \"||\"");
+                }
+                if line_starts.contains(&i) {
+                    out.push_str(" \\break");
+                }
+                out.push_str("\n    ");
+            }
+            if chorus == Some(i) {
+                out.push_str("\\sectionLabel \"Chorus\" ");
+            }
+            out.push_str(&Self::render_phrase(phrase));
+        }
+        out
     }
 
     /// The `global = { … }` definition every staff opens with: key, time and,
     /// when the setting starts before beat one, the pickup as `\partial`.
     ///
-    /// A setting with a pickup has phrases that end inside a bar. There a
-    /// printed line may end only where a phrase ends, even mid-bar, so the next
-    /// line opens with its own upbeat, as hymnals print it. LilyPond still
-    /// picks how many phrases go on a line. A setting without a pickup breaks
-    /// at bar lines, LilyPond's default.
+    /// A printed line ends only where [`Lily::printed_lines`] ends it: after a
+    /// whole phrase, even mid-bar, so the next line opens with its own upbeat,
+    /// as hymnals print it. A setting it cannot divide breaks at bar lines,
+    /// LilyPond's default.
     ///
     /// `suffix` namespaces the name as in [`Lily::voice_definitions`].
     pub(crate) fn global_definition(arr: &Arrangement, suffix: &str) -> String {
         let partial = arr.pickup.map_or_else(String::new, |p| {
-            format!(
-                "  \\partial {}\n\
-                 \x20 \\set Score.forbidBreakBetweenBarLines = ##f\n\
-                 \x20 \\override Score.NonMusicalPaperColumn.line-break-permission = ##f\n",
-                Self::duration(&p)
-            )
+            format!("  \\partial {}\n", Self::duration(&p))
         });
+        let breaks = if Self::printed_lines(arr).is_some() {
+            "  \\set Score.forbidBreakBetweenBarLines = ##f\n\
+             \x20 \\override Score.NonMusicalPaperColumn.line-break-permission = ##f\n"
+        } else {
+            ""
+        };
         format!(
-            "global{suffix} = {{\n  \\key {}\n  \\time {}/{}\n{partial}}}\n\n",
+            "global{suffix} = {{\n  \\key {}\n  \\time {}/{}\n{partial}{breaks}}}\n\n",
             Self::key(&arr.key),
             arr.time.beats,
             arr.time.unit
@@ -86,20 +93,32 @@ impl Lily {
     }
 
     /// The `soprano = { … }` … music variable definitions, one per present voice.
-    /// Every voice ends with the final bar line (thin, then thick).
+    /// Every voice ends with the final bar line (thin, then thick). `chorus` is
+    /// the phrase that opens the chorus (see [`Lily::chorus_start`]).
     /// `suffix` namespaces the variable names so a book can hold many entries
     /// (empty for a standalone hymn).
-    pub(crate) fn voice_definitions(arr: &Arrangement, suffix: &str) -> String {
+    pub(crate) fn voice_definitions(
+        arr: &Arrangement,
+        chorus: Option<usize>,
+        suffix: &str,
+    ) -> String {
         let mut out = String::new();
-        // Line breaks belong to the whole score, so one voice carries them.
-        let mut phrase_breaks = arr.pickup.is_some();
+        // Line breaks, the double bar and the label belong to the whole score,
+        // so one voice carries them.
+        let mut chorus = chorus;
+        let mut line_starts: Vec<usize> = Self::printed_lines(arr)
+            .unwrap_or_default()
+            .iter()
+            .map(|line| line.start)
+            .collect();
         for (voice, name) in VOICES {
             if let Some(m) = arr.part(voice) {
                 out.push_str(&format!(
                     "{name}{suffix} = {{\n    {}\n    \\bar \"|.\"\n}}\n\n",
-                    Self::render_melody(m, phrase_breaks)
+                    Self::render_melody(m, &line_starts, chorus)
                 ));
-                phrase_breaks = false;
+                line_starts.clear();
+                chorus = None;
             }
         }
         out
@@ -176,9 +195,8 @@ impl Lily {
             s.push_str("    >>\n");
         }
 
-        if let LyricPlacement::Interlinear = lyrics
-            && target_on_upper
-        {
+        let below = lyrics == LyricPlacement::BlockBelow;
+        if !below && target_on_upper {
             s.push_str(&lyric_lines);
         }
 
@@ -198,23 +216,16 @@ impl Lily {
 
         // Interlinear lyrics for a setting with no upper voice sit under the
         // lower staff, the one that carries them.
-        if let LyricPlacement::Interlinear = lyrics
-            && !target_on_upper
-        {
+        if !below && !target_on_upper {
             s.push_str(&lyric_lines);
         }
 
-        if let LyricPlacement::BlockBelow = lyrics {
+        if below {
             s.push_str(&lyric_lines);
         }
 
-        // Phrase-by-phrase lines need the full width from the first one on.
-        let layout = if arr.pickup.is_some() {
-            "indent = 0 "
-        } else {
-            ""
-        };
-        s.push_str(&format!("  >>\n  \\layout {{ {layout}}}\n"));
+        // The first line is as wide as the others.
+        s.push_str("  >>\n  \\layout { indent = 0 }\n");
         if let Some(tempo) = midi {
             s.push_str(&format!("  \\midi {{ \\tempo 4 = {tempo} }}\n"));
         }
@@ -271,42 +282,41 @@ mod tests {
     }
 
     #[test]
-    fn engrave_score_lily_voice_definitions_with_pickup_allow_breaks_only_between_phrases() {
-        let arr = Arrangement {
-            pickup: Some(Dur::quarter()),
-            ..Arrangement::azmon_satb()
-        };
-        let s = Lily::voice_definitions(&arr, "");
-        // Four phrases have three joins. The first voice alone carries them.
-        assert_eq!(s.matches(" \\allowBreak\n    ").count(), 3, "{s}");
-        assert!(!s.contains("\\allowBreak\n    \\bar"), "{s}");
-        let alto = s.split("alto = ").nth(1).unwrap();
-        assert!(!alto.contains("\\allowBreak"), "{alto}");
-    }
-
-    #[test]
-    fn engrave_score_lily_score_block_with_pickup_has_no_first_line_indent() {
-        let arr = Arrangement {
-            pickup: Some(Dur::quarter()),
-            ..Arrangement::azmon_satb()
-        };
-        assert!(Fixture::score(&arr).contains("\n  \\layout { indent = 0 }\n"));
-        let plain = Fixture::score(&Arrangement::azmon_satb());
-        assert!(plain.contains("\n  \\layout { }\n"), "{plain}");
-    }
-
-    #[test]
-    fn engrave_score_lily_voice_definitions_without_pickup_leave_breaks_to_lilypond() {
-        let s = Lily::voice_definitions(&Arrangement::azmon_satb(), "");
-        assert!(!s.contains("\\allowBreak"), "{s}");
-    }
-
-    #[test]
     fn engrave_score_lily_global_definition_without_pickup_has_no_partial() {
         assert_eq!(
             Lily::global_definition(&Arrangement::azmon_satb(), ""),
-            "global = {\n  \\key g \\major\n  \\time 4/4\n}\n\n"
+            "global = {\n  \\key g \\major\n  \\time 4/4\n\
+             \x20 \\set Score.forbidBreakBetweenBarLines = ##f\n\
+             \x20 \\override Score.NonMusicalPaperColumn.line-break-permission = ##f\n}\n\n"
         );
+    }
+
+    #[test]
+    fn engrave_score_lily_voice_definitions_break_after_four_bars_in_one_voice() {
+        // Four two-bar phrases: one break, after the second.
+        let s = Lily::voice_definitions(&Arrangement::azmon_satb(), None, "");
+        assert_eq!(s.matches("\\break").count(), 1, "{s}");
+        let soprano: Vec<&str> = s.split("\n}").next().unwrap().lines().collect();
+        assert!(soprano[2].ends_with(" \\break"), "{s}");
+    }
+
+    #[test]
+    fn engrave_score_lily_unmeasured_setting_leaves_line_breaks_to_lilypond() {
+        let mut arr = Arrangement::azmon_satb();
+        arr.time.unit = 0;
+        assert!(!Lily::voice_definitions(&arr, None, "").contains("\\break"));
+        assert!(!Lily::global_definition(&arr, "").contains("line-break-permission"));
+    }
+
+    #[test]
+    fn engrave_score_lily_score_block_has_no_first_line_indent() {
+        for pickup in [None, Some(Dur::quarter())] {
+            let arr = Arrangement {
+                pickup,
+                ..Arrangement::azmon_satb()
+            };
+            assert!(Fixture::score(&arr).contains("\n  \\layout { indent = 0 }\n"));
+        }
     }
 
     #[test]
@@ -315,7 +325,7 @@ mod tests {
             &[Voice::Soprano, Voice::Alto, Voice::Tenor, Voice::Bass][..],
             &[Voice::Tenor][..],
         ] {
-            let s = Lily::voice_definitions(&Fixture::azmon_with(voices), "");
+            let s = Lily::voice_definitions(&Fixture::azmon_with(voices), None, "");
             assert_eq!(
                 s.matches("\n    \\bar \"|.\"\n}\n").count(),
                 voices.len(),

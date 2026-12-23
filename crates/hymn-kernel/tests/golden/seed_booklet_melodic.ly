@@ -1,14 +1,17 @@
 \version "2.24.0"
 #(set-default-paper-size "a4")
+#(set-global-staff-size 16)
 
 globala = {
   \key g \major
   \time 4/4
+  \set Score.forbidBreakBetweenBarLines = ##f
+  \override Score.NonMusicalPaperColumn.line-break-permission = ##f
 }
 
 sopranoa = {
     d''4 b'4 a'4 g'4 b'4 d''4 c''4 b'2
-    a'4 b'4 c''4 a'4 a'4 g'2
+    a'4 b'4 c''4 a'4 a'4 g'2 \break
     b'4 d''4 d''4 c''4 b'4 a'4 b'4 g'2
     a'4 b'4 a'4 d''4 d'4 g'2
     \bar "|."
@@ -43,11 +46,13 @@ verseAa = \lyricmode { A -- maz -- ing grace how sweet the sound That saved a wr
 globalb = {
   \key g \major
   \time 4/4
+  \set Score.forbidBreakBetweenBarLines = ##f
+  \override Score.NonMusicalPaperColumn.line-break-permission = ##f
 }
 
 sopranob = {
     d'4 d'4 g'4 g'4 a'4 b'4 a'4 g'2
-    b'4 a'4 g'4 e'4 d'4 d'2
+    b'4 a'4 g'4 e'4 d'4 d'2 \break
     d'4 g'4 g'4 a'4 b'4 c''4 b'4 a'2
     g'4 a'4 b'4 a'4 g'4 g'2
     \bar "|."
@@ -77,7 +82,7 @@ verseAb = \lyricmode { While shep -- herds watched their flocks by night All sea
           \new Voice = "bass" { \voiceTwo \bassa }
         >>
       >>
-      \layout { }
+      \layout { indent = 0 }
     }
   }
   \bookpart {
@@ -90,7 +95,7 @@ verseAb = \lyricmode { While shep -- herds watched their flocks by night All sea
         >>
         \new Lyrics \with { ignoreMelismata = ##t } \lyricsto "soprano" \verseAb
       >>
-      \layout { }
+      \layout { indent = 0 }
     }
   }
   \bookpart {

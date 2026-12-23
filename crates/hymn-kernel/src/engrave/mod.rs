@@ -18,6 +18,7 @@ use crate::tune::pitch::{Interval, TransposeError};
 mod book;
 mod escape;
 mod header;
+mod layout;
 mod lyrics;
 mod pitchname;
 mod score;
@@ -97,12 +98,19 @@ pub enum StanzaSelection {
     Only(Vec<usize>),
 }
 
-/// Where a stanza's lyrics sit relative to the staves.
+/// Where the verses print.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum LyricPlacement {
-    /// Between the upper and lower staff (the classic hymn plate).
+    /// Every verse under the notes when that fits one page, as
+    /// [`LyricPlacement::Interlinear`]; otherwise as
+    /// [`LyricPlacement::VersesAfter`].
     #[default]
+    OnePage,
+    /// Between the upper and lower staff (the classic hymn plate).
     Interlinear,
+    /// The first verse between the staves, the others as numbered text after
+    /// the music.
+    VersesAfter,
     /// Below the whole system.
     BlockBelow,
 }
@@ -118,7 +126,7 @@ pub enum CaptionStyle {
 }
 
 /// Options governing an [`Lily::engrave`] run. `Default` is the classic hymn plate:
-/// A4, all stanzas interlinear, no MIDI, tune-and-meter caption.
+/// A4, all stanzas on one page, no MIDI, tune-and-meter caption.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct EngraveOptions {
     /// The pinned LilyPond `\version` string (EPIC-06 verifies against the
@@ -126,12 +134,15 @@ pub struct EngraveOptions {
     pub version: &'static str,
     /// Paper size.
     pub paper: Paper,
+    /// Staff height in points; words and titles scale with it. LilyPond's own
+    /// default is 20, too large for a hymn page.
+    pub staff_size: u8,
     /// Optional spelled transposition, applied to the arrangement before
     /// emission (delegates to [`Arrangement::transpose`](crate::tune::Arrangement::transpose)).
     pub transpose: Option<Interval>,
     /// Which stanzas to print.
     pub stanzas: StanzaSelection,
-    /// Where the lyrics sit.
+    /// Where the verses print.
     pub lyrics: LyricPlacement,
     /// Emit a `\midi` block.
     pub midi: bool,
@@ -146,9 +157,10 @@ impl Default for EngraveOptions {
         EngraveOptions {
             version: "2.24.0",
             paper: Paper::A4,
+            staff_size: Self::STAFF_SIZE,
             transpose: None,
             stanzas: StanzaSelection::All,
-            lyrics: LyricPlacement::Interlinear,
+            lyrics: LyricPlacement::OnePage,
             midi: false,
             midi_tempo: 90,
             caption: CaptionStyle::TuneAndMeter,
@@ -156,7 +168,22 @@ impl Default for EngraveOptions {
     }
 }
 
+impl EngraveOptions {
+    /// The default staff height in points.
+    pub(crate) const STAFF_SIZE: u8 = 16;
+}
+
 impl Lily {
+    /// The lines every document opens with: version, paper and staff size.
+    fn preamble(version: &str, paper: Paper, staff_size: u8) -> String {
+        format!(
+            "\\version \"{version}\"\n\
+             #(set-default-paper-size \"{}\")\n\
+             #(set-global-staff-size {staff_size})\n\n",
+            paper.ly_name()
+        )
+    }
+
     /// Engrave a hymn as complete, compilable LilyPond source. Pure and
     /// deterministic: identical inputs yield byte-identical output.
     ///
@@ -172,20 +199,19 @@ impl Lily {
             None => hymn.arrangement().clone(),
         };
 
-        let mut out = String::new();
-        out.push_str(&format!("\\version \"{}\"\n", opts.version));
-        out.push_str(&format!(
-            "#(set-default-paper-size \"{}\")\n\n",
-            opts.paper.ly_name()
-        ));
-
+        let mut out = Self::preamble(opts.version, opts.paper, opts.staff_size);
         out.push_str(&Self::header(hymn, opts));
         out.push('\n');
 
         out.push_str(&Self::global_definition(&arrangement, ""));
-        out.push_str(&Self::voice_definitions(&arrangement, ""));
+        out.push_str(&Self::voice_definitions(
+            &arrangement,
+            Self::chorus_start(hymn),
+            "",
+        ));
 
-        let (lyric_defs, lyric_vars) = Self::lyric_definitions(hymn, opts, "");
+        let verses = Self::verses(hymn, opts);
+        let (lyric_defs, lyric_vars) = Self::lyric_definitions(hymn, &verses, "");
         out.push_str(&lyric_defs);
 
         let midi = opts.midi.then_some(opts.midi_tempo);
@@ -193,9 +219,10 @@ impl Lily {
             &arrangement,
             &lyric_vars,
             "",
-            opts.lyrics,
+            verses.placement,
             midi,
         ));
+        out.push_str(&Self::verses_after(hymn, &verses));
 
         Ok(LilySource(out))
     }
@@ -552,11 +579,17 @@ mod tests {
         let mut tune = Tune::azmon();
         let extra = tune.melody.phrases[..2].to_vec();
         tune.melody.phrases.extend(extra);
+        let mut arrangement = Arrangement::azmon_satb();
+        for (voice, melody) in Arrangement::azmon_satb().voices.iter() {
+            let mut melody = melody.clone();
+            melody.phrases.extend_from_within(..2);
+            arrangement.voices = arrangement.voices.with(voice, melody);
+        }
         let hymn = Hymn::pair(
             crate::hymn::HymnId::new("refrain").unwrap(),
             text,
             tune,
-            Arrangement::azmon_satb(),
+            arrangement,
             PairingPolicy::Strict,
         )
         .unwrap();
@@ -576,6 +609,87 @@ mod tests {
             "{src}"
         );
         assert!(!verse("verseB").contains("Glo"), "{src}");
+
+        // A thin double bar and a label open the chorus, once in the score.
+        let score = src.as_str();
+        assert_eq!(score.matches("\\bar \"||\"").count(), 1, "{src}");
+        assert_eq!(score.matches("\\sectionLabel").count(), 1, "{src}");
+        let soprano: Vec<&str> = score
+            .split("soprano = {\n")
+            .nth(1)
+            .unwrap()
+            .lines()
+            .collect();
+        assert!(soprano[3].ends_with(" \\bar \"||\" \\break"), "{src}");
+        assert!(
+            soprano[4].starts_with("    \\sectionLabel \"Chorus\" "),
+            "{src}"
+        );
+
+        // After the music, a cue stands for the chorus.
+        let src = Lily::engrave(
+            &hymn,
+            &EngraveOptions {
+                lyrics: LyricPlacement::VersesAfter,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            src.as_str().matches("\\italic \"Chorus\"").count(),
+            1,
+            "{src}"
+        );
+    }
+
+    #[test]
+    fn engrave_lily_engrave_prints_later_verses_after_the_music_when_they_overflow() {
+        // Forty verses do not fit under two lines of notes on one page.
+        let mut text = HymnText::amazing_grace();
+        text.stanzas = vec![text.stanzas[0].clone(); 2];
+        text.stanzas[1].lines[0].syllables[0].text = "Se\"cond".to_owned();
+        let pair = |text: HymnText| {
+            Hymn::pair(
+                crate::hymn::HymnId::new("long").unwrap(),
+                text,
+                Tune::azmon(),
+                Arrangement::azmon_satb(),
+                PairingPolicy::Strict,
+            )
+            .unwrap()
+        };
+        let engrave = |hymn: &Hymn, lyrics| {
+            Lily::engrave(
+                hymn,
+                &EngraveOptions {
+                    lyrics,
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+            .into_string()
+        };
+        let short = pair(text.clone());
+        text.stanzas = [&text.stanzas[..], &vec![text.stanzas[0].clone(); 38][..]].concat();
+        let long = pair(text);
+
+        let src = engrave(&long, LyricPlacement::OnePage);
+        assert_eq!(src.matches("\\lyricsto").count(), 1, "{src}");
+        assert!(src.contains("verseA = \\lyricmode { \\set stanza = \"1.\" A --"));
+        let (_, after) = src
+            .split_once("\n}\n\n\\markup")
+            .expect("text after the score");
+        assert_eq!(after.matches("\\line { \\bold ").count(), 39, "{after}");
+        assert_eq!(after.matches("\n  \\column {").count(), 2, "{after}");
+        assert!(after.contains(
+            "\\line { \\bold \"2.\" \\column {\n      \"Se\\\"condmazing grace how sweet the sound\"\n"
+        ), "{after}");
+        assert!(!after.contains("Chorus"), "{after}");
+
+        // Two verses fit, and a caller's own choice wins over the page.
+        assert!(!engrave(&short, LyricPlacement::OnePage).contains("\\markup"));
+        assert!(engrave(&short, LyricPlacement::VersesAfter).contains("\\bold \"2.\""));
+        assert!(!engrave(&long, LyricPlacement::Interlinear).contains("\\markup"));
     }
 
     #[test]
@@ -593,6 +707,8 @@ mod tests {
         .unwrap()
         .into_string();
         assert!(!src.contains("\\lyricmode"));
+        // No chorus: no double bar, no label.
+        assert!(!src.contains("\\bar \"||\"") && !src.contains("\\sectionLabel"));
         assert!(src.contains("\\new ChoirStaff <<"));
     }
 }

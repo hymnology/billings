@@ -1,5 +1,6 @@
 \version "2.24.0"
 #(set-default-paper-size "a4")
+#(set-global-staff-size 16)
 
 \header {
   title = "Alleluia"
@@ -11,6 +12,8 @@
 global = {
   \key c \major
   \time 4/4
+  \set Score.forbidBreakBetweenBarLines = ##f
+  \override Score.NonMusicalPaperColumn.line-break-permission = ##f
 }
 
 soprano = {
@@ -28,5 +31,5 @@ verseA = \lyricmode { Al -- le -- lu -- ia __ _ }
     >>
     \new Lyrics \with { ignoreMelismata = ##t } \lyricsto "soprano" \verseA
   >>
-  \layout { }
+  \layout { indent = 0 }
 }

@@ -5,6 +5,29 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — the chorus is marked
+
+- A thin double bar ends the verse and the label "Chorus" opens the chorus, in
+  every hymn whose tune carries a refrain (carols I, III, VI and VII). Verses
+  printed after the music end with the cue "Chorus".
+
+### Changed — a hymn fits one page
+
+- Notes and words are smaller: the staff is 16 points high, not 20. Set it
+  with `EngraveOptions::staff_size` or `BookOptions::staff_size`.
+- No hymn indents its first line.
+- A printed line holds whole phrases and comes as near to four bars as they
+  allow (eight in short bars such as 2/4). This replaces the upbeat-only rule
+  below. LilyPond breaks the lines only when a phrase is too long for this.
+- Every verse prints under the notes when that fits one page. If not, the
+  first verse does, and the others follow the music as numbered text, as in
+  the 1871 book. Of the twelve corpus hymns, only III (A Virgin unspotted) and
+  VI (The First Nowell) need this.
+- **Breaking:** `LyricPlacement` gains `OnePage` (the new default) and
+  `VersesAfter`. `EngraveOptions` and `BookOptions` gain `staff_size`.
+- New test `one_page` in hymn-render checks the page count of every corpus
+  hymn with LilyPond. Golden `.ly` files updated.
+
 ### Added — two syllables may share one note
 
 - In a pairing's `splits:`, a count of `0` sings a syllable on the same note

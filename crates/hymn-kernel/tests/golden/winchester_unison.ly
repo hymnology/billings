@@ -1,5 +1,6 @@
 \version "2.24.0"
 #(set-default-paper-size "a4")
+#(set-global-staff-size 16)
 
 \header {
   title = "While shepherds watched their flocks by night"
@@ -11,11 +12,13 @@
 global = {
   \key g \major
   \time 4/4
+  \set Score.forbidBreakBetweenBarLines = ##f
+  \override Score.NonMusicalPaperColumn.line-break-permission = ##f
 }
 
 soprano = {
     d'4 d'4 g'4 g'4 a'4 b'4 a'4 g'2
-    b'4 a'4 g'4 e'4 d'4 d'2
+    b'4 a'4 g'4 e'4 d'4 d'2 \break
     d'4 g'4 g'4 a'4 b'4 c''4 b'4 a'2
     g'4 a'4 b'4 a'4 g'4 g'2
     \bar "|."
@@ -31,5 +34,5 @@ verseA = \lyricmode { While shep -- herds watched their flocks by night All seat
     >>
     \new Lyrics \with { ignoreMelismata = ##t } \lyricsto "soprano" \verseA
   >>
-  \layout { }
+  \layout { indent = 0 }
 }
