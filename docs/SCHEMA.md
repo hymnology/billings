@@ -53,6 +53,10 @@ A line is written as **one string**: spaces separate words, `-` marks
 syllable breaks *within* a word (the unit tune alignment consumes). `stanzas`
 is a list of stanzas, each a list of line-strings.
 
+Write punctuation as printed, joined to its word (`lof-ty,`). Use curly double
+quotes (`“`, `”`). A line that contains `: ` or ends in `:` needs YAML quotes
+around it.
+
 ```yaml
 id: amazing-grace
 incipit: Amazing grace how sweet the sound

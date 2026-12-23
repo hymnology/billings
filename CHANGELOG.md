@@ -5,6 +5,14 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Fixed — the ten carols have their punctuation
+
+- Carols I–X now carry the commas, periods, quotation marks and other marks of
+  the 1871 book, checked against the scan. No word changed. The first lines
+  (`incipit`) have them too.
+- Where the print is worn, the mark that fits the sentence is used: a comma
+  after "blessing" (IV, stanza 5) and after "my good page" (X, stanza 4).
+
 ### Added — the chorus is marked
 
 - A thin double bar ends the verse and the label "Chorus" opens the chorus, in
