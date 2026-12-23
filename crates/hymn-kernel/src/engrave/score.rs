@@ -42,20 +42,40 @@ impl Lily {
         tokens.join(" ")
     }
 
-    fn render_melody(m: &Melody) -> String {
+    /// Render a voice, one phrase per source line. With `phrase_breaks`, the
+    /// printed line may end after each phrase (see
+    /// [`Lily::global_definition`]).
+    fn render_melody(m: &Melody, phrase_breaks: bool) -> String {
+        let join = if phrase_breaks {
+            " \\allowBreak\n    "
+        } else {
+            "\n    "
+        };
         m.phrases
             .iter()
             .map(Self::render_phrase)
             .collect::<Vec<_>>()
-            .join("\n    ")
+            .join(join)
     }
 
     /// The `global = { … }` definition every staff opens with: key, time and,
     /// when the setting starts before beat one, the pickup as `\partial`.
+    ///
+    /// A setting with a pickup has phrases that end inside a bar. There a
+    /// printed line may end only where a phrase ends, even mid-bar, so the next
+    /// line opens with its own upbeat, as hymnals print it. LilyPond still
+    /// picks how many phrases go on a line. A setting without a pickup breaks
+    /// at bar lines, LilyPond's default.
+    ///
     /// `suffix` namespaces the name as in [`Lily::voice_definitions`].
     pub(crate) fn global_definition(arr: &Arrangement, suffix: &str) -> String {
         let partial = arr.pickup.map_or_else(String::new, |p| {
-            format!("  \\partial {}\n", Self::duration(&p))
+            format!(
+                "  \\partial {}\n\
+                 \x20 \\set Score.forbidBreakBetweenBarLines = ##f\n\
+                 \x20 \\override Score.NonMusicalPaperColumn.line-break-permission = ##f\n",
+                Self::duration(&p)
+            )
         });
         format!(
             "global{suffix} = {{\n  \\key {}\n  \\time {}/{}\n{partial}}}\n\n",
@@ -71,12 +91,15 @@ impl Lily {
     /// (empty for a standalone hymn).
     pub(crate) fn voice_definitions(arr: &Arrangement, suffix: &str) -> String {
         let mut out = String::new();
+        // Line breaks belong to the whole score, so one voice carries them.
+        let mut phrase_breaks = arr.pickup.is_some();
         for (voice, name) in VOICES {
             if let Some(m) = arr.part(voice) {
                 out.push_str(&format!(
                     "{name}{suffix} = {{\n    {}\n    \\bar \"|.\"\n}}\n\n",
-                    Self::render_melody(m)
+                    Self::render_melody(m, phrase_breaks)
                 ));
+                phrase_breaks = false;
             }
         }
         out
@@ -185,7 +208,13 @@ impl Lily {
             s.push_str(&lyric_lines);
         }
 
-        s.push_str("  >>\n  \\layout { }\n");
+        // Phrase-by-phrase lines need the full width from the first one on.
+        let layout = if arr.pickup.is_some() {
+            "indent = 0 "
+        } else {
+            ""
+        };
+        s.push_str(&format!("  >>\n  \\layout {{ {layout}}}\n"));
         if let Some(tempo) = midi {
             s.push_str(&format!("  \\midi {{ \\tempo 4 = {tempo} }}\n"));
         }
@@ -235,8 +264,41 @@ mod tests {
         };
         assert_eq!(
             Lily::global_definition(&arr, "a"),
-            "globala = {\n  \\key g \\major\n  \\time 4/4\n  \\partial 4\n}\n\n"
+            "globala = {\n  \\key g \\major\n  \\time 4/4\n  \\partial 4\n\
+             \x20 \\set Score.forbidBreakBetweenBarLines = ##f\n\
+             \x20 \\override Score.NonMusicalPaperColumn.line-break-permission = ##f\n}\n\n"
         );
+    }
+
+    #[test]
+    fn engrave_score_lily_voice_definitions_with_pickup_allow_breaks_only_between_phrases() {
+        let arr = Arrangement {
+            pickup: Some(Dur::quarter()),
+            ..Arrangement::azmon_satb()
+        };
+        let s = Lily::voice_definitions(&arr, "");
+        // Four phrases have three joins. The first voice alone carries them.
+        assert_eq!(s.matches(" \\allowBreak\n    ").count(), 3, "{s}");
+        assert!(!s.contains("\\allowBreak\n    \\bar"), "{s}");
+        let alto = s.split("alto = ").nth(1).unwrap();
+        assert!(!alto.contains("\\allowBreak"), "{alto}");
+    }
+
+    #[test]
+    fn engrave_score_lily_score_block_with_pickup_has_no_first_line_indent() {
+        let arr = Arrangement {
+            pickup: Some(Dur::quarter()),
+            ..Arrangement::azmon_satb()
+        };
+        assert!(Fixture::score(&arr).contains("\n  \\layout { indent = 0 }\n"));
+        let plain = Fixture::score(&Arrangement::azmon_satb());
+        assert!(plain.contains("\n  \\layout { }\n"), "{plain}");
+    }
+
+    #[test]
+    fn engrave_score_lily_voice_definitions_without_pickup_leave_breaks_to_lilypond() {
+        let s = Lily::voice_definitions(&Arrangement::azmon_satb(), "");
+        assert!(!s.contains("\\allowBreak"), "{s}");
     }
 
     #[test]
