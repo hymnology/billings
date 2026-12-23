@@ -148,10 +148,13 @@ voices:
       dur: '8'
     - pitch: C4
       dur: '4'
+      slur: start
     - pitch: F4
       dur: '8'
+      slur: continue
     - pitch: E4
       dur: '4'
+      slur: continue
   - - pitch: F4
       dur: '8'
     - pitch: D4
@@ -166,10 +169,13 @@ voices:
       dur: '8'
     - pitch: C4
       dur: '4'
+      slur: start
     - pitch: F4
       dur: '8'
+      slur: continue
     - pitch: E4
       dur: '4'
+      slur: continue
     - rest: '8'
   - - pitch: F4
       dur: '4'
@@ -245,8 +251,10 @@ voices:
       dur: '8'
     - pitch: D4
       dur: '4.'
+      slur: start
     - pitch: E4
       dur: '4.'
+      slur: continue
   - - pitch: F4
       dur: '4'
     - pitch: F4
@@ -271,10 +279,13 @@ voices:
       dur: '8'
     - pitch: A3
       dur: '4'
+      slur: start
     - pitch: Bb3
       dur: '8'
+      slur: continue
     - pitch: G3
       dur: '4'
+      slur: continue
   - - pitch: A3
       dur: '8'
     - pitch: Bb3
@@ -287,10 +298,13 @@ voices:
       dur: '8'
     - pitch: A3
       dur: '4'
+      slur: start
     - pitch: Bb3
       dur: '8'
+      slur: continue
     - pitch: G3
       dur: '4'
+      slur: continue
     - rest: '8'
   - - pitch: C4
       dur: '4'
@@ -368,10 +382,13 @@ voices:
       dur: '8'
     - pitch: A3
       dur: '4'
+      slur: start
     - pitch: Bb3
       dur: '8'
+      slur: continue
     - pitch: G3
       dur: '4.'
+      slur: continue
   - - pitch: F3
       dur: '4'
     - pitch: A3
@@ -396,6 +413,7 @@ voices:
       dur: '8'
     - pitch: F3
       dur: '4.'
+      tie: true
     - pitch: F3
       dur: '4'
   - - pitch: F3
@@ -410,8 +428,10 @@ voices:
       dur: '8'
     - pitch: F3
       dur: '4.'
+      slur: start
     - pitch: C3
       dur: '4'
+      slur: continue
     - rest: '8'
   - - pitch: A2
       dur: '4'
@@ -487,8 +507,10 @@ voices:
       dur: '8'
     - pitch: D3
       dur: '4.'
+      slur: start
     - pitch: C3
       dur: '4.'
+      slur: continue
   - - pitch: F3
       dur: '4'
     - pitch: D3

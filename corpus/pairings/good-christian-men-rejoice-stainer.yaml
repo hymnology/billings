@@ -2,5 +2,4 @@ id: good-christian-men-rejoice-stainer
 text: good-christian-men-rejoice
 tune: in-dulci-jubilo
 arrangement: in-dulci-jubilo-stainer
-policy: !force
-  reason: Irregular carol whose line lengths follow the tune (6.6.7.2.7.7.8.5.5); stanzas 2 and 3 print the closing line once, though stanza 1 and the tune give it twice.
+policy: strict

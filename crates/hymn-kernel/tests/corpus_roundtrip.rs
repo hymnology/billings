@@ -8,7 +8,8 @@
 #![cfg(feature = "codec-yaml")]
 
 use hymn_kernel::codec::Yaml;
-use hymn_kernel::hymn::Hymn;
+use hymn_kernel::hymn::{Hymn, PairingPolicy};
+use hymn_kernel::text::meter::Meter;
 use hymn_kernel::tune::Voice;
 use hymn_kernel::tune::duration::Dur;
 use hymn_kernel::tune::melody::Event;
@@ -59,7 +60,7 @@ fn seed_arrangements_round_trip() {
 struct UpbeatTunes;
 
 impl UpbeatTunes {
-    const ALL: [(&str, u32); 7] = [
+    const ALL: [(&str, u32); 9] = [
         (AZMON_SATB, 16),
         (WINCHESTER_SATB, 8),
         (WINCHESTER_UNISON, 8),
@@ -87,12 +88,44 @@ impl UpbeatTunes {
             ),
             4,
         ),
+        (
+            include_str!(
+                "../../../corpus/arrangements/come-tune-your-heart/come-tune-your-heart-ouseley.yaml"
+            ),
+            16,
+        ),
+        (
+            include_str!(
+                "../../../corpus/arrangements/the-manger-throne/the-manger-throne-stainer.yaml"
+            ),
+            8,
+        ),
     ];
 
     /// A duration counted in 32nd notes.
     fn ticks(d: Dur) -> u32 {
         assert_eq!(32 % d.den(), 0, "{d:?} is finer than a 32nd note");
         d.num() * 32 / d.den()
+    }
+}
+
+/// Checks a setting's notes against its bar lines.
+struct BarLines;
+
+impl BarLines {
+    /// Panics when a note of the arrangement in `yaml` crosses a bar line.
+    fn assert_clear(yaml: &str) {
+        let arr = Yaml::arrangement_from_str(yaml).expect("parses");
+        let bar = UpbeatTunes::ticks(arr.time.bar().unwrap());
+        for (voice, melody) in arr.voices.iter() {
+            // Where the next event starts inside its bar.
+            let mut at = arr.pickup.map_or(0, |p| bar - UpbeatTunes::ticks(p));
+            for (i, ev) in melody.phrases.iter().flat_map(|p| &p.events).enumerate() {
+                at += UpbeatTunes::ticks(ev.dur());
+                assert!(at <= bar, "{} {voice} event {i} crosses a bar line", arr.id);
+                at %= bar;
+            }
+        }
     }
 }
 
@@ -182,17 +215,7 @@ fn upbeat_tunes_declare_the_pickup_the_book_prints() {
 #[test]
 fn upbeat_tunes_hold_no_note_across_a_bar_line() {
     for (yaml, _) in UpbeatTunes::ALL {
-        let arr = Yaml::arrangement_from_str(yaml).expect("parses");
-        let bar = UpbeatTunes::ticks(arr.time.bar().unwrap());
-        for (voice, melody) in arr.voices.iter() {
-            // Where the next event starts inside its bar.
-            let mut at = arr.pickup.map_or(0, |p| bar - UpbeatTunes::ticks(p));
-            for (i, ev) in melody.phrases.iter().flat_map(|p| &p.events).enumerate() {
-                at += UpbeatTunes::ticks(ev.dur());
-                assert!(at <= bar, "{} {voice} event {i} crosses a bar line", arr.id);
-                at %= bar;
-            }
-        }
+        BarLines::assert_clear(yaml);
     }
 }
 
@@ -219,4 +242,111 @@ fn pairing_record_realizes_into_a_valid_hymn() {
     )
     .expect("pairs");
     assert_eq!(hymn.validate(), vec![]);
+}
+
+/// The carols from the 1871 book whose later stanzas fit the tune only with
+/// help: a note split, a word sung short, or a closing phrase sung twice.
+struct SplitCarols;
+
+impl SplitCarols {
+    /// Text, tune, arrangement and pairing file of each carol.
+    const ALL: [[&str; 4]; 7] = [
+        [
+            include_str!("../../../corpus/texts/come-ye-lofty.yaml"),
+            include_str!("../../../corpus/tunes/come-ye-lofty.yaml"),
+            include_str!("../../../corpus/arrangements/come-ye-lofty/come-ye-lofty-elvey.yaml"),
+            include_str!("../../../corpus/pairings/come-ye-lofty-elvey.yaml"),
+        ],
+        [
+            include_str!("../../../corpus/texts/a-virgin-unspotted.yaml"),
+            include_str!("../../../corpus/tunes/a-virgin-unspotted.yaml"),
+            include_str!(
+                "../../../corpus/arrangements/a-virgin-unspotted/a-virgin-unspotted-stainer.yaml"
+            ),
+            include_str!("../../../corpus/pairings/a-virgin-unspotted-stainer.yaml"),
+        ],
+        [
+            include_str!("../../../corpus/texts/sleep-holy-babe.yaml"),
+            include_str!("../../../corpus/tunes/sleep-holy-babe.yaml"),
+            include_str!("../../../corpus/arrangements/sleep-holy-babe/sleep-holy-babe-dykes.yaml"),
+            include_str!("../../../corpus/pairings/sleep-holy-babe-dykes.yaml"),
+        ],
+        [
+            include_str!("../../../corpus/texts/come-tune-your-heart.yaml"),
+            include_str!("../../../corpus/tunes/come-tune-your-heart.yaml"),
+            include_str!(
+                "../../../corpus/arrangements/come-tune-your-heart/come-tune-your-heart-ouseley.yaml"
+            ),
+            include_str!("../../../corpus/pairings/come-tune-your-heart-ouseley.yaml"),
+        ],
+        [
+            include_str!("../../../corpus/texts/the-first-nowell.yaml"),
+            include_str!("../../../corpus/tunes/the-first-nowell.yaml"),
+            include_str!(
+                "../../../corpus/arrangements/the-first-nowell/the-first-nowell-stainer.yaml"
+            ),
+            include_str!("../../../corpus/pairings/the-first-nowell-stainer.yaml"),
+        ],
+        [
+            include_str!("../../../corpus/texts/good-christian-men-rejoice.yaml"),
+            include_str!("../../../corpus/tunes/in-dulci-jubilo.yaml"),
+            include_str!(
+                "../../../corpus/arrangements/in-dulci-jubilo/in-dulci-jubilo-stainer.yaml"
+            ),
+            include_str!("../../../corpus/pairings/good-christian-men-rejoice-stainer.yaml"),
+        ],
+        [
+            include_str!("../../../corpus/texts/like-silver-lamps-in-a-distant-shrine.yaml"),
+            include_str!("../../../corpus/tunes/the-manger-throne.yaml"),
+            include_str!(
+                "../../../corpus/arrangements/the-manger-throne/the-manger-throne-stainer.yaml"
+            ),
+            include_str!("../../../corpus/pairings/the-manger-throne-stainer.yaml"),
+        ],
+    ];
+}
+
+#[test]
+fn split_carols_sing_words_under_every_stanza() {
+    for [text, tune, arrangement, pairing] in SplitCarols::ALL {
+        let record = Yaml::pairing_from_str(pairing).expect("parses");
+        let slug = record.id.clone();
+        // An irregular meter always needs `Force`; every other carol is strict.
+        let text = Yaml::text_from_str(text).expect("parses");
+        assert_eq!(
+            record.policy == PairingPolicy::Strict,
+            text.meter != Meter::Irregular,
+            "{slug}"
+        );
+        let hymn = Hymn::pair_with_splits(
+            record.id,
+            text,
+            Yaml::tune_from_str(tune).expect("parses"),
+            Yaml::arrangement_from_str(arrangement).expect("parses"),
+            record.policy,
+            record.splits,
+        )
+        .unwrap_or_else(|e| panic!("{slug}: {e}"));
+        assert_eq!(
+            hymn.alignment().stanzas.len(),
+            hymn.text().stanzas.len(),
+            "{slug}"
+        );
+    }
+}
+
+#[test]
+fn split_carols_hold_no_note_across_a_bar_line() {
+    for [_, _, arrangement, _] in SplitCarols::ALL {
+        BarLines::assert_clear(arrangement);
+    }
+}
+
+#[test]
+fn split_carols_sing_their_tune_in_the_soprano() {
+    for [_, tune, arrangement, _] in SplitCarols::ALL {
+        let arr = Yaml::arrangement_from_str(arrangement).expect("parses");
+        let tune = Yaml::tune_from_str(tune).expect("parses");
+        assert_eq!(arr.part(Voice::Soprano), Some(&tune.melody), "{}", arr.id);
+    }
 }

@@ -1,7 +1,7 @@
 id: sleep-holy-babe
 name: SLEEP HOLY BABE
 melody:
-- - pitch: D4
+- - pitch: Eb4
     dur: '1'
   - pitch: Eb4
     dur: '2.'
@@ -24,7 +24,7 @@ melody:
   - pitch: Ab4
     dur: '4'
   - pitch: G4
-    dur: '1'
+    dur: '1.'
 - - pitch: G4
     dur: '2'
   - pitch: G4

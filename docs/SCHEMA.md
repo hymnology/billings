@@ -217,12 +217,21 @@ splits:
   notes: [1, 1, 1, 1, 1, 2, 1]   # "In Beth-le-hem in Jew-ry": "Jew" on 2 notes
 ```
 
-Rules: one count per syllable; each count is at least 1; the counts add up to
-the phrase's notes (rests excluded). A split can join two slur groups under
-one syllable, or break a slur so two syllables share it. It cannot add a note.
+Rules: one count per syllable; the counts add up to the phrase's notes (rests
+excluded). A split can join two slur groups under one syllable, or break a slur
+so two syllables share it. It cannot add a note.
+
+A count of `0` puts a syllable on the same note as the syllable before it, which
+must be sung on exactly one note. The page prints the two together: with
+`notes: [1, 1, 1, 0, 1, 0, 1, 1]`, "They gleamed on this won-der-ful night"
+prints "on this" and "wonder" under one note each.
+
 A bad split is an alignment failure (an error under `strict`). The canonical
 form writes `notes` as a block list. The `render_pairing` example prints
 every line that needs a split, with its note count.
+
+When singers shorten a word, write it with fewer breaks instead: `risen` on one
+note, `rev-erent` on two. The printed spelling does not change.
 
 ---
 

@@ -2,6 +2,7 @@ id: the-manger-throne-stainer
 tune: the-manger-throne
 key: D major
 time: 4/4
+pickup: '4'
 voices:
   soprano:
   - - pitch: D5
@@ -385,9 +386,9 @@ voices:
       dur: '4'
     - pitch: A3
       dur: '4'
-  - - pitch: G3
+  - - pitch: G#3
       dur: '8'
-    - pitch: G3
+    - pitch: G#3
       dur: '8'
     - pitch: A3
       dur: '4'

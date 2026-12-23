@@ -5,7 +5,9 @@
 //! several notes is followed by a blank `_` for each further note, so a melisma
 //! a split makes (with no slur in the music) aligns as surely as a slurred
 //! one. Continuation syllables are joined by `--`; a word-final melisma gets
-//! an extender `__`. One `\lyricmode` variable per selected stanza.
+//! an extender `__`. Syllables that share one note (an empty span) join the
+//! syllable before them in a single token. One `\lyricmode` variable per
+//! selected stanza.
 //! A refrain the tune carries is sung once, after the first selected stanza,
 //! as most hymnals print it.
 
@@ -55,15 +57,24 @@ impl Lily {
     /// syllable on its first note, then a blank `_` for each further note of
     /// its span. A `--` follows a syllable whose word goes on; otherwise an
     /// extender `__` follows a syllable sung on several notes, so the lyric
-    /// visibly spans them.
+    /// visibly spans them. A syllable with an empty span shares the note before
+    /// it, so it joins that token: after a space if it starts a word.
     fn push_syllables(line: &mut String, sung: &[(&Syllable, Range<u16>)]) {
-        for (i, (syllable, notes)) in sung.iter().enumerate() {
+        let mut rest = sung.iter().peekable();
+        while let Some((syllable, notes)) = rest.next() {
             if !line.is_empty() {
                 line.push(' ');
             }
-            line.push_str(&Self::lyric_syllable(&syllable.text));
+            let mut token = syllable.text.clone();
+            while let Some((shared, _)) = rest.next_if(|(_, span)| span.is_empty()) {
+                if shared.starts_word {
+                    token.push(' ');
+                }
+                token.push_str(&shared.text);
+            }
+            line.push_str(&Self::lyric_syllable(&token));
             let extra = notes.end.saturating_sub(notes.start).saturating_sub(1);
-            if sung.get(i + 1).is_some_and(|(next, _)| !next.starts_word) {
+            if rest.peek().is_some_and(|(next, _)| !next.starts_word) {
                 line.push_str(" --");
             } else if extra > 0 {
                 line.push_str(" __");
@@ -173,6 +184,32 @@ mod tests {
         // Word-internal melisma: hyphen, then a blank for the second note.
         // Word-final melisma: extender, then a blank per further note.
         assert_eq!(line, "Jew -- _ ry joy __ _ _");
+    }
+
+    #[test]
+    fn engrave_lyrics_lily_push_syllables_joins_syllables_that_share_a_note() {
+        let on = Syllable::word("on");
+        let this = Syllable::word("this");
+        let won = Syllable::word("won");
+        let der = Syllable {
+            text: "der".to_owned(),
+            starts_word: false,
+        };
+        let ful = Syllable {
+            text: "ful".to_owned(),
+            starts_word: false,
+        };
+        let sung = [
+            (&on, 0..1),
+            (&this, 1..1),
+            (&won, 1..2),
+            (&der, 2..2),
+            (&ful, 2..3),
+        ];
+        let mut line = String::new();
+        Lily::push_syllables(&mut line, &sung);
+        // One token per note: two words keep their space, one word closes up.
+        assert_eq!(line, "\"on this\" wonder -- ful");
     }
 
     #[test]

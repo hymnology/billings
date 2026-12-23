@@ -2,6 +2,7 @@ id: come-tune-your-heart-ouseley
 tune: come-tune-your-heart
 key: Eb major
 time: 2/2
+pickup: '2'
 voices:
   soprano:
   - - pitch: Eb4

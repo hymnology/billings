@@ -5,6 +5,48 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — two syllables may share one note
+
+- In a pairing's `splits:`, a count of `0` sings a syllable on the same note
+  as the one before it. The page prints the two together ("on this",
+  "wonder") under that note.
+- Kernel: such a syllable has an empty `SyllableSpan::notes`.
+- **Breaking:** `AlignError` gains `SplitShareUnanchored`, for a `0` that does
+  not follow a syllable sung on exactly one note.
+
+### Fixed — lower voices of six carols match the 1871 book
+
+- I (God rest you merry): the tenor sings D–C on "stray", not a low D.
+- III (A Virgin unspotted): the tenor holds one C on "Should".
+- IV (Come, ye lofty): from "arms reposing" on, the lower voices move in even
+  quarter notes under the dotted tune (14 places).
+- VII (Jesu, hail): the tenor is dotted on "narrow".
+- X (Good King Wenceslas): the tenor sings E on "moon", not A.
+- IV, VII and VIII (Good Christian men) have the slurs, and one tie, that the
+  book prints in the lower voices.
+
+### Fixed — all ten carols print their words
+
+- Carols II, V, VI and VIII now print words under every stanza. VI (The First
+  Nowell) and II (The Manger Throne) use splits and stay `!force`, because an
+  irregular meter always needs it. V and VIII pair strict.
+- V (Come, tune your heart) and VIII (Good Christian men): the book repeats
+  the closing words in stanza 1 only. The other stanzas now repeat theirs too.
+- II prints a second, nearly equal setting for stanzas 2 and 3. Those stanzas
+  now take the first setting.
+- II and V have the upbeat the book prints. II's bass has its two G sharps
+  before "Son of Mary".
+- VI: "north-west" is two syllables.
+
+### Fixed — three more carols print their words
+
+- Carols III (A Virgin unspotted), IV (Come, ye lofty) and IX (Sleep, Holy
+  Babe) now pair strict and print words under every stanza. III and IX use
+  note splits; "risen" (IV) and "reverent" (IX) are sung one syllable shorter.
+- Carol IX did not match the 1871 book: "breast" was a half note short in
+  every voice, which pushed all later notes across the bar lines, and seven
+  notes had the wrong pitch. All are corrected against the scan.
+
 ### Fixed — AZMON is now the real tune
 
 - `corpus/tunes/azmon.yaml` and its SATB setting held made-up practice notes.

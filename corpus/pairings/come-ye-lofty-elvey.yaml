@@ -2,5 +2,4 @@ id: come-ye-lofty-elvey
 text: come-ye-lofty
 tune: come-ye-lofty
 arrangement: come-ye-lofty-elvey
-policy: !force
-  reason: Stanza 4 line 4 (For you all has risen the star) has 8 syllables where the tune phrase carries 7; sung by custom with two syllables on one note, which the text format cannot mark. Every other line pairs strictly.
+policy: strict

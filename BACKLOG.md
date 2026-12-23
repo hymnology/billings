@@ -16,23 +16,19 @@ review of ten drafted carols, and (c) a few deferred phases. There are no source
 ## In progress — EPIC-07 Phase 1a (the golden set)
 
 - [ ] **Review carols I–X against the 1871 scan.** Drafted 2026-12-20,
-  awaiting Christoph's review. ([EPIC-07:191](docs/EPIC-07_Hymnal_Ingestion.md))
-- [ ] 🤖 **Seven of the ten carols print no words.** They use `policy: !force`,
-  and one line that does not fit makes `Hymn::pair` store an empty alignment
-  for every verse (`crates/hymn-kernel/src/hymn/mod.rs:331`). Suggested: add
-  `splits:` and pair strict, as carol I does. Lines that need a split, from
-  `render_pairing`:
-
-  | Pairing | Lines | Note |
-  |---|---|---|
-  | `come-ye-lofty-elvey` | 1 | |
-  | `a-virgin-unspotted-stainer` | 2 | |
-  | `sleep-holy-babe-dykes` | 3 | |
-  | `come-tune-your-heart-ouseley` | 8 | |
-  | `the-manger-throne-stainer` | 11 | |
-  | `the-first-nowell-stainer` | 17 | |
-  | `good-christian-men-rejoice-stainer` | 0 | phrase count differs: stanzas 2 and 3 print the last line once |
-
+  awaiting Christoph's review. IX (Sleep, Holy Babe) was re-read note by note
+  on 2026-12-22: 7 wrong pitches and one wrong length per voice, now fixed.
+  II, V, VI and VIII were re-read on 2026-12-23: 2 wrong pitches and 2 missing
+  upbeats, now fixed. I, III, IV, VII and X were re-read the same day: wrong
+  notes or lengths in the lower voices of all five, now fixed. Every carol has
+  been checked against the scan; what is left is Christoph's own look.
+  ([EPIC-07:191](docs/EPIC-07_Hymnal_Ingestion.md))
+- [ ] 🤖 **The Manger Throne: second setting for stanzas 2 and 3.** The book
+  (p. 5) prints one, almost equal to the first. One pairing holds one
+  arrangement, so all stanzas take the first setting; "Ne-ver" in stanza 2 then
+  starts on the upbeat.
+- [ ] 🤖 **A printed hyphen shows twice.** "north-west" and "stable-floor" print
+  their own hyphen and a syllable hyphen.
 - [ ] **Kernel gap: no repeats and no last-verse-only endings.** Found while
   drafting the carols. ([EPIC-07:202](docs/EPIC-07_Hymnal_Ingestion.md))
 
@@ -113,6 +109,9 @@ None open. No open PRs.
 
 ## Recently completed
 
+- 2026-12-23: all ten carols print their words; two syllables may share a note.
+- 2026-12-22: Come ye lofty, A Virgin unspotted and Sleep, Holy Babe pair
+  strict and print every stanza's words.
 - 2026-12-22: While shepherds watched has all six stanzas and the real
   WINCHESTER OLD in four voices (`ba42a7c`).
 - 2026-12-22: hymns with an upbeat break lines between phrases (`71422e4`).

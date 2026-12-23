@@ -3,4 +3,247 @@ text: like-silver-lamps-in-a-distant-shrine
 tune: the-manger-throne
 arrangement: the-manger-throne-stainer
 policy: !force
-  reason: The book sets verses 1, 4, 5 to this music and verses 2, 3 to a different setting that is not transcribed; line lengths vary from verse to verse, so only verse 1 aligns note for note.
+  reason: The meter is irregular, so the line lengths cannot be checked. Every line fits the tune with the splits below. The book prints a second setting for stanzas 2 and 3, the same tune with a slightly different rhythm; here they take the first setting.
+splits:
+- stanza: 2
+  line: 1
+  notes:
+  - 1
+  - 1
+  - 1
+  - 1
+  - 0
+  - 2
+  - 1
+  - 1
+  - 1
+- stanza: 2
+  line: 2
+  notes:
+  - 1
+  - 1
+  - 1
+  - 0
+  - 1
+  - 0
+  - 1
+  - 1
+- stanza: 2
+  line: 3
+  notes:
+  - 1
+  - 1
+  - 0
+  - 2
+  - 1
+  - 1
+  - 2
+  - 1
+  - 1
+  - 1
+- stanza: 2
+  line: 4
+  notes:
+  - 1
+  - 1
+  - 1
+  - 1
+  - 2
+  - 1
+  - 0
+  - 1
+  - 1
+  - 1
+- stanza: 2
+  line: 5
+  notes:
+  - 1
+  - 1
+  - 1
+  - 0
+  - 2
+  - 1
+  - 1
+  - 1
+  - 1
+- stanza: 2
+  line: 6
+  notes:
+  - 1
+  - 2
+  - 1
+  - 0
+  - 1
+  - 0
+  - 1
+  - 1
+- stanza: 3
+  line: 1
+  notes:
+  - 1
+  - 1
+  - 1
+  - 1
+  - 0
+  - 2
+  - 1
+  - 0
+  - 1
+  - 1
+- stanza: 3
+  line: 2
+  notes:
+  - 1
+  - 1
+  - 1
+  - 0
+  - 1
+  - 0
+  - 1
+  - 1
+- stanza: 3
+  line: 3
+  notes:
+  - 1
+  - 1
+  - 2
+  - 2
+  - 1
+  - 1
+  - 1
+  - 1
+  - 0
+  - 1
+- stanza: 3
+  line: 4
+  notes:
+  - 2
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  - 0
+  - 1
+  - 1
+- stanza: 3
+  line: 6
+  notes:
+  - 1
+  - 0
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+- stanza: 4
+  line: 1
+  notes:
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  - 0
+  - 1
+  - 1
+- stanza: 4
+  line: 2
+  notes:
+  - 1
+  - 1
+  - 1
+  - 0
+  - 1
+  - 0
+  - 1
+  - 1
+- stanza: 4
+  line: 4
+  notes:
+  - 1
+  - 1
+  - 1
+  - 1
+  - 2
+  - 1
+  - 1
+  - 0
+  - 1
+  - 1
+- stanza: 4
+  line: 6
+  notes:
+  - 2
+  - 1
+  - 1
+  - 0
+  - 1
+  - 1
+  - 1
+- stanza: 5
+  line: 2
+  notes:
+  - 1
+  - 1
+  - 1
+  - 0
+  - 1
+  - 0
+  - 1
+  - 1
+- stanza: 5
+  line: 3
+  notes:
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  - 2
+  - 1
+  - 1
+  - 0
+  - 1
+- stanza: 5
+  line: 4
+  notes:
+  - 2
+  - 1
+  - 0
+  - 1
+  - 2
+  - 1
+  - 1
+  - 0
+  - 1
+  - 1
+- stanza: 5
+  line: 5
+  notes:
+  - 1
+  - 1
+  - 0
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+- stanza: 5
+  line: 6
+  notes:
+  - 1
+  - 0
+  - 2
+  - 1
+  - 0
+  - 1
+  - 1
+  - 1

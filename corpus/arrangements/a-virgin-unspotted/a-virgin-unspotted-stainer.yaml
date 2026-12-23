@@ -394,9 +394,7 @@ voices:
     - pitch: A3
       dur: '2'
   - - pitch: C4
-      dur: '8'
-    - pitch: Bb3
-      dur: '8'
+      dur: '4'
     - pitch: C4
       dur: '4'
     - pitch: Bb3

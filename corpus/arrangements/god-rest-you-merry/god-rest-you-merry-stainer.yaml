@@ -376,8 +376,12 @@ voices:
       dur: '4'
     - pitch: D4
       dur: '4'
-    - pitch: D3
-      dur: '2'
+    - pitch: D4
+      dur: '4'
+      slur: start
+    - pitch: C4
+      dur: '4'
+      slur: continue
   - - pitch: B3
       dur: '4'
       slur: start

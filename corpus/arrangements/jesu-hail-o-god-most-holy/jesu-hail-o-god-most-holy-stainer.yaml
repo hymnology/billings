@@ -254,16 +254,20 @@ voices:
       dur: '2'
     - pitch: Eb4
       dur: '4'
+      slur: start
     - pitch: D4
       dur: '4'
+      slur: continue
     - pitch: Eb4
       dur: '2'
   - - pitch: G4
       dur: '2'
     - pitch: Bb4
       dur: '4.'
+      slur: start
     - pitch: Ab4
       dur: '8'
+      slur: continue
     - pitch: G4
       dur: '2'
   tenor:
@@ -324,9 +328,9 @@ voices:
     - pitch: Eb4
       dur: '4'
     - pitch: D4
-      dur: '4'
+      dur: '4.'
     - pitch: C4
-      dur: '4'
+      dur: '8'
     - pitch: Bb3
       dur: '4'
     - pitch: Bb3
@@ -381,16 +385,20 @@ voices:
       dur: '2'
     - pitch: Bb3
       dur: '4'
+      slur: start
     - pitch: Ab3
       dur: '4'
+      slur: continue
     - pitch: G3
       dur: '2'
   - - pitch: Eb4
       dur: '2'
     - pitch: Eb4
       dur: '4'
+      slur: start
     - pitch: D4
       dur: '4'
+      slur: continue
     - pitch: Eb4
       dur: '2'
   bass:

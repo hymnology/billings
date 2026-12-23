@@ -200,6 +200,13 @@ the hymnal's own metadata system audits our recognition of it.
       them I (God rest you merry) pairs strict and renders every verse.
       Arrangement files now take `pickup:` (anacrusis); I, III, VI and VIII
       use it. Open kernel gaps found: no repeats or last-verse-only endings.
+      **Progress (2026-12-22):** III, IV and IX pair strict too. IX was
+      corrected against the scan.
+      **Progress (2026-12-23):** all ten print words under every stanza. V
+      and VIII pair strict; II and VI keep `!force` because their meter is
+      irregular. A split count of `0` lets two syllables share a note. All
+      ten have now been read against the scan note by note. I, III, IV, VII
+      and X had errors in the lower voices only; the tunes were right.
 
 ### Phase 2 — Pure mapper
 

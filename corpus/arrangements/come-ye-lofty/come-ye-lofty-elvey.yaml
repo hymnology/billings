@@ -159,8 +159,10 @@ voices:
       dur: '4'
     - pitch: D4
       dur: '4'
+      slur: start
     - pitch: C#4
       dur: '4'
+      slur: continue
   - - pitch: D4
       dur: '4.'
     - pitch: D4
@@ -208,9 +210,9 @@ voices:
     - pitch: F#4
       dur: '4'
   - - pitch: F#4
-      dur: '4.'
+      dur: '4'
     - pitch: E4
-      dur: '8'
+      dur: '4'
     - pitch: E4
       dur: '4'
     - pitch: F#4
@@ -222,25 +224,25 @@ voices:
     - pitch: E4
       dur: '2'
   - - pitch: D4
-      dur: '4.'
+      dur: '4'
     - pitch: E4
-      dur: '8'
+      dur: '4'
     - pitch: D4
       dur: '4'
     - pitch: D4
       dur: '4'
     - pitch: C4
-      dur: '4.'
+      dur: '4'
     - pitch: D4
-      dur: '8'
+      dur: '4'
     - pitch: D4
       dur: '4'
     - pitch: D4
       dur: '4'
   - - pitch: G4
-      dur: '4.'
+      dur: '4'
     - pitch: G4
-      dur: '8'
+      dur: '4'
     - pitch: E4
       dur: '4'
     - pitch: D4
@@ -321,17 +323,17 @@ voices:
     - pitch: D4
       dur: '4'
     - pitch: D4
-      dur: '4.'
+      dur: '4'
     - pitch: B3
-      dur: '8'
+      dur: '4'
     - pitch: B3
       dur: '4'
     - pitch: A#3
       dur: '4'
   - - pitch: B3
-      dur: '4.'
+      dur: '4'
     - pitch: B3
-      dur: '8'
+      dur: '4'
     - pitch: A3
       dur: '4'
     - pitch: D4
@@ -343,25 +345,25 @@ voices:
     - pitch: C#4
       dur: '2'
   - - pitch: B3
-      dur: '4.'
+      dur: '4'
     - pitch: A3
-      dur: '8'
+      dur: '4'
     - pitch: A3
       dur: '4'
     - pitch: A3
       dur: '4'
     - pitch: G3
-      dur: '4.'
+      dur: '4'
     - pitch: A3
-      dur: '8'
+      dur: '4'
     - pitch: G3
       dur: '4'
     - pitch: G3
       dur: '4'
   - - pitch: B3
-      dur: '4.'
+      dur: '4'
     - pitch: B3
-      dur: '8'
+      dur: '4'
     - pitch: A3
       dur: '4'
     - pitch: A3
@@ -444,17 +446,17 @@ voices:
     - pitch: D3
       dur: '4'
     - pitch: B2
-      dur: '4.'
+      dur: '4'
     - pitch: D3
-      dur: '8'
+      dur: '4'
     - pitch: F#3
       dur: '4'
     - pitch: F#3
       dur: '4'
   - - pitch: B3
-      dur: '4.'
+      dur: '4'
     - pitch: G#3
-      dur: '8'
+      dur: '4'
     - pitch: A3
       dur: '4'
     - pitch: D3
@@ -466,25 +468,25 @@ voices:
     - pitch: A2
       dur: '2'
   - - pitch: B2
-      dur: '4.'
+      dur: '4'
     - pitch: C#3
-      dur: '8'
+      dur: '4'
     - pitch: D3
       dur: '4'
     - pitch: D3
       dur: '4'
     - pitch: E3
-      dur: '4.'
+      dur: '4'
     - pitch: F#3
-      dur: '8'
+      dur: '4'
     - pitch: G3
       dur: '4'
     - pitch: G3
       dur: '4'
   - - pitch: E3
-      dur: '4.'
+      dur: '4'
     - pitch: G3
-      dur: '8'
+      dur: '4'
     - pitch: A3
       dur: '4'
     - pitch: F#3

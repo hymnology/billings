@@ -28,7 +28,8 @@ pub struct SyllableRef {
 pub struct SyllableSpan {
     /// Which syllable.
     pub syllable: SyllableRef,
-    /// The note indices (within the phrase, rests excluded) it occupies.
+    /// The note indices (within the phrase, rests excluded) it occupies. Empty
+    /// for a syllable that shares the note of the syllable before it.
     pub notes: Range<u16>,
 }
 
@@ -55,8 +56,12 @@ pub struct RefrainAlignment {
 /// two syllables, or two syllables share a slur that the first stanza sings
 /// as one melisma.
 ///
-/// The split must name one count per syllable, each count at least 1, and the
-/// counts must add up to the phrase's note count (rests excluded).
+/// A count of 0 puts a syllable on the same note as the syllable before it, for
+/// a line with more syllables than the phrase has notes. The syllable it shares
+/// with must be sung on exactly one note; several 0s in a row share that note.
+///
+/// The split must name one count per syllable, and the counts must add up to
+/// the phrase's note count (rests excluded).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct LineSplit {
     /// Zero-based stanza index.
@@ -126,8 +131,7 @@ pub enum AlignError {
         /// Counts the split gives.
         counts: usize,
     },
-    /// A [`LineSplit`]'s counts do not add up to the phrase's note count, or
-    /// one count is 0.
+    /// A [`LineSplit`]'s counts do not add up to the phrase's note count.
     SplitNoteCountMismatch {
         /// Zero-based line index within the stanza.
         line: usize,
@@ -135,6 +139,14 @@ pub enum AlignError {
         split: usize,
         /// Notes (rests excluded) the phrase has.
         notes: usize,
+    },
+    /// A [`LineSplit`] gives a syllable 0 notes, but the syllable it would
+    /// share with is missing or is sung on more than one note.
+    SplitShareUnanchored {
+        /// Zero-based line index within the stanza.
+        line: usize,
+        /// Zero-based index of the syllable with the 0.
+        syllable: usize,
     },
 }
 
@@ -178,7 +190,11 @@ impl core::fmt::Display for AlignError {
             ),
             AlignError::SplitNoteCountMismatch { line, split, notes } => write!(
                 f,
-                "the split for line {line} covers {split} notes (each at least 1) but its phrase has {notes}"
+                "the split for line {line} covers {split} notes but its phrase has {notes}"
+            ),
+            AlignError::SplitShareUnanchored { line, syllable } => write!(
+                f,
+                "the split for line {line} gives syllable {syllable} no note, but no syllable on a single note comes before it to share with"
             ),
         }
     }
@@ -242,12 +258,21 @@ impl Alignment {
         }
         let notes = Self::note_count(phrase);
         let total: usize = split.notes.iter().map(|&n| usize::from(n)).sum();
-        if total != notes || split.notes.contains(&0) {
+        if total != notes {
             return Err(AlignError::SplitNoteCountMismatch {
                 line,
                 split: total,
                 notes,
             });
+        }
+        // The note count of the syllable a 0 would share with.
+        let mut anchor: u16 = 0;
+        for (syllable, &n) in split.notes.iter().enumerate() {
+            if n > 0 {
+                anchor = n;
+            } else if anchor != 1 {
+                return Err(AlignError::SplitShareUnanchored { line, syllable });
+            }
         }
         let mut start: u16 = 0;
         Ok(split
@@ -627,7 +652,7 @@ mod tests {
 
     #[test]
     fn hymn_alignment_alignment_of_with_splits_rejects_wrong_note_total() {
-        const SPLITS: [[u16; 8]; 2] = [[1, 1, 1, 1, 1, 1, 1, 2], [2, 0, 1, 1, 1, 1, 1, 1]];
+        const SPLITS: [[u16; 8]; 2] = [[1, 1, 1, 1, 1, 1, 1, 2], [1, 1, 1, 0, 1, 1, 1, 1]];
         for notes in SPLITS {
             let split = LineSplit {
                 stanza: 0,
@@ -649,6 +674,53 @@ mod tests {
                     }
                 ))
             ));
+        }
+    }
+
+    #[test]
+    fn hymn_alignment_alignment_of_with_splits_lets_two_syllables_share_a_note() {
+        // A 9-syllable line on AZMON's 8-note phrase: the 4th syllable is sung
+        // on the 3rd syllable's note, so it has no note of its own.
+        let mut ag = HymnText::amazing_grace();
+        ag.stanzas[0].lines[0]
+            .syllables
+            .push(crate::text::Syllable::word("extra"));
+        let split = LineSplit {
+            stanza: 0,
+            line: 0,
+            notes: vec![1, 1, 1, 0, 1, 1, 1, 1, 1],
+        };
+        let alignment = Alignment::of_with_splits(&ag, &Tune::azmon().melody, &[split]).unwrap();
+        let line0: Vec<Range<u16>> = alignment.stanzas[0].phrases[0]
+            .iter()
+            .map(|span| span.notes.clone())
+            .collect();
+        assert_eq!(line0[2..5], [2..3, 3..3, 3..4]);
+        assert_eq!(line0[8], 7..8);
+    }
+
+    #[test]
+    fn hymn_alignment_alignment_of_with_splits_rejects_a_share_with_no_single_note() {
+        // A 0 needs a syllable on exactly one note before it to share with.
+        const SPLITS: [([u16; 8], usize); 3] = [
+            ([0, 2, 1, 1, 1, 1, 1, 1], 0),
+            ([2, 0, 1, 1, 1, 1, 1, 1], 1),
+            ([1, 1, 3, 0, 0, 1, 1, 1], 3),
+        ];
+        for (notes, syllable) in SPLITS {
+            let split = LineSplit {
+                stanza: 0,
+                line: 0,
+                notes: notes.to_vec(),
+            };
+            assert_eq!(
+                Alignment::of_with_splits(
+                    &HymnText::amazing_grace(),
+                    &Tune::azmon().melody,
+                    &[split]
+                ),
+                Err((0, AlignError::SplitShareUnanchored { line: 0, syllable }))
+            );
         }
     }
 
