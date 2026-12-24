@@ -45,7 +45,7 @@ Legend: ✅ done · ▶ unblocked, ready · ⏳ blocked on a prerequisite · �
 | 04 | [YAML Codec & Corpus Schema](docs/EPIC-04_YAML_Codec.md) | hymn-kernel (feature) | ✅ Done | — | — |
 | 05 | [LilyPond Transformation](docs/EPIC-05_LilyPond_Transformation.md) | hymn-kernel | ✅ Done | — | — |
 | 06 | [Render Adapter (PDF/SVG/MIDI)](docs/EPIC-06_Render_Adapter.md) | hymn-render | ✅ Done | — | — |
-| 07 | [Hymnal Ingestion (scan/OMR)](docs/EPIC-07_Hymnal_Ingestion.md) | hymn-ingest | ▶ In progress (0a, 0b, 2a, 3a, 3b, 3c, 4a, 5a, 5c, 5d, 5e done, 5b ALPHA; 1a drafted, in review — see above) | 6 | — (04 done) |
+| 07 | [Hymnal Ingestion (scan/OMR)](docs/EPIC-07_Hymnal_Ingestion.md) | hymn-ingest | ▶ In progress (0a, 0b, 2a, 3a, 3b, 3c, 4a, 5a, 5c, 5d, 5e, 5f done, 5b ALPHA; 1a drafted, in review — see above) | 6 | — (04 done) |
 | 08 | [Persistence & Search](docs/EPIC-08_Persistence.md) | hymn-store | ▶ Ready | 6 | — (04 done) |
 | 09 | [Hymnal Composition & Indices](docs/EPIC-09_Hymnal_Composition.md) | hymn-kernel | ✅ Done | — | — |
 | 10 | [WIT Boundary & WASM Component](docs/EPIC-10_WIT_Boundary.md) | hymn-component | ▶ Ready | 6 | — (09 done) |
@@ -124,6 +124,7 @@ None open. No open PRs.
 - Every hymn ends with a final bar line (`593c52f`).
 - Pickup (upbeat) in arrangements; four carols use it (`39b2f80`).
 - Per-line note splits; God rest you merry pairs strict (`bf5dfcb`).
+- 2026-12-24: EPIC-07 5f — `hymn-ingest run` reads verses that stand in two columns: 17 pages in the first book, the verses of 18 carols are better.
 - 2026-12-24: EPIC-07 3c — `hymn-ingest run` reads the index of the book: all 70 rows, 88% of the cells right, the rest corrected in `index.yaml`. Drafts now have first line, title, page and names.
 - 2026-12-24: EPIC-07 5e — drafts are cut into lines and syllables: 87% of the line ends in verse 1 and 75% in the music are right on Nos. I–X.
 - 2026-12-24: EPIC-07 5d — `hymn-ingest promote` moves a corrected draft into `corpus/`, or says what is still to do.

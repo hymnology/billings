@@ -69,8 +69,8 @@ impl Verses {
         let long_words: usize = block.iter().map(|l| Self::long_words(l)).sum();
         let tokens: usize = block.iter().map(|l| Self::tokens(l).count()).sum();
         if block.len() >= Self::SHORTEST && long_words * 100 >= tokens * 45 {
-            self.stanzas
-                .push(block.iter().map(|line| Self::clean(line)).collect());
+            let lines = block.iter().map(|line| Self::clean(line)).collect();
+            self.stanzas.push(Self::unbroken(lines));
         } else {
             let sung = |l: &&str| {
                 Self::words(l) >= 4 && Self::long_words(l) >= 2 && Self::is_mostly_words(l, 80)
@@ -89,6 +89,14 @@ impl Verses {
             return Kind::Start("");
         }
         let is_words = |l: &str| Self::long_words(l) >= 1 && Self::is_mostly_words(l, 70);
+        // `g` for 9 and `s` for 5.
+        if let Some((mark, rest)) = line.split_once(' ')
+            && ["g", "q", "s", "z"].contains(&mark)
+            && Self::first_letter(rest).is_some_and(char::is_uppercase)
+            && is_words(rest)
+        {
+            return Kind::Start(rest);
+        }
         if let Some((mark, rest)) = line.split_once(' ')
             && is_words(rest)
             && !mark.contains(char::is_alphabetic)
@@ -141,7 +149,7 @@ impl Verses {
     }
 
     /// How many words have three letters or more. English verse is full of them.
-    fn long_words(line: &str) -> usize {
+    pub(crate) fn long_words(line: &str) -> usize {
         Self::tokens(line)
             .filter(|t| Self::is_word(t) && t.chars().filter(|c| c.is_alphabetic()).count() >= 3)
             .count()
@@ -158,7 +166,7 @@ impl Verses {
         Self::tokens(line).filter(|t| Self::is_word(t)).count()
     }
 
-    fn is_mostly_words(line: &str, percent: usize) -> bool {
+    pub(crate) fn is_mostly_words(line: &str, percent: usize) -> bool {
         Self::words(line) * 100 >= Self::tokens(line).count() * percent
     }
 
@@ -180,6 +188,83 @@ impl Verses {
             out.push_str(word);
         }
         out
+    }
+
+    /// Put lines together that were too long for the page. The rest of such a line
+    /// stands below it and starts with a small letter, or at the end of the line
+    /// above or below, after a bracket.
+    ///
+    /// When many lines start with a small letter, they are not printed verse but
+    /// words from between the staves, and stay as they are.
+    fn unbroken(printed: Vec<String>) -> Vec<String> {
+        if printed.iter().filter(|l| Self::goes_on(l)).count() * 5 > printed.len() * 2 {
+            return printed;
+        }
+        let mut lines: Vec<(String, Option<String>)> = Vec::new();
+        for mut line in printed {
+            let mut rest = None;
+            if let Some(at) = Self::turned_end(&line) {
+                rest = Some(line[at + 1..].trim().to_owned());
+                line.truncate(line[..at].trim_end().len());
+            }
+            match lines.last_mut() {
+                Some((above, above_rest)) if Self::goes_on(&line) && Self::is_unfinished(above) => {
+                    Self::append(above, &line);
+                    *above_rest = rest.or(above_rest.take());
+                }
+                _ => lines.push((line, rest)),
+            }
+        }
+        for i in 0..lines.len() {
+            let Some(rest) = lines[i].1.take() else {
+                continue;
+            };
+            let is_unfinished = |i: &usize| {
+                let line = lines.get(*i);
+                line.is_some_and(|(line, _)| Self::is_unfinished(line))
+            };
+            let owner = i.checked_sub(1).filter(is_unfinished);
+            let owner = owner.or(Some(i + 1).filter(is_unfinished)).unwrap_or(i);
+            Self::append(&mut lines[owner].0, &rest);
+        }
+        lines.into_iter().map(|(line, _)| line).collect()
+    }
+
+    fn first_letter(text: &str) -> Option<char> {
+        text.chars().find(|c| c.is_alphabetic())
+    }
+
+    /// Whether a printed line is the rest of the one above. A verse line starts
+    /// with a capital; `unis. Bow the head` starts with a label.
+    fn goes_on(line: &str) -> bool {
+        let is_label = line.split_once(". ").is_some_and(|(label, rest)| {
+            !label.contains(' ') && Self::first_letter(rest).is_some_and(char::is_uppercase)
+        });
+        Self::first_letter(line).is_some_and(char::is_lowercase) && !is_label
+    }
+
+    /// A verse line that is whole ends with a sign, most of the time.
+    fn is_unfinished(line: &str) -> bool {
+        line.ends_with(|c: char| c == '-' || c.is_alphabetic())
+    }
+
+    /// Where the bracket stands that opens the end of another line. OCR reads
+    /// some brackets as an upright line.
+    fn turned_end(line: &str) -> Option<usize> {
+        let at = line.rfind(['[', '{', '|']).filter(|at| *at > 0)?;
+        line[at + 1..]
+            .starts_with(char::is_alphabetic)
+            .then_some(at)
+    }
+
+    /// Add the rest of a line, also in the middle of a word.
+    fn append(line: &mut String, rest: &str) {
+        if line.ends_with('-') {
+            line.pop();
+        } else {
+            line.push(' ');
+        }
+        line.push_str(rest);
     }
 
     /// When OCR lost a number, two verses come out as one. The verses of a hymn
@@ -381,6 +466,71 @@ mod tests {
             "{}",
             verses.under_notes
         );
+    }
+
+    #[test]
+    fn a_line_that_was_too_long_for_its_column_becomes_one_again() {
+        let page = "4.\nAngels with joy sing in the air,\nWhile prisoners in their chains re-\n\
+             joice\nFor as we wandered far, and the wind\non the door,\n( 131 )\n";
+        let verses = Verses::read(&["", page]);
+        assert_eq!(
+            verses.stanzas,
+            [[
+                "Angels with joy sing in the air,",
+                "While prisoners in their chains rejoice",
+                "For as we wandered far, and the wind on the door,",
+            ]]
+        );
+    }
+
+    #[test]
+    fn the_end_of_a_line_that_stands_in_the_next_one_goes_back() {
+        // With a bracket, below or above the line it belongs to.
+        let page = "2.\nThe fields were green as green could\n\
+             When from His glorious seat [be,\nOur blessed Father watered us.\n\
+             3.\nMother, yet a Virgin still: [est,\n\
+             Sad, with eyes bedimmed Thou weep-\nEyes, which Heaven fills.\n";
+        let verses = Verses::read(&["", page]);
+        assert_eq!(
+            verses.stanzas[0][0],
+            "The fields were green as green could be,"
+        );
+        assert_eq!(verses.stanzas[0][1], "When from His glorious seat");
+        assert_eq!(verses.stanzas[1][0], "Mother, yet a Virgin still:");
+        assert_eq!(
+            verses.stanzas[1][1],
+            "Sad, with eyes bedimmed Thou weepest,"
+        );
+    }
+
+    #[test]
+    fn a_small_letter_before_a_line_is_a_misread_number() {
+        let page = "8 Brighter than all jewels\nShines the modest eye;\nInfant purity.\n\
+             g Haste we then to welcome,\nWith a joyous lay,\nBorn for us to-day.\n( 37)\n";
+        let verses = Verses::read(&["", page]);
+        Fixture::is(&verses, &[("Brighter than all", 3), ("Haste we then", 3)]);
+    }
+
+    #[test]
+    fn small_letters_do_not_always_go_on_with_a_line() {
+        // A label, and words from between the staves.
+        let page = "6.\nSop. & Ten., Earth, before Thy Lord triumphant,\n\
+             unis. Bow the head and bend the knee,\nChrist, that over death and Satan\n\
+             Hath obtained the victory;\n~~ |\n\
+             way is fled, The newyear it is entered; Then\n\
+             gifts each friend Unto each other they do send;\n\
+             company In friendly manner all agree; For\n";
+        let verses = Verses::read(&["", page]);
+        assert_eq!(verses.stanzas[0].len(), 4);
+        assert_eq!(verses.stanzas[1].len(), 3);
+    }
+
+    #[test]
+    fn a_finished_line_does_not_go_on() {
+        let page = "3.\nBut we are neighbours’ children\nWhom you have seen before.\n\
+             j Love and joy, &c.\n";
+        let verses = Verses::read(&["", page]);
+        assert_eq!(verses.stanzas[0].len(), 3);
     }
 
     #[test]

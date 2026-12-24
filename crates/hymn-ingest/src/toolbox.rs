@@ -182,20 +182,6 @@ impl Toolbox {
         self.pdftoppm.run(&args, Self::PAGE_LIMIT).map(|_| ())
     }
 
-    /// Read the words on a picture. Mode 6 takes the page as one block, which
-    /// keeps the verses in order.
-    pub fn read_words(&self, png: &Path) -> Result<String, IngestError> {
-        let args: [OsString; 6] = [
-            png.into(),
-            "-".into(),
-            "-l".into(),
-            "eng".into(),
-            "--psm".into(),
-            "6".into(),
-        ];
-        Ok(self.tesseract.run(&args, Self::PAGE_LIMIT)?.stdout)
-    }
-
     /// Draw one page as a gray PGM at `pgm`, fine enough for the small print of
     /// an index.
     pub fn draw_index_page(&self, pdf: &Path, page: u32, pgm: &Path) -> Result<(), IngestError> {
@@ -210,7 +196,8 @@ impl Toolbox {
     }
 
     /// Read the words on a picture with their places, as tesseract's table: one
-    /// row for each word, cells divided by tabs.
+    /// row for each word, cells divided by tabs. Mode 6 takes the page as one block,
+    /// so its lines stay in order.
     pub fn read_places(&self, picture: &Path) -> Result<String, IngestError> {
         let args: [OsString; 7] = [
             picture.into(),

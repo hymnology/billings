@@ -118,21 +118,21 @@ impl IndexEntry {
 
 /// One word that tesseract found, from its table output.
 #[derive(Clone, PartialEq, Debug)]
-struct Word {
+pub(crate) struct Word {
     /// The block, paragraph and line it is in.
-    line: (u32, u32, u32),
-    x: usize,
-    y: usize,
-    width: usize,
-    height: usize,
+    pub(crate) line: (u32, u32, u32),
+    pub(crate) x: usize,
+    pub(crate) y: usize,
+    pub(crate) width: usize,
+    pub(crate) height: usize,
     /// How sure tesseract is, of 100.
-    sure: f64,
-    text: String,
+    pub(crate) sure: f64,
+    pub(crate) text: String,
 }
 
 impl Word {
     /// The words in tesseract's table. Rows that are not words are left out.
-    fn all(tsv: &str) -> Vec<Word> {
+    pub(crate) fn all(tsv: &str) -> Vec<Word> {
         tsv.lines().filter_map(Self::parse).collect()
     }
 

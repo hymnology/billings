@@ -38,7 +38,7 @@ UI later), audio.
 | hymn-ingest crate + pipeline skeleton | **Done** (0a, 0b, 3a): `inventory` and `run` commands |
 | Hymnal inventory manifest format | **Done** (0b; first hymnal: `christmas-carols-new-and-old`) |
 | OMR stage | **Done**: homr (5a) or Audiveris (3a); carols with a piano are **alpha** (5b) |
-| OCR stage (texts & hymnal indices) | Done (3a, 3c) |
+| OCR stage (texts & hymnal indices) | Done (3a, 3c, 5f) |
 | Drafts with provenance; review pages (scan beside music) | **Done** (3b) |
 | Triage metric (`hymn-ingest score`) | **Done** (4a) |
 | `promote` command | **Done** (5d) |
@@ -551,6 +551,23 @@ the hymnal's own metadata system audits our recognition of it.
 >   (75%); syllables 1374 of 1386 words (99%). Words of verse 1 went from 81% to 84%,
 >   because glued words (`bow,And`) are parted. The costs were chosen on these ten,
 >   so expect a little less on the others.
+
+- [x] **5f.** Read verses that stand in two columns.
+
+> **5f corrigendum (2026-12-24).** OCR reads straight across the page, so two
+> verses side by side became one with double lines.
+>
+> - **Columns** (`columns.rs`) looks for an empty strip near the middle of the
+>   page, with words on both sides in at least four lines. The strip must be wider
+>   than a word gap (about 13 dots; the narrowest strip is 16). In the first book
+>   it finds 17 pages of 196, all right by eye.
+> - **Broken lines** (`verses.rs`): a line that starts with a small letter goes on
+>   with the line above when that one has no sign at its end.
+> - **Result:** the verses of 18 carols changed. Nos. 16, 21,
+>   28, 34, 39, 52, 54, 56 and 61 now have all their verses, equally long. The
+>   score of Nos. I–X did not change.
+> - **Still open:** the end of a line that starts with a capital (No. 40, "One.")
+>   stays a line of its own.
 
 ## Test Plan
 

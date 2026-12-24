@@ -18,6 +18,7 @@
 //! `hymn-ingest score <manifest.yaml>` compares what was read with the hymns of
 //! the book that are in `corpus/` already ([`Score`]).
 
+pub mod columns;
 pub mod draft;
 pub mod error;
 pub mod index;
@@ -37,6 +38,7 @@ pub mod tool;
 pub mod toolbox;
 pub mod verses;
 
+pub use columns::Columns;
 pub use draft::{Draft, Source};
 pub use error::IngestError;
 pub use index::{BookIndex, IndexEntry};

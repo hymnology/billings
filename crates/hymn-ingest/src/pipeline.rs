@@ -14,6 +14,7 @@ use std::sync::Mutex;
 use hymn_kernel::import::{ImportedSetting, MusicXml};
 use hymn_render::{DiscoverError, Lilypond};
 
+use crate::columns::Columns;
 use crate::draft::{Draft, Source};
 use crate::error::IngestError;
 use crate::index::{BookIndex, Table};
@@ -360,15 +361,14 @@ impl Pipeline {
         pictures: &Path,
         texts: &Path,
     ) -> Result<(String, bool), IngestError> {
-        let text = texts.join(format!("p{page:04}.txt"));
-        let reused = Self::once(&text, |part| {
+        let table = texts.join(format!("p{page:04}.tsv"));
+        let reused = Self::once(&table, |part| {
             let png = pictures.join(format!("p{page:04}.png"));
             Self::once(&png, |part| self.tools.draw_page(scan, page, part))?;
-            let words = self.tools.read_words(&png)?;
-            std::fs::write(part, words).map_err(|source| Self::io(part, source))
+            Self::write(part, &self.tools.read_places(&png)?)
         })?;
-        let words = std::fs::read_to_string(&text).map_err(|e| Self::io(&text, e))?;
-        Ok((words, reused))
+        let words = std::fs::read_to_string(&table).map_err(|e| Self::io(&table, e))?;
+        Ok((Columns::text(&words), reused))
     }
 
     /// Lay out the hymns, and write the plan in the form of an override file,
@@ -862,6 +862,15 @@ mod tests {
             }
         }
 
+        /// Shell script: the line of the scan that the picture `$1` names, as
+        /// tesseract's table.
+        fn table_of_line(scan: &str) -> String {
+            format!(
+                "sed -n \"$(cat \"$1\")p\" '{scan}' | awk '{{ for (i = 1; i <= NF; i++) \
+                 printf \"5\\t1\\t1\\t1\\t1\\t%d\\t%d\\t1\\t10\\t10\\t90\\t%s\\n\", i, i * 20, $i }}'"
+            )
+        }
+
         /// A stand-in for homr, installed the way Python programs are.
         fn homr(&self, script: &str) -> Tool {
             let info = "lib/python3.12/site-packages/homr-1.0.0.dist-info";
@@ -894,7 +903,7 @@ mod tests {
                     tesseract: self.tool(
                         "tesseract",
                         &(version("tesseract", "--version", "5.5.6")
-                            + &format!("sed -n \"$(cat \"$1\")p\" '{}'", scan.display())),
+                            + &Self::table_of_line(&scan.display().to_string())),
                     ),
                     // --no-title PICTURE
                     homr: self.homr("exit 1"),
@@ -1336,7 +1345,8 @@ mod tests {
                 &format!(
                     "if [ \"$1\" = --version ]; then echo tesseract 5.5.6; exit 0; fi\n\
                  case \"$1\" in *.pgm) cat \"{dir}/$(basename \"$1\" .pgm).tsv\";; \
-                 *) sed -n \"$(cat \"$1\")p\" '{dir}/scan.pdf';; esac"
+                 *) {};; esac",
+                    Self::table_of_line(&format!("{dir}/scan.pdf"))
                 ),
             );
             pipeline

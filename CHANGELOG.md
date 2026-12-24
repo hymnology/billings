@@ -5,6 +5,18 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — verses in two columns (EPIC-07 Phase 5f)
+
+- `hymn-ingest run` sees when the verses of a page stand in two columns, and reads
+  the left column before the right one. New: `Columns`.
+- A verse line that the page breaks in two becomes one line again, also when its
+  end stands after a bracket in the line above or below. A small letter before a
+  line (`g`, `q`, `s`, `z`) counts as a misread verse number.
+- The `ocr` stage keeps tesseract's table with the place of each word
+  (`p0043.tsv`), not only the text. The next run reads all pages once more.
+- **Breaking:** `Toolbox::read_words` is gone; use `Toolbox::read_places` and
+  `Columns::text`.
+
 ### Added — the book's own index (EPIC-07 Phase 3c)
 
 - `hymn-ingest run` reads the index of first lines when the manifest says where it
