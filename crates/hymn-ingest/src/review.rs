@@ -9,6 +9,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use hymn_kernel::engrave::Lily;
+use hymn_kernel::text::Line;
 use hymn_render::{Formats, Lilypond, RenderError, RenderRequest};
 
 use crate::draft::Draft;
@@ -176,14 +177,27 @@ impl Review<'_> {
                     "<img src=\"{picture}\" alt=\"The music read from page {page}\">"
                 );
             }
-            if i == 0 && !draft.verses.under_notes.is_empty() {
-                let words = Self::escaped(&draft.verses.under_notes);
-                let _ = write!(body, "<p>1. {words}</p>");
-            }
-            if i == verses_at {
-                for (n, stanza) in (2..).zip(&draft.verses.stanzas) {
-                    let lines: Vec<String> = stanza.iter().map(|l| Self::escaped(l)).collect();
-                    let _ = write!(body, "<p>{n}.<br>{}</p>", lines.join("<br>"));
+            if let Some(text) = &draft.text {
+                let has_first = usize::from(!draft.verses.under_notes.is_empty());
+                let (first, others) = text.stanzas.split_at(has_first);
+                let notes = draft.tune.melody.lyric_capacity();
+                if i == 0 {
+                    for stanza in first {
+                        let lines = Self::lines(&stanza.lines, &notes);
+                        let _ = write!(body, "<p>1.<br>{lines}</p>");
+                    }
+                    if let Some(refrain) = &text.refrain {
+                        let before = first.first().map_or(0, |stanza| stanza.lines.len());
+                        let notes = notes.get(before..).unwrap_or_default();
+                        let lines = Self::lines(&refrain.lines, notes);
+                        let _ = write!(body, "<p>Chorus<br>{lines}</p>");
+                    }
+                }
+                if i == verses_at {
+                    for (n, stanza) in (2..).zip(others) {
+                        let lines = Self::lines(&stanza.lines, &notes);
+                        let _ = write!(body, "<p>{n}.<br>{lines}</p>");
+                    }
                 }
             }
             body.push_str("</figure>\n</section>\n");
@@ -203,6 +217,32 @@ impl Review<'_> {
             data.push_str(Self::ALPHA);
         }
         Self::html(&title, &data, &body)
+    }
+
+    /// Lines of words with their syllables. A line that does not fit the notes of
+    /// its phrase says so.
+    fn lines(lines: &[Line], notes: &[u8]) -> String {
+        let line = |(i, line): (usize, &Line)| {
+            let mut out = String::new();
+            for (k, syllable) in line.syllables.iter().enumerate() {
+                if k > 0 {
+                    out.push(if syllable.starts_word { ' ' } else { '-' });
+                }
+                out.push_str(&Self::escaped(&syllable.text));
+            }
+            let syllables = line.syllable_count();
+            // Music that was not cut has nothing to compare.
+            let notes = notes.get(i).filter(|_| notes.len() > 1);
+            if let Some(notes) = notes.filter(|n| usize::from(**n) != syllables) {
+                let _ = write!(
+                    out,
+                    " <small>({syllables} syllables, {notes} notes)</small>"
+                );
+            }
+            out
+        };
+        let lines = lines.iter().enumerate().map(line);
+        lines.collect::<Vec<_>>().join("<br>")
     }
 
     fn html(title: &str, body_attributes: &str, body: &str) -> String {
@@ -309,9 +349,10 @@ mod tests {
         let order = [
             "../pages/p0022.png",
             "008/p0022.svg",
-            "1. Good Chris-tian men, re-joice With heart &amp; soul",
+            "1.<br>Good Chris-tian men, re-joice<br>With heart &amp; soul",
             "../pages/p0023.png",
-            "2.<br>Good Christian men, rejoice<br>With &lt;heart&gt;, and soul, and voice;",
+            "2.<br>Good Chris-tian men, re-joice",
+            "With &lt;heart&gt;, and soul, and voice;",
             "Check the music",
             "3/4 taken from the length of the bars",
             "Check the words",
@@ -320,6 +361,18 @@ mod tests {
         assert!(order.is_sorted(), "{order:?}");
         assert!(!html.contains("p0023.svg"));
         assert!(f.read("008/p0022.svg").contains("svg"));
+    }
+
+    #[test]
+    fn a_line_that_does_not_fit_its_notes_says_so() {
+        let draft = DraftFixture::draft(&PAGES);
+        let lines = &draft.text.unwrap().stanzas[1].lines;
+        assert_eq!(
+            Review::lines(lines, &[6, 5, 2]),
+            "Good Chris-tian men, re-joice<br>With &lt;heart&gt;, and soul, and voice; \
+             <small>(6 syllables, 5 notes)</small><br>Joy! Joy!"
+        );
+        assert!(!Review::lines(lines, &[14]).contains("notes"));
     }
 
     #[test]

@@ -5,6 +5,15 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — drafts cut into lines and syllables (EPIC-07 Phase 5e)
+
+- `hymn-ingest run` cuts verse 1 and the music into lines and marks the syllables
+  of every verse. A chorus becomes the refrain. The review page shows the lines
+  and marks those that do not fit their notes. New: `Syllables`, `Lyrics`,
+  `PhraseCutter`.
+- `hymn-ingest score` counts the line ends that were found, and the words with the
+  right number of syllables (`Ends`).
+
 ### Added — `hymn-ingest promote` (EPIC-07 Phase 5d)
 
 - `hymn-ingest promote <book>-<number>` says what is still to do before a draft

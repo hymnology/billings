@@ -11,7 +11,7 @@ use hymn_kernel::codec::Yaml;
 use hymn_kernel::common::{Rights, SourceRef};
 use hymn_kernel::import::{ImportIssue, ImportNote, ImportedSetting};
 use hymn_kernel::text::meter::Meter;
-use hymn_kernel::text::{HymnText, Language, Line, Stanza, Syllable, TextAttribution, TextId};
+use hymn_kernel::text::{HymnText, Language, TextAttribution, TextId};
 use hymn_kernel::tune::duration::{Dur, Key, Mode, TimeSig};
 use hymn_kernel::tune::pitch::{PitchClass, Step};
 use hymn_kernel::tune::{
@@ -20,7 +20,9 @@ use hymn_kernel::tune::{
 use serde::Serialize;
 
 use crate::error::IngestError;
+use crate::lyrics::Lyrics;
 use crate::manifest::HymnalManifest;
+use crate::phrases::PhraseCutter;
 use crate::segment::Segment;
 use crate::verses::Verses;
 
@@ -132,21 +134,33 @@ impl Draft {
                 mode: Mode::Major,
             }
         });
-        music_checks
-            .push("the music is one long phrase; split it where the verse lines end".into());
+        let lyrics = Lyrics::new(&verses);
+        let mut voices = setting
+            .voicing
+            .unwrap_or_else(|| Voicing::new().with(Voice::Soprano, setting.melody.clone()));
+        // With a piano, the lines of the words are too rough to help.
+        let cut = if is_alpha {
+            None
+        } else {
+            PhraseCutter::cut(&voices, &lyrics.lengths, time.bar())
+        };
+        if let Some(cut) = cut {
+            music_checks.push(format!(
+                "the program cut the music into {} phrases, one for each line of words; check \
+                 where they end",
+                cut.iter().next().map_or(0, |(_, m)| m.phrases.len())
+            ));
+            voices = cut;
+        } else {
+            music_checks
+                .push("the music is one long phrase; split it where the verse lines end".into());
+        }
+        let melody = voices.get(Voice::Soprano).cloned();
+        let melody = melody.unwrap_or(setting.melody);
         music_checks.push("the tune has the hymn's title; give it its own name".into());
         music_checks.extend(Self::grouped(&setting.notes));
 
-        let word_checks = Self::word_checks(&verses);
-        let mut stanzas = Vec::new();
-        if !verses.under_notes.is_empty() {
-            stanzas.push(Stanza {
-                lines: vec![Self::line(&verses.under_notes)],
-            });
-        }
-        stanzas.extend(verses.stanzas.iter().map(|lines| Stanza {
-            lines: lines.iter().map(|l| Self::line(l)).collect(),
-        }));
+        let word_checks = Self::word_checks(&verses, &lyrics);
         let title = segment.title.trim().trim_end_matches(['.', ',']).to_owned();
         let text = HymnText {
             id: TextId::new(&slug).map_err(|e| bad(&e))?,
@@ -154,8 +168,8 @@ impl Draft {
             title: None,
             language: Language::new("en"),
             meter: Meter::Irregular,
-            stanzas,
-            refrain: None,
+            stanzas: lyrics.stanzas,
+            refrain: lyrics.refrain,
             attribution: TextAttribution::default(),
             origin: origin.clone(),
             topics: Vec::new(),
@@ -163,16 +177,13 @@ impl Draft {
             rights: rights.clone(),
         };
         let tune = TuneId::new(&slug).map_err(|e| bad(&e))?;
-        let voices = setting
-            .voicing
-            .unwrap_or_else(|| Voicing::new().with(Voice::Soprano, setting.melody.clone()));
         Ok(Draft {
             segment: segment.clone(),
             text: (!text.stanzas.is_empty()).then_some(text),
             tune: Tune {
                 id: tune.clone(),
                 name: TuneName::new(title.to_uppercase()),
-                melody: setting.melody,
+                melody,
                 composer: Vec::new(),
                 origin,
                 rights: rights.clone(),
@@ -283,17 +294,26 @@ impl Draft {
             .collect()
     }
 
-    fn word_checks(verses: &Verses) -> Vec<String> {
+    fn word_checks(verses: &Verses, lyrics: &Lyrics) -> Vec<String> {
         let mut checks = vec![if verses.under_notes.is_empty() {
             "verse 1 was not readable; write it in".to_owned()
         } else {
-            "verse 1 is one long line, read from under the notes; break it and correct it".into()
+            "verse 1 was read from under the notes and cut into lines by the program; correct it"
+                .into()
         }];
+        if !lyrics.lost.is_empty() {
+            let lost: Vec<String> = lyrics.lost.iter().map(usize::to_string).collect();
+            checks.push(format!(
+                "verse 1: line {} was not found; write it where {} stands",
+                lost.join(", "),
+                Lyrics::LOST
+            ));
+        }
         if verses.stanzas.is_empty() {
             checks.push("no other verses were found".into());
             return checks;
         }
-        checks.push("the syllables of the other verses are not marked".into());
+        checks.push("the program marked the syllables by rule; correct the wrong ones".into());
         let lengths: Vec<usize> = verses.stanzas.iter().map(Vec::len).collect();
         if lengths.iter().any(|n| *n != lengths[0]) {
             let lengths: Vec<String> = lengths.iter().map(usize::to_string).collect();
@@ -327,21 +347,6 @@ impl Draft {
                 })
             })
             .unwrap_or(TimeSig { beats: 4, unit: 4 })
-    }
-
-    /// A line of words; `-` parts the syllables.
-    fn line(words: &str) -> Line {
-        let syllables = words
-            .split_whitespace()
-            .flat_map(|word| {
-                let parts = word.split('-').filter(|part| !part.is_empty());
-                parts.enumerate().map(|(i, part)| Syllable {
-                    text: part.to_owned(),
-                    starts_word: i == 0,
-                })
-            })
-            .collect();
-        Line { syllables }
     }
 }
 
@@ -408,7 +413,7 @@ pub(crate) mod tests {
     }
 
     const PAGES: [&str; 2] = [
-        "8 Good Christian men\n1. Good Chris-tian men, re -joice . . With heart, and soul\n",
+        "8 Good Christian men\n1. Good Chris-tian men, re -joice . . With heart, and soul, and voice; Joy! Joy!\n",
         "2.\nGood Christian men, rejoice\nWith heart, and soul, and voice;\nJoy! Joy!\n",
     ];
 
@@ -427,7 +432,12 @@ pub(crate) mod tests {
         let text = Yaml::text_from_str(&files[0].1).unwrap();
         assert_eq!(text.incipit, "Good Christian men, rejoice");
         assert_eq!(text.stanzas.len(), 2);
-        assert_eq!(text.stanzas[0].lines[0].syllable_count(), 10);
+        assert_eq!(
+            text.stanzas[0].lines[0].text(),
+            "Good Christian men, rejoice"
+        );
+        assert_eq!(text.stanzas[0].lines[1].syllable_count(), 6);
+        assert_eq!(text.stanzas[1].lines[0].syllable_count(), 6);
         assert_eq!(text.stanzas[1].lines[2].text(), "Joy! Joy!");
         let tune = Yaml::tune_from_str(&files[1].1).unwrap();
         assert_eq!(tune.name.as_str(), "GOOD CHRISTIAN MEN, REJOICE");

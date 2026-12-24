@@ -514,6 +514,27 @@ the hymnal's own metadata system audits our recognition of it.
 > - **Tried on Nos. I–X**, put back through a copy of the corpus: all ten go in.
 >   No raw draft of Nos. 11–70 does.
 
+- [x] **5e.** Cut verse 1 and the music into lines, and mark the syllables.
+
+> **5e corrigendum (2026-12-24).** The verses after the first are printed line by
+> line. They show how many lines a verse has and how long each is.
+>
+> - **Syllables** (`syllables.rs`) are split by rule, with a short list of odd words.
+>   The list was made with the ten golden carols in view, so 99% there is a little
+>   too good for other words.
+> - **Verse 1** (`lyrics.rs`) is cut where the length fits, before a capital and
+>   after a sign. A line that OCR lost becomes `???`. When the other verses end in
+>   `&c.`, the rest is the chorus.
+> - **The music** (`phrases.rs`) is cut where the number of notes fits, after a long
+>   note or a rest, at the same place in the bar, and never while a voice holds a
+>   note. Lost slurs make too many notes, so too many cost less than too few. The
+>   length of the lines in time was tried as a hint; it did not help.
+> - **ALPHA carols** keep one long phrase.
+> - **Score, Nos. I–X:** line ends in verse 1 55 of 63 (87%), in the music 47 of 63
+>   (75%); syllables 1374 of 1386 words (99%). Words of verse 1 went from 81% to 84%,
+>   because glued words (`bow,And`) are parted. The costs were chosen on these ten,
+>   so expect a little less on the others.
+
 ## Test Plan
 
 - Pure mapper: fixture-driven, always-on, in the kernel's suite.

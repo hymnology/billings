@@ -11,9 +11,9 @@ use std::ops::Range;
 use std::path::Path;
 
 use hymn_kernel::codec::{CodecError, Yaml};
-use hymn_kernel::text::{HymnText, Line};
+use hymn_kernel::text::{HymnText, Line, Syllable};
 use hymn_kernel::tune::duration::{Dur, Mode};
-use hymn_kernel::tune::melody::{Event, Melody};
+use hymn_kernel::tune::melody::{Event, Melody, Phrase};
 use hymn_kernel::tune::pitch::Pitch;
 use hymn_kernel::tune::{Arrangement, Voice};
 
@@ -247,20 +247,24 @@ impl Tally {
         (tally, bad)
     }
 
+    fn word_cost(book: &String, read: &String) -> usize {
+        if book == read { 0 } else { 3 }
+    }
+
+    /// A word without capitals and punctuation.
+    fn plain(word: &str) -> String {
+        let letters = word.chars().filter(|c| c.is_alphanumeric());
+        letters.flat_map(char::to_lowercase).collect()
+    }
+
     /// Compare words. Capitals and punctuation do not count.
     fn words(book: &str, read: &str) -> Tally {
         let words = |text: &str| -> Vec<String> {
-            text.split_whitespace()
-                .map(|word| {
-                    let letters = word.chars().filter(|c| c.is_alphanumeric());
-                    letters.flat_map(char::to_lowercase).collect::<String>()
-                })
-                .filter(|word| !word.is_empty())
-                .collect()
+            let words = text.split_whitespace().map(Self::plain);
+            words.filter(|word| !word.is_empty()).collect()
         };
         let (book, read) = (words(book), words(read));
-        let cost = |a: &String, b: &String| if a == b { 0 } else { 3 };
-        let steps = Self::align(&book, &read, cost);
+        let steps = Self::align(&book, &read, Self::word_cost);
         Self::count(book.len(), &steps, |i, j| (book[i] == read[j], false))
     }
 
@@ -285,6 +289,73 @@ impl Tally {
     }
 }
 
+/// How many places where a line ends were found.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Ends {
+    /// In the book.
+    pub book: usize,
+    /// Found.
+    pub right: usize,
+    /// In the draft, where the book has none.
+    pub extra: usize,
+}
+
+impl Ends {
+    /// Compare the ends of lines that are given as lists. The last end of all is
+    /// not counted: nobody can miss it.
+    fn new<T>(book: &[Vec<T>], read: &[Vec<T>], cost: impl Fn(&T, &T) -> usize) -> Ends
+    where
+        T: Clone,
+    {
+        // The first item of each line but the first.
+        let starts = |lines: &[Vec<T>]| -> BTreeSet<usize> {
+            let mut at = 0;
+            let mut starts = BTreeSet::new();
+            for line in lines {
+                at += line.len();
+                starts.insert(at);
+            }
+            starts.remove(&0);
+            starts.remove(&at);
+            starts
+        };
+        let (ends, found) = (starts(book), starts(read));
+        let steps = Tally::align(&book.concat(), &read.concat(), cost);
+        let mut hit = BTreeSet::new();
+        for step in steps {
+            if let Step::Pair(i, j) = step {
+                // The line's last item, or the next line's first.
+                for (i, j) in [(i, j), (i + 1, j + 1)] {
+                    if ends.contains(&i) && found.contains(&j) {
+                        hit.insert(i);
+                    }
+                }
+            }
+        }
+        Ends {
+            book: ends.len(),
+            right: hit.len(),
+            extra: found.len().saturating_sub(hit.len()),
+        }
+    }
+
+    fn add(self, other: Ends) -> Ends {
+        Ends {
+            book: self.book + other.book,
+            right: self.right + other.right,
+            extra: self.extra + other.extra,
+        }
+    }
+}
+
+impl fmt::Display for Ends {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let percent = Tally::percent(self.right, self.book);
+        let (right, book, extra) = (self.right, self.book, self.extra);
+        write!(f, "{right}/{book} ({percent}%), {extra} too many")
+    }
+}
+
 /// How well one hymn was read.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct HymnScore {
@@ -306,6 +377,13 @@ pub struct HymnScore {
     pub other_verses: Tally,
     /// The key signature is right; major or minor does not count.
     pub signature_right: bool,
+    /// Line ends in the music.
+    pub phrase_ends: Ends,
+    /// Line ends in the first verse and the chorus.
+    pub line_ends: Ends,
+    /// Words of the other verses that were read right, and how many of them have
+    /// the right number of syllables.
+    pub syllables: (usize, usize),
     /// Major or minor is right too.
     pub key_right: bool,
     /// The time signature is right.
@@ -341,13 +419,40 @@ impl HymnScore {
         let refrain = text.refrain.iter().flat_map(|r| &r.lines);
         let first = Self::joined(first.chain(refrain));
         let others = Self::joined(text.stanzas.iter().skip(1).flat_map(|s| &s.lines));
+        let (mut line_ends, mut syllables) = (Ends::default(), (0, 0));
         let (mut read_first, mut read_others) = (String::new(), String::new());
         if let Some((draft, text)) = draft.and_then(|d| Some((d, d.text.as_ref()?))) {
             let under_notes = usize::from(!draft.verses.under_notes.is_empty());
             let (a, b) = text.stanzas.split_at(under_notes);
-            read_first = Self::joined(a.iter().flat_map(|s| &s.lines));
+            let refrain = text.refrain.iter().flat_map(|r| &r.lines);
+            let lines: Vec<&Line> = a.iter().flat_map(|s| &s.lines).chain(refrain).collect();
+            read_first = Self::joined(lines.iter().copied());
             read_others = Self::joined(b.iter().flat_map(|s| &s.lines));
+            let book = golden.text.stanzas.iter().take(1).flat_map(|s| &s.lines);
+            let book = book.chain(golden.text.refrain.iter().flat_map(|r| &r.lines));
+            let (book, read) = (Self::word_lists(book), Self::word_lists(lines));
+            line_ends = Ends::new(&book, &read, |a, b| Tally::word_cost(&a.0, &b.0));
+            let book = golden.text.stanzas.iter().skip(1).flat_map(|s| &s.lines);
+            let book = Self::word_lists(book).concat();
+            let read = Self::word_lists(b.iter().flat_map(|s| &s.lines)).concat();
+            for step in Tally::align(&book, &read, |a, b| Tally::word_cost(&a.0, &b.0)) {
+                if let Step::Pair(i, j) = step
+                    && book[i].0 == read[j].0
+                {
+                    syllables.0 += 1;
+                    syllables.1 += usize::from(book[i].1 == read[j].1);
+                }
+            }
         }
+        let phrase_ends = draft.map_or_else(Ends::default, |d| {
+            let phrases = |arrangement: &Arrangement| -> Vec<Vec<(Pitch, Dur)>> {
+                let top = arrangement.part(Voice::Soprano);
+                let phrases = top.into_iter().flat_map(|melody| &melody.phrases);
+                let one = |p: &Phrase| Self::notes(&Melody::new(vec![p.clone()]));
+                phrases.map(one).collect()
+            };
+            Ends::new(&phrases(book), &phrases(&d.arrangement), Tally::note_cost)
+        });
 
         let read = draft.map(|d| &d.arrangement);
         HymnScore {
@@ -359,6 +464,9 @@ impl HymnScore {
             bars_right: bars.values().filter(|right| **right).count(),
             first_verse: Tally::words(&first, &read_first),
             other_verses: Tally::words(&others, &read_others),
+            phrase_ends,
+            line_ends,
+            syllables,
             signature_right: read.is_some_and(|r| Self::signs(r) == Self::signs(book)),
             key_right: read.is_some_and(|r| r.key == book.key),
             time_right: read.is_some_and(|r| r.time == book.time),
@@ -502,6 +610,19 @@ impl HymnScore {
         letter + 7 * i32::from(tonic.alter) - minor
     }
 
+    /// The words of each line, with their number of syllables.
+    fn word_lists<'a>(lines: impl IntoIterator<Item = &'a Line>) -> Vec<Vec<(String, usize)>> {
+        let words = |line: &Line| -> Vec<(String, usize)> {
+            let words = line.syllables.chunk_by(|_, next| !next.starts_word);
+            let word = |parts: &[Syllable]| {
+                let word: String = parts.iter().map(|s| s.text.as_str()).collect();
+                (Tally::plain(&word), parts.len())
+            };
+            words.map(word).filter(|w| !w.0.is_empty()).collect()
+        };
+        lines.into_iter().map(words).collect()
+    }
+
     fn joined<'a>(lines: impl Iterator<Item = &'a Line>) -> String {
         lines.map(Line::text).collect::<Vec<_>>().join(" ")
     }
@@ -616,6 +737,28 @@ impl fmt::Display for Score {
         writeln!(f, "- Upbeat right: {}", count(|h| h.pickup_right))?;
         writeln!(
             f,
+            "- Line ends found in the music: {}",
+            self.hymns
+                .iter()
+                .fold(Ends::default(), |sum, h| sum.add(h.phrase_ends))
+        )?;
+        writeln!(
+            f,
+            "- Line ends found in verse 1: {}",
+            self.hymns
+                .iter()
+                .fold(Ends::default(), |sum, h| sum.add(h.line_ends))
+        )?;
+        let (read, right) = self.hymns.iter().fold((0, 0), |sum, h| {
+            (sum.0 + h.syllables.0, sum.1 + h.syllables.1)
+        });
+        writeln!(
+            f,
+            "- Words of the other verses with the right number of syllables: {}",
+            share(right, read)
+        )?;
+        writeln!(
+            f,
             "- Notes outside the corpus version (preludes, second settings), not \
              counted above: {}",
             notes.outside
@@ -640,7 +783,7 @@ mod tests {
     use crate::draft::tests::Fixture as DraftFixture;
     use hymn_kernel::tune::Voicing;
     use hymn_kernel::tune::duration::TimeSig;
-    use hymn_kernel::tune::melody::{Phrase, SlurFlag};
+    use hymn_kernel::tune::melody::SlurFlag;
     use hymn_kernel::tune::pitch::{PitchClass, Step as Letter};
 
     struct Fixture;
@@ -757,9 +900,36 @@ mod tests {
         assert_eq!(score.first_verse.right, score.first_verse.book);
         assert_eq!(score.other_verses.book, 12);
         assert_eq!(score.other_verses.right, 12);
+        assert_eq!(score.syllables, (12, 12));
+        assert_eq!((score.line_ends.book, score.line_ends.right), (1, 1));
         assert!(score.key_right && score.signature_right && score.time_right);
         assert!(score.pickup_right);
         assert_eq!(score.clean_files(), [true; 3]);
+    }
+
+    #[test]
+    fn line_ends_are_found_by_what_stands_beside_them() {
+        let lines = |text: &str| -> Vec<Vec<char>> {
+            text.split('/').map(|line| line.chars().collect()).collect()
+        };
+        for (read, right, extra) in [
+            ("abc/def/gh", 2, 0),
+            ("abcdefgh", 0, 0),
+            ("ab/cdef/gh", 1, 1),
+            // A line's last item was not read, or its next one.
+            ("ab/def/h", 2, 0),
+            ("ab/c/def/gh", 2, 1),
+            ("", 0, 0),
+        ] {
+            let cost = |a: &char, b: &char| if a == b { 0 } else { 3 };
+            let ends = Ends::new(&lines("abc/def/gh"), &lines(read), cost);
+            let expected = Ends {
+                book: 2,
+                right,
+                extra,
+            };
+            assert_eq!(ends, expected, "{read}");
+        }
     }
 
     #[test]
