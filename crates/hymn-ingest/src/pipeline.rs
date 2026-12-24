@@ -108,6 +108,8 @@ pub struct RunReport {
     pub stages: Vec<StageReport>,
     /// The hymns that were found.
     pub plan: SegmentPlan,
+    /// What Map made of them.
+    pub drafts: Vec<Draft>,
     /// The folder with the results.
     pub folder: PathBuf,
     /// The first page to open for the review.
@@ -203,6 +205,7 @@ impl Pipeline {
                 ..StageReport::new(Stage::Inventory)
             }],
             plan: SegmentPlan::default(),
+            drafts: Vec::new(),
             folder,
             review: None,
         };
@@ -248,6 +251,7 @@ impl Pipeline {
                     report.stages.push(review);
                     report.review = index;
                 }
+                report.drafts = drafts;
             }
         }
         Ok(report)
@@ -904,6 +908,8 @@ mod tests {
             stages[4..],
             [(Stage::Map, 2), (Stage::Emit, 2), (Stage::Review, 2)]
         );
+        let numbers: Vec<_> = report.drafts.iter().map(|d| d.segment.number).collect();
+        assert_eq!(numbers, [7, 8]);
         // A draft always needs a person.
         assert_eq!(report.stages[4].flagged.len(), 2);
         assert!(report.stages[4].flagged[0].starts_with("hymn 7: "));

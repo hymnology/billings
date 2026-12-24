@@ -5,6 +5,13 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — a measure of how well the machine reads (EPIC-07 Phase 4a)
+
+- `hymn-ingest score <manifest.yaml>` compares what was read with the hymns of
+  the same book in `corpus/`: notes, bars, words and signatures, as Markdown
+  tables. Options: `--pages`, `--work`, `--corpus`. It writes no drafts.
+- `RunReport::drafts` holds the drafts of a run.
+
 ### Added — drafts and review pages (EPIC-07 Phase 3b)
 
 - `hymn-ingest run` now goes on to write a draft text, tune and arrangement of

@@ -41,6 +41,13 @@ pub enum IngestError {
     ScanMismatch(String),
     /// The music that was read cannot be used.
     BadMusic(String),
+    /// A file of the corpus is not valid.
+    BadCorpusFile {
+        /// The file.
+        path: PathBuf,
+        /// What the codec said.
+        why: String,
+    },
     /// A draft file could not be made.
     BadDraft(String),
     /// An outside program is not installed.
@@ -87,6 +94,7 @@ impl fmt::Display for IngestError {
                 write!(f, "the scan does not match its manifest: {what}")
             }
             IngestError::BadMusic(why) => write!(f, "the music is not usable: {why}"),
+            IngestError::BadCorpusFile { path, why } => write!(f, "{}: {why}", path.display()),
             IngestError::BadDraft(why) => write!(f, "no draft: {why}"),
             IngestError::ToolMissing { tool, install } => {
                 write!(f, "{tool} not found (install it: {install})")

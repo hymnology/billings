@@ -40,8 +40,9 @@ UI later), audio.
 | OMR stage (Audiveris orchestration) | **Done** (3a) |
 | OCR stage (texts & hymnal indices) | Page words done (3a); indices planned (3c) |
 | Drafts with provenance; review pages (scan beside music) | **Done** (3b) |
-| `promote` command & triage metrics | Planned |
-| Golden set: 10 hand-verified hymns | Planned |
+| Triage metric (`hymn-ingest score`) | **Done** (4a) |
+| `promote` command | Planned |
+| Golden set: 10 hand-verified hymns | Drafted and checked against the scan; awaits Christoph's review (1a) |
 
 ---
 
@@ -309,10 +310,73 @@ the hymnal's own metadata system audits our recognition of it.
 
 ### Phase 4 — Measurement
 
-- [ ] **4a.** Run the full pipeline over the golden-set pages; score
+- [x] **4a.** Run the full pipeline over the golden-set pages; score
       recognition against the hand-authored truth; publish the triage
       metric in this EPIC's corrigendum. **The number decides Phase 5**
       (tune thresholds / swap tools / accept manual-heavy flow).
+
+> **4a corrigendum (2026-12-23).** Measured with
+> `hymn-ingest score hymnals/christmas-carols-new-and-old/manifest.yaml --pages 8-27`
+> (Audiveris 5.11.0, tesseract 5.5.6, Nos. I–X):
+>
+> | No. | Notes right | Notes to fix | Bars right | Verse 1 words | Other verses |
+> |---|---|---|---|---|---|
+> | 1 | 184/270 (68%) | 86 | 2/20 (10%) | 28/45 (62%) | 182/184 (99%) |
+> | 2 | 119/211 (56%) | 95 | 0/13 (0%) | 34/43 (79%) | 93/183 (51%) |
+> | 3 | 192/302 (64%) | 116 | 0/25 (0%) | 41/48 (85%) | 242/244 (99%) |
+> | 4 | 138/244 (57%) | 109 | 0/16 (0%) | 37/46 (80%) | 198/198 (100%) |
+> | 5 | 102/189 (54%) | 88 | 1/25 (4%) | 31/34 (91%) | 126/144 (88%) |
+> | 6 | 143/265 (54%) | 129 | 0/25 (0%) | 42/44 (95%) | 138/139 (99%) |
+> | 7 | 155/251 (62%) | 96 | 3/34 (9%) | 35/41 (85%) | 85/87 (98%) |
+> | 8 | 140/234 (60%) | 94 | 0/18 (0%) | 40/45 (89%) | 81/92 (88%) |
+> | 9 | 65/180 (36%) | 116 | 0/12 (0%) | 27/35 (77%) | 71/84 (85%) |
+> | 10 | 143/212 (67%) | 69 | 0/17 (0%) | 29/42 (69%) | 170/170 (100%) |
+> | **All** | 1381/2358 (59%) | 998 | 6/205 (3%) | 344/423 (81%) | 1386/1525 (91%) |
+>
+> | Voice | Right | Wrong length | Wrong pitch | Lost | Too many |
+> |---|---|---|---|---|---|
+> | soprano | 424/606 (70%) | 46 | 50 | 86 | 3 |
+> | alto | 288/585 (49%) | 32 | 183 | 82 | 12 |
+> | tenor | 322/595 (54%) | 17 | 137 | 119 | 1 |
+> | bass | 347/572 (61%) | 21 | 103 | 101 | 5 |
+>
+> - Key signature right: 10 of 10
+> - Major or minor right too: 9 of 10
+> - Time signature right: 9 of 10
+> - Upbeat right: 7 of 10
+> - Notes outside the corpus version (preludes, second settings), not counted above: 204
+> - Files that need no correction: texts 0 of 10, tunes 0 of 10, arrangements 0 of 10
+>
+> **How it counts.** Each voice is laid beside the corpus note by note, in order.
+> A note is right when pitch and length are right. "To fix" is the number of
+> single corrections: change, add or remove one note. Rests, slurs, ties and
+> fermatas are not scored. Capitals and punctuation of words are not scored. Bars
+> before or after the corpus version are left out, with one cut for all voices.
+> The counts in 3a and 3b ignored the order of the notes and were too kind.
+>
+> **What limits the result:**
+> - **Music: Audiveris loses notes.** The book has 2250 different note heads
+>   here; Audiveris saw about 1550. When it loses the alto or tenor note, the
+>   mapper gives the other note of the staff to both voices, which then counts as
+>   a wrong pitch. That is why the inner voices look worst. A better mapper cannot
+>   gain much.
+> - **A sharper picture helps little.** The scan has a black-and-white layer of 651
+>   dpi, but Audiveris draws the PDF at 300. Tried on Nos. III, IV and VIII: 470
+>   of 780 notes right at 300 dpi, 483 at 400 dpi, 487 from the black layer alone
+>   at 400 dpi. Not built in.
+> - **Words are nearly done by the machine.** In Nos. V, VIII and IX the "lost"
+>   words of the other verses are repeats that the corpus writes out and the book
+>   does not print. In No. II, verses 2 and 3 stand under notes and are not found.
+>   Verse 1, under the notes, is weaker.
+>
+> **Limits of the measure:** ten hymns of one book, and the clef and key rules were
+> made while looking at them. The corpus files are checked against the scan but not
+> yet reviewed by Christoph (1a); a mistake there counts against the machine.
+>
+> **Phase 5:** drafts of the words are worth using now. Drafts of the music need
+> about 100 corrections for each hymn of about 236 notes. Tuning Audiveris will
+> not change that much, so the choice is another music reader or music by hand.
+> `score` can compare another reader on the same pages.
 
 ---
 
@@ -330,6 +394,7 @@ the hymnal's own metadata system audits our recognition of it.
 |---|---|
 | `crates/hymn-kernel/src/import/musicxml.rs` | pure MusicXML mapping |
 | `crates/hymn-ingest/src/*` | manifest, stages, review queue |
+| `crates/hymn-ingest/src/score.rs` | the triage metric: drafts against `corpus/` |
 | `hymnals/<slug>/manifest.yaml` | per-hymnal inventory + attestation (first: `christmas-carols-new-and-old`) |
 | `corpus-incoming/` vs `corpus/` | machine output vs reviewed truth |
 

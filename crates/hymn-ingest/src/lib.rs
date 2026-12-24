@@ -9,10 +9,12 @@
 //! `import-musicxml` feature; YAML emission is the kernel's `codec-yaml`
 //! feature; review PDFs come from `hymn-render`.
 //!
-//! Status: Phase 3b. The [`Pipeline`] checks the scan, reads its words, finds
+//! Status: Phase 4a. The [`Pipeline`] checks the scan, reads its words, finds
 //! the hymns, reads their music, writes a [`Draft`] of each, and makes review
 //! pages with the scan beside the music. Run it with
 //! `hymn-ingest run <manifest.yaml>`. Promotion to `corpus/` is by hand.
+//! `hymn-ingest score <manifest.yaml>` compares what was read with the hymns of
+//! the book that are in `corpus/` already ([`Score`]).
 
 pub mod draft;
 pub mod error;
@@ -20,6 +22,7 @@ pub mod inventory;
 pub mod manifest;
 pub mod pipeline;
 pub mod review;
+pub mod score;
 pub mod segment;
 pub mod tool;
 pub mod toolbox;
@@ -31,6 +34,7 @@ pub use inventory::{Inventory, InventoryReport, Mismatch, Pdfinfo, ScanFacts};
 pub use manifest::{HymnalManifest, ScanInfo};
 pub use pipeline::{Pipeline, RunReport, Stage, StageReport};
 pub use review::Review;
+pub use score::{Golden, HymnScore, Score, Tally};
 pub use segment::{PageHead, PageLook, Segment, SegmentOverride, SegmentPlan};
 pub use tool::{Tool, ToolOutput};
 pub use toolbox::Toolbox;

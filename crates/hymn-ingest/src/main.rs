@@ -4,21 +4,30 @@
 //! hymn-ingest inventory <manifest.yaml>
 //! hymn-ingest run <manifest.yaml> [--through <stage>] [--pages <a>-<b>]
 //!                 [--work <folder>] [--incoming <folder>]
+//! hymn-ingest score <manifest.yaml> [--pages <a>-<b>] [--work <folder>]
+//!                 [--corpus <folder>]
 //! ```
 //!
 //! Stages, in order: `inventory`, `ocr`, `segment`, `omr`, `map`, `emit`,
 //! `review`. `run` goes through the last one unless `--through` says otherwise.
 //! Drafts go to `corpus-incoming/`, everything else to `ingest-work/`.
 //!
+//! `score` reads the same pages and compares the result with the hymns of this
+//! book in `corpus/`. It writes no drafts, and it scores what the machine read,
+//! not the files in `corpus-incoming/`, which a person may have corrected.
+//!
 //! Exit codes: 0 all is well; 1 something needs a look (the scan does not match
-//! its manifest, a page failed, a program is missing, and every new draft); 2 the command could not
-//! run (bad arguments, bad manifest, unreadable file).
+//! its manifest, a page failed, a program is missing, and every new draft; for
+//! `score`, no hymn could be compared or one has no draft); 2 the command could
+//! not run (bad arguments, bad manifest, unreadable file).
 
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use hymn_ingest::{HymnalManifest, IngestError, Inventory, Pipeline, Stage, Toolbox};
+use hymn_ingest::{
+    Golden, HymnalManifest, IngestError, Inventory, Pipeline, Score, Stage, Toolbox,
+};
 
 /// A parsed command line.
 #[derive(Debug, PartialEq)]
@@ -33,33 +42,47 @@ enum Cli {
         work: PathBuf,
         incoming: PathBuf,
     },
+    Score {
+        manifest: PathBuf,
+        pages: Option<RangeInclusive<u32>>,
+        work: PathBuf,
+        corpus: PathBuf,
+    },
 }
 
 impl Cli {
     const USAGE: &'static str = "usage: hymn-ingest inventory <manifest.yaml>
        hymn-ingest run <manifest.yaml> [--through <stage>] [--pages <first>-<last>]
                        [--work <folder>] [--incoming <folder>]
+       hymn-ingest score <manifest.yaml> [--pages <first>-<last>]
+                       [--work <folder>] [--corpus <folder>]
 stages: inventory ocr segment omr map emit review";
     /// Where `run` puts its results, below the current folder.
     const WORK: &'static str = "ingest-work";
     /// Where `run` puts the drafts, below the current folder.
     const INCOMING: &'static str = "corpus-incoming";
+    /// Where `score` finds the reviewed hymns, below the current folder.
+    const CORPUS: &'static str = "corpus";
 
     fn parse(args: &[String]) -> Result<Cli, String> {
         match args {
             [cmd, manifest] if cmd == "inventory" => Ok(Cli::Inventory {
                 manifest: PathBuf::from(manifest),
             }),
-            [cmd, manifest, options @ ..] if cmd == "run" && !manifest.starts_with("--") => {
+            [cmd, manifest, options @ ..]
+                if ["run", "score"].contains(&cmd.as_str()) && !manifest.starts_with("--") =>
+            {
+                let is_score = cmd == "score";
                 let (mut through, mut pages) = (Stage::Review, None);
                 let mut work = PathBuf::from(Self::WORK);
                 let mut incoming = PathBuf::from(Self::INCOMING);
+                let mut corpus = PathBuf::from(Self::CORPUS);
                 for option in options.chunks(2) {
                     let [name, value] = option else {
                         return Err(Self::USAGE.to_owned());
                     };
                     match name.as_str() {
-                        "--through" => {
+                        "--through" if !is_score => {
                             through = Stage::from_name(value).ok_or_else(|| {
                                 format!("no stage named {value}\n{}", Self::USAGE)
                             })?;
@@ -70,9 +93,18 @@ stages: inventory ocr segment omr map emit review";
                             })?);
                         }
                         "--work" => work = PathBuf::from(value),
-                        "--incoming" => incoming = PathBuf::from(value),
+                        "--incoming" if !is_score => incoming = PathBuf::from(value),
+                        "--corpus" if is_score => corpus = PathBuf::from(value),
                         _ => return Err(Self::USAGE.to_owned()),
                     }
+                }
+                if is_score {
+                    return Ok(Cli::Score {
+                        manifest: PathBuf::from(manifest),
+                        pages,
+                        work,
+                        corpus,
+                    });
                 }
                 Ok(Cli::Run {
                     manifest: PathBuf::from(manifest),
@@ -112,7 +144,45 @@ stages: inventory ocr segment omr map emit review";
                 };
                 Self::pipeline(&pipeline, &manifest)
             }
+            Cli::Score {
+                manifest,
+                pages,
+                work,
+                corpus,
+            } => {
+                let pipeline = Pipeline {
+                    tools: Toolbox::discover(),
+                    work,
+                    incoming: PathBuf::new(), // Not used: the run ends at Map.
+                    pages,
+                    through: Stage::Map,
+                };
+                Self::score(&pipeline, &manifest, &corpus)
+            }
         }
+    }
+
+    fn score(pipeline: &Pipeline, manifest: &Path, corpus: &Path) -> Result<bool, IngestError> {
+        let m = HymnalManifest::load(manifest)?;
+        let golden = Golden::load(corpus, &m.title)?;
+        let dir = manifest.parent().unwrap_or(Path::new("."));
+        let report = pipeline.run(&m, dir)?;
+        for s in &report.stages {
+            if let Some(why) = &s.skipped {
+                println!("{}: SKIPPED — {why}", s.stage);
+            }
+        }
+        // With `--pages`, a hymn that is not on them is not a failure.
+        let planned = |number| report.plan.segments.iter().any(|s| s.number == number);
+        let is_whole_book = pipeline.pages.is_none();
+        let score = Score::new(&golden, &report.drafts, |n| is_whole_book || planned(n));
+        if score.hymns.is_empty() {
+            println!("no hymn of these pages is in {}", corpus.display());
+            return Ok(false);
+        }
+        println!("{} — {} hymns compared\n", m.title, score.hymns.len());
+        print!("{score}");
+        Ok(score.hymns.iter().all(|h| h.has_draft))
     }
 
     fn inventory(manifest: &Path) -> Result<bool, IngestError> {
@@ -231,6 +301,29 @@ mod tests {
     }
 
     #[test]
+    fn parses_the_score_command() {
+        assert_eq!(
+            Cli::parse(&Fixture::args(&["score", "m.yaml"])),
+            Ok(Cli::Score {
+                manifest: "m.yaml".into(),
+                pages: None,
+                work: "ingest-work".into(),
+                corpus: "corpus".into(),
+            })
+        );
+        let all = "score m.yaml --pages 8-27 --work w --corpus c";
+        assert_eq!(
+            Cli::parse(&Fixture::args(&all.split(' ').collect::<Vec<_>>())),
+            Ok(Cli::Score {
+                manifest: "m.yaml".into(),
+                pages: Some(8..=27),
+                work: "w".into(),
+                corpus: "c".into(),
+            })
+        );
+    }
+
+    #[test]
     fn refuses_bad_run_options() {
         for bad in [
             "run --pages 3",
@@ -239,6 +332,9 @@ mod tests {
             "run m.yaml --pages 5-3",
             "run m.yaml --through lunch",
             "run m.yaml --fast yes",
+            "run m.yaml --corpus c",
+            "score m.yaml --through omr",
+            "score m.yaml --incoming i",
         ] {
             let args = Fixture::args(&bad.split(' ').collect::<Vec<_>>());
             assert!(Cli::parse(&args).is_err(), "{bad}");
