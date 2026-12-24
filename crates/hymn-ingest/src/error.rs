@@ -2,6 +2,7 @@
 
 use std::fmt;
 use std::path::PathBuf;
+use std::time::Duration;
 
 /// Everything that can stop an ingestion command.
 #[derive(Debug)]
@@ -36,6 +37,29 @@ pub enum IngestError {
         /// Its stderr, or why its output was not usable.
         detail: String,
     },
+    /// The scan on disk is not the one the manifest pins.
+    ScanMismatch(String),
+    /// An outside program is not installed.
+    ToolMissing {
+        /// Its name.
+        tool: &'static str,
+        /// How to get it.
+        install: &'static str,
+    },
+    /// An outside program ran and failed.
+    ToolFailed {
+        /// Its name.
+        tool: &'static str,
+        /// What it said.
+        detail: String,
+    },
+    /// An outside program took too long and was stopped.
+    ToolTimeout {
+        /// Its name.
+        tool: &'static str,
+        /// The time it had.
+        limit: Duration,
+    },
 }
 
 impl fmt::Display for IngestError {
@@ -54,6 +78,16 @@ impl fmt::Display for IngestError {
             }
             IngestError::PdfinfoFailed { path, detail } => {
                 write!(f, "pdfinfo failed on {}: {detail}", path.display())
+            }
+            IngestError::ScanMismatch(what) => {
+                write!(f, "the scan does not match its manifest: {what}")
+            }
+            IngestError::ToolMissing { tool, install } => {
+                write!(f, "{tool} not found (install it: {install})")
+            }
+            IngestError::ToolFailed { tool, detail } => write!(f, "{tool} failed: {detail}"),
+            IngestError::ToolTimeout { tool, limit } => {
+                write!(f, "{tool} stopped after {} seconds", limit.as_secs())
             }
         }
     }

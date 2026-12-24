@@ -49,7 +49,7 @@ Sub-letters (`NNa`) mark children/tangents of a base EPIC.
 | [04](EPIC-04_YAML_Codec.md) | YAML Codec & Corpus Schema | hymn-kernel (feature) | pure seam | **Done** |
 | [05](EPIC-05_LilyPond_Transformation.md) | LilyPond Transformation | hymn-kernel | pure kernel | **Done** (goldens compile via EPIC-06) |
 | [06](EPIC-06_Render_Adapter.md) | Render Adapter (PDF/SVG/MIDI) | hymn-render | adapter | **Done** |
-| [07](EPIC-07_Hymnal_Ingestion.md) | Hymnal Ingestion (scan/OMR import) | hymn-ingest (+kernel feature) | adapter | In progress (0a, 0b, 2a done) |
+| [07](EPIC-07_Hymnal_Ingestion.md) | Hymnal Ingestion (scan/OMR import) | hymn-ingest (+kernel feature) | adapter | In progress (0a, 0b, 2a, 3a done) |
 | [08](EPIC-08_Persistence.md) | Persistence & Search | hymn-store | adapter | Planned |
 | [09](EPIC-09_Hymnal_Composition.md) | Hymnal Composition & Indices | hymn-kernel | pure kernel | **Done** |
 | [10](EPIC-10_WIT_Boundary.md) | WIT Boundary & WASM Component | hymn-component | boundary | Planned |

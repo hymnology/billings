@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use hymn_ingest::{HymnalManifest, IngestError, Inventory};
+use hymn_ingest::{HymnalManifest, IngestError, Inventory, SegmentOverride};
 
 const HYMNALS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../hymnals");
 
@@ -34,6 +34,23 @@ fn every_manifest_is_valid_and_named_for_its_folder() {
             Some(m.slug.as_str()),
             dir.file_name().and_then(|n| n.to_str())
         );
+    }
+}
+
+#[test]
+fn every_correction_file_is_valid_and_inside_its_scan() {
+    for dir in Hymnals::dirs() {
+        let pages = HymnalManifest::load(&dir.join("manifest.yaml"))
+            .unwrap()
+            .scan
+            .pages;
+        for o in SegmentOverride::load(&dir).unwrap() {
+            assert!(
+                o.last.unwrap_or(o.first) <= pages,
+                "{}: {o:?}",
+                dir.display()
+            );
+        }
     }
 }
 

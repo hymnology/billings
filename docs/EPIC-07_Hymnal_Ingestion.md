@@ -35,10 +35,10 @@ UI later), audio.
 |---|---|
 | XML-crate decision | **Done** (`roxmltree`, Phase 0a) |
 | Kernel `import-musicxml` feature (pure mapping) | **Done** (2a) |
-| hymn-ingest crate + pipeline skeleton | Crate + `inventory` command (0a, 0b); later stages planned |
+| hymn-ingest crate + pipeline skeleton | **Done** (0a, 0b, 3a): `inventory` and `run` commands |
 | Hymnal inventory manifest format | **Done** (0b; first hymnal: `christmas-carols-new-and-old`) |
-| OMR stage (Audiveris orchestration) | Planned |
-| OCR stage (texts & hymnal indices) | Planned |
+| OMR stage (Audiveris orchestration) | **Done** (3a) |
+| OCR stage (texts & hymnal indices) | Page words done (3a); indices planned (3c) |
 | Review queue & triage metrics | Planned |
 | Golden set: 10 hand-verified hymns | Planned |
 
@@ -238,8 +238,40 @@ the hymnal's own metadata system audits our recognition of it.
 
 ### Phase 3 — Pipeline stages
 
-- [ ] **3a.** Segment + Omr + Ocr orchestration (process spawning lives
+- [x] **3a.** Segment + Omr + Ocr orchestration (process spawning lives
       here; tool presence detected, skipped-loudly like EPIC-06).
+
+> **3a corrigendum (2026-12-23).** Where the build differs from the sketch:
+> - **Order:** Inventory, Ocr, Segment, Omr. OCR runs first because a hymn's
+>   printed number and title, read by tesseract, are what Segment looks for.
+>   `segments.yaml` beside the manifest corrects it by hand.
+> - **Segments are whole pages**, not regions. In this book every hymn starts
+>   on a new page. A book with two hymns on a page needs regions later.
+> - The entry point is `Pipeline { tools, work, pages, through }.run(..)`, not a
+>   free `run`. `StageReport.flagged` is a list of sentences, not a count.
+> - Audiveris gets one PDF for each hymn, so a hymn on two pages comes back as
+>   one piece. It is told to write plain MusicXML, so nothing needs unzipping.
+>   Its time limit for one step is raised from 120 to 900 seconds; on a busy
+>   machine the default stopped a good run.
+> - **First real run** (Audiveris 5.11.0, Nos. I–X, upper staff only, against
+>   the golden set): 853 of 1191 notes found (72%), and 791 of those also have
+>   the right length. This is a rough count: it compares pitches without their
+>   order, and a note that both voices share counts twice in the golden set but
+>   once in the reading. The real measure is 4a. The lower staff is not scored,
+>   because of the clef (below). A two-page hymn takes 15–30 seconds on an idle
+>   machine.
+> - **Segment on the whole book:** by itself it finds 68 of the 70 hymns, four of
+>   them by working out a number that OCR misread; it names the two it cannot
+>   place. With the book's `segments.yaml` it finds all 70 and flags nothing.
+> - **Pages with only verses** make Audiveris fail the whole hymn, although it
+>   has read the other pages. It saves them in its own book file, so the pipeline
+>   runs it once more on that file. A page without music is flagged only when its
+>   words do not look like verses. With this, Nos. I–X all come out.
+> - **Two known weak spots for 3b:** (1) This book's old bass clef is often not
+>   recognized. Audiveris then names the notes as if in the treble clef and the
+>   MusicXML does not say so; its log does, and the run flags it. (2) Notes
+>   are lost, and in No. VIII many eighth notes come out as quarters, because
+>   the old straight flags are missed.
 - [ ] **3b.** Map + Emit with provenance; side-by-side review PDF via
       hymn-render.
 - [ ] **3c.** Index harvesting → candidate pairings; cross-check report.

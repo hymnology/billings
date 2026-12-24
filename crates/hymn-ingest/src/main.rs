@@ -2,52 +2,153 @@
 //!
 //! ```text
 //! hymn-ingest inventory <manifest.yaml>
+//! hymn-ingest run <manifest.yaml> [--through <stage>] [--pages <a>-<b>] [--work <folder>]
 //! ```
 //!
-//! Exit codes: 0 the scan matches its manifest; 1 it does not; 2 the command
-//! could not run (bad arguments, bad manifest, missing tool, unreadable file).
+//! Stages, in order: `inventory`, `ocr`, `segment`, `omr`. `run` goes through
+//! the last one unless `--through` says otherwise.
+//!
+//! Exit codes: 0 all is well; 1 something needs a look (the scan does not match
+//! its manifest, a page failed, a program is missing); 2 the command could not
+//! run (bad arguments, bad manifest, unreadable file).
 
+use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use hymn_ingest::{HymnalManifest, Inventory};
+use hymn_ingest::{HymnalManifest, IngestError, Inventory, Pipeline, Stage, Toolbox};
 
 /// A parsed command line.
+#[derive(Debug, PartialEq)]
 enum Cli {
-    Inventory { manifest: PathBuf },
+    Inventory {
+        manifest: PathBuf,
+    },
+    Run {
+        manifest: PathBuf,
+        through: Stage,
+        pages: Option<RangeInclusive<u32>>,
+        work: PathBuf,
+    },
 }
 
 impl Cli {
-    const USAGE: &'static str = "usage: hymn-ingest inventory <manifest.yaml>";
+    const USAGE: &'static str = "usage: hymn-ingest inventory <manifest.yaml>
+       hymn-ingest run <manifest.yaml> [--through inventory|ocr|segment|omr]
+                       [--pages <first>-<last>] [--work <folder>]";
+    /// Where `run` puts its results, below the current folder.
+    const WORK: &'static str = "ingest-work";
 
     fn parse(args: &[String]) -> Result<Cli, String> {
         match args {
             [cmd, manifest] if cmd == "inventory" => Ok(Cli::Inventory {
                 manifest: PathBuf::from(manifest),
             }),
+            [cmd, manifest, options @ ..] if cmd == "run" && !manifest.starts_with("--") => {
+                let (mut through, mut pages) = (Stage::Omr, None);
+                let mut work = PathBuf::from(Self::WORK);
+                for option in options.chunks(2) {
+                    let [name, value] = option else {
+                        return Err(Self::USAGE.to_owned());
+                    };
+                    match name.as_str() {
+                        "--through" => {
+                            through = Stage::from_name(value).ok_or_else(|| {
+                                format!("no stage named {value}\n{}", Self::USAGE)
+                            })?;
+                        }
+                        "--pages" => {
+                            pages = Some(Self::page_range(value).ok_or_else(|| {
+                                format!("--pages wants 22 or 22-25, not {value}\n{}", Self::USAGE)
+                            })?);
+                        }
+                        "--work" => work = PathBuf::from(value),
+                        _ => return Err(Self::USAGE.to_owned()),
+                    }
+                }
+                Ok(Cli::Run {
+                    manifest: PathBuf::from(manifest),
+                    through,
+                    pages,
+                    work,
+                })
+            }
             _ => Err(Self::USAGE.to_owned()),
         }
     }
 
-    fn run(self) -> Result<bool, hymn_ingest::IngestError> {
+    /// `"22-25"` or `"22"`.
+    fn page_range(text: &str) -> Option<RangeInclusive<u32>> {
+        let (first, last) = text.split_once('-').unwrap_or((text, text));
+        let (first, last) = (first.parse().ok()?, last.parse().ok()?);
+        (0 < first && first <= last).then_some(first..=last)
+    }
+
+    fn run(self) -> Result<bool, IngestError> {
         match self {
-            Cli::Inventory { manifest } => {
-                let m = HymnalManifest::load(&manifest)?;
-                let dir = manifest.parent().unwrap_or(Path::new("."));
-                let report = Inventory::take(&m, dir)?;
-                println!("{} — {} ({})", m.slug.as_str(), m.title, m.year);
-                println!("  scan:   {}", m.scan_path(dir).display());
-                println!("  pages:  {}", report.facts.pages);
-                println!("  sha256: {}", report.facts.sha256);
-                for mismatch in &report.mismatches {
-                    println!("  MISMATCH: {mismatch}");
-                }
-                if report.is_clean() {
-                    println!("  ok: scan matches the manifest");
-                }
-                Ok(report.is_clean())
+            Cli::Inventory { manifest } => Self::inventory(&manifest),
+            Cli::Run {
+                manifest,
+                through,
+                pages,
+                work,
+            } => {
+                let pipeline = Pipeline {
+                    tools: Toolbox::discover(),
+                    work,
+                    pages,
+                    through,
+                };
+                Self::pipeline(&pipeline, &manifest)
             }
         }
+    }
+
+    fn inventory(manifest: &Path) -> Result<bool, IngestError> {
+        let m = HymnalManifest::load(manifest)?;
+        let dir = manifest.parent().unwrap_or(Path::new("."));
+        let report = Inventory::take(&m, dir)?;
+        println!("{} — {} ({})", m.slug.as_str(), m.title, m.year);
+        println!("  scan:   {}", m.scan_path(dir).display());
+        println!("  pages:  {}", report.facts.pages);
+        println!("  sha256: {}", report.facts.sha256);
+        for mismatch in &report.mismatches {
+            println!("  MISMATCH: {mismatch}");
+        }
+        if report.is_clean() {
+            println!("  ok: scan matches the manifest");
+        }
+        Ok(report.is_clean())
+    }
+
+    fn pipeline(pipeline: &Pipeline, manifest: &Path) -> Result<bool, IngestError> {
+        let m = HymnalManifest::load(manifest)?;
+        let dir = manifest.parent().unwrap_or(Path::new("."));
+        let report = pipeline.run(&m, dir)?;
+        println!("{} — {} ({})", m.slug.as_str(), m.title, m.year);
+        for s in &report.stages {
+            match &s.skipped {
+                Some(why) => println!("  {}: SKIPPED — {why}", s.stage),
+                None => println!(
+                    "  {}: {} ok ({} from an earlier run), {} to look at",
+                    s.stage,
+                    s.ok,
+                    s.reused,
+                    s.flagged.len()
+                ),
+            }
+            for flag in &s.flagged {
+                println!("    - {flag}");
+            }
+        }
+        for s in &report.plan.segments {
+            println!(
+                "  hymn {}: pages {}-{}, {}",
+                s.number, s.first, s.last, s.title
+            );
+        }
+        println!("  results: {}", report.folder.display());
+        Ok(report.is_clean())
     }
 }
 
@@ -91,8 +192,46 @@ mod tests {
     }
 
     #[test]
+    fn parses_the_run_command() {
+        assert_eq!(
+            Cli::parse(&Fixture::args(&["run", "m.yaml"])),
+            Ok(Cli::Run {
+                manifest: "m.yaml".into(),
+                through: Stage::Omr,
+                pages: None,
+                work: "ingest-work".into(),
+            })
+        );
+        let all = "run m.yaml --pages 22-25 --work w --through segment";
+        assert_eq!(
+            Cli::parse(&Fixture::args(&all.split(' ').collect::<Vec<_>>())),
+            Ok(Cli::Run {
+                manifest: "m.yaml".into(),
+                through: Stage::Segment,
+                pages: Some(22..=25),
+                work: "w".into(),
+            })
+        );
+    }
+
+    #[test]
+    fn refuses_bad_run_options() {
+        for bad in [
+            "run --pages 3",
+            "run m.yaml --pages",
+            "run m.yaml --pages 0-3",
+            "run m.yaml --pages 5-3",
+            "run m.yaml --through lunch",
+            "run m.yaml --fast yes",
+        ] {
+            let args = Fixture::args(&bad.split(' ').collect::<Vec<_>>());
+            assert!(Cli::parse(&args).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
     fn refuses_anything_else_with_usage() {
-        for bad in [&[][..], &["inventory"][..], &["run", "m.yaml"][..]] {
+        for bad in [&[][..], &["inventory"][..], &["walk", "m.yaml"][..]] {
             assert_eq!(
                 Cli::parse(&Fixture::args(bad)).err().as_deref(),
                 Some(Cli::USAGE)

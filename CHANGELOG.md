@@ -5,6 +5,17 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — the ingestion pipeline up to OMR (EPIC-07 Phase 3a)
+
+- `hymn-ingest run <manifest.yaml>` checks the scan, reads the words of every
+  page (tesseract), finds which pages belong to which hymn, and reads each
+  hymn's music (Audiveris) into MusicXML. Options: `--through`, `--pages`,
+  `--work`.
+- Results go to `ingest-work/` (git-ignored), under the scan's hash and the
+  program's version. A second run reuses them.
+- `hymnals/<slug>/segments.yaml` corrects hymn pages by hand; it is optional.
+- A missing program skips its stage and says how to install it.
+
 ### Added — MusicXML import (EPIC-07 Phase 2a)
 
 - New opt-in kernel feature `import-musicxml`, also part of `full`.
