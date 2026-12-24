@@ -5,6 +5,14 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Changed — beams and slurs follow the syllables
+
+- A beam joins only notes of one syllable. Short notes with a syllable each print
+  with flags. A lower voice without slurs takes its syllables from the tune.
+- A slur no longer prints where one beam covers all its notes. The corpus files
+  keep their slurs: they still say which notes share a syllable.
+- The proof sheet does not change.
+
 ### Added — verses in two columns (EPIC-07 Phase 5f)
 
 - `hymn-ingest run` sees when the verses of a page stand in two columns, and reads

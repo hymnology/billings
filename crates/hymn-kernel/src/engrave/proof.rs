@@ -9,6 +9,7 @@ use crate::tune::duration::Dur;
 use crate::tune::melody::{Event, Melody, Phrase, SlurFlag};
 use crate::tune::{Arrangement, PrintedSystem};
 
+use super::beams::Marks;
 use super::{EngraveOptions, Lily, LilySource, LyricPlacement, Paper};
 
 impl Lily {
@@ -48,7 +49,8 @@ impl Lily {
         for (voice, name) in super::score::VOICES {
             if let Some(melody) = arr.part(voice) {
                 let events = Self::events_between(melody, from, to)?;
-                let line = Self::render_phrase(&Phrase::new(events));
+                let phrase = Phrase::new(events);
+                let line = Self::render_phrase(&phrase, &Marks::slurs(&phrase));
                 out.push_str(&format!("{name} = {{\n    {line}\n}}\n\n"));
             }
         }

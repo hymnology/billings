@@ -15,6 +15,7 @@ use core::fmt;
 use crate::hymn::Hymn;
 use crate::tune::pitch::{Interval, TransposeError};
 
+mod beams;
 mod book;
 mod escape;
 mod header;

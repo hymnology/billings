@@ -3,11 +3,12 @@
 //! A setting with fewer voices degrades gracefully (a lone soprano is one staff,
 //! one voice, no stem splitting).
 
-use crate::tune::melody::{Event, Melody, Phrase, SlurFlag};
+use crate::tune::melody::{Melody, Phrase};
 use crate::tune::{Arrangement, Voice};
 
 use super::Lily;
 use super::LyricPlacement;
+use super::beams::{Beams, Marks};
 
 pub(super) const VOICES: [(Voice, &str); 4] = [
     (Voice::Soprano, "soprano"),
@@ -17,37 +18,28 @@ pub(super) const VOICES: [(Voice, &str); 4] = [
 ];
 
 impl Lily {
-    /// Render one phrase's events, computing each slur's closing point from the
-    /// following event (a `Continue` note closes the slur when the next event is
-    /// not another `Continue`).
-    pub(super) fn render_phrase(phrase: &Phrase) -> String {
-        let events = &phrase.events;
-        let mut tokens = Vec::with_capacity(events.len());
-        for (i, ev) in events.iter().enumerate() {
-            let closes = matches!(
-                ev,
-                Event::Note {
-                    slur: SlurFlag::Continue,
-                    ..
-                }
-            ) && !matches!(
-                events.get(i + 1),
-                Some(Event::Note {
-                    slur: SlurFlag::Continue,
-                    ..
-                })
-            );
-            tokens.push(Self::event(ev, closes));
-        }
+    /// Render one phrase's events, each with its slur and beam signs.
+    pub(super) fn render_phrase(phrase: &Phrase, marks: &[Marks]) -> String {
+        let tokens: Vec<String> = phrase
+            .events
+            .iter()
+            .zip(marks)
+            .map(|(event, marks)| Self::event(event, *marks))
+            .collect();
         tokens.join(" ")
     }
 
     /// Render a voice, one phrase per source line. The printed line ends
     /// before each phrase in `line_starts` (see [`Lily::global_definition`]).
     /// A thin double bar and a label open the phrase `chorus`.
-    fn render_melody(m: &Melody, line_starts: &[usize], chorus: Option<usize>) -> String {
+    fn render_melody(
+        m: &Melody,
+        beams: &Beams,
+        line_starts: &[usize],
+        chorus: Option<usize>,
+    ) -> String {
         let mut out = String::new();
-        for (i, phrase) in m.phrases.iter().enumerate() {
+        for (i, (phrase, marks)) in m.phrases.iter().zip(beams.marks(m)).enumerate() {
             if i > 0 {
                 if chorus == Some(i) {
                     out.push_str(" \\bar \"||\"");
@@ -60,7 +52,7 @@ impl Lily {
             if chorus == Some(i) {
                 out.push_str("\\sectionLabel \"Chorus\" ");
             }
-            out.push_str(&Self::render_phrase(phrase));
+            out.push_str(&Self::render_phrase(phrase, &marks));
         }
         out
     }
@@ -72,6 +64,9 @@ impl Lily {
     /// whole phrase, even mid-bar, so the next line opens with its own upbeat,
     /// as hymnals print it. A setting it cannot divide breaks at bar lines,
     /// LilyPond's default.
+    ///
+    /// LilyPond sets no beams of its own: it beams by the beat, across syllables
+    /// (see [`Beams`]).
     ///
     /// `suffix` namespaces the name as in [`Lily::voice_definitions`].
     pub(crate) fn global_definition(arr: &Arrangement, suffix: &str) -> String {
@@ -85,7 +80,8 @@ impl Lily {
             ""
         };
         format!(
-            "global{suffix} = {{\n  \\key {}\n  \\time {}/{}\n{partial}{breaks}}}\n\n",
+            "global{suffix} = {{\n  \\key {}\n  \\time {}/{}\n{partial}\
+             \x20 \\set Score.autoBeaming = ##f\n{breaks}}}\n\n",
             Self::key(&arr.key),
             arr.time.beats,
             arr.time.unit
@@ -105,6 +101,7 @@ impl Lily {
         let mut out = String::new();
         // Line breaks, the double bar and the label belong to the whole score,
         // so one voice carries them.
+        let beams = Beams::new(arr);
         let mut chorus = chorus;
         let mut line_starts: Vec<usize> = Self::printed_lines(arr)
             .unwrap_or_default()
@@ -115,7 +112,7 @@ impl Lily {
             if let Some(m) = arr.part(voice) {
                 out.push_str(&format!(
                     "{name}{suffix} = {{\n    {}\n    \\bar \"|.\"\n}}\n\n",
-                    Self::render_melody(m, &line_starts, chorus)
+                    Self::render_melody(m, &beams, &line_starts, chorus)
                 ));
                 line_starts.clear();
                 chorus = None;
@@ -276,6 +273,7 @@ mod tests {
         assert_eq!(
             Lily::global_definition(&arr, "a"),
             "globala = {\n  \\key g \\major\n  \\time 4/4\n  \\partial 4\n\
+             \x20 \\set Score.autoBeaming = ##f\n\
              \x20 \\set Score.forbidBreakBetweenBarLines = ##f\n\
              \x20 \\override Score.NonMusicalPaperColumn.line-break-permission = ##f\n}\n\n"
         );
@@ -286,6 +284,7 @@ mod tests {
         assert_eq!(
             Lily::global_definition(&Arrangement::azmon_satb(), ""),
             "global = {\n  \\key g \\major\n  \\time 4/4\n\
+             \x20 \\set Score.autoBeaming = ##f\n\
              \x20 \\set Score.forbidBreakBetweenBarLines = ##f\n\
              \x20 \\override Score.NonMusicalPaperColumn.line-break-permission = ##f\n}\n\n"
         );

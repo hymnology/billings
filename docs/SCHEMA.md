@@ -134,6 +134,9 @@ Event fields:
 | `slur` | `start` / `continue` — a melisma (one syllable over several notes) | `none` |
 | `fermata` | a pause over the note | `false` |
 
+Mark every melisma, also one the book shows only with a beam. The page prints a
+beam for its short notes, and a slur only where no single beam covers it.
+
 The number of **syllable-bearing** notes per phrase (notes minus slur/tie
 continuations) is the tune's *lyric capacity* — it must match a text's meter for
 the two to pair.
