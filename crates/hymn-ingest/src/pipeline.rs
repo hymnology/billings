@@ -20,7 +20,7 @@ use crate::inventory::{Inventory, ScanFacts};
 use crate::manifest::HymnalManifest;
 use crate::review::Review;
 use crate::segment::{PageLook, Segment, SegmentOverride, SegmentPlan};
-use crate::toolbox::Toolbox;
+use crate::toolbox::{MusicReader, Toolbox};
 use crate::verses::Verses;
 
 /// The stages, in the order they run.
@@ -146,6 +146,8 @@ impl RunReport {
 pub struct Pipeline {
     /// The outside programs.
     pub tools: Toolbox,
+    /// Which of them reads the music.
+    pub reader: MusicReader,
     /// Where results go. Safe to delete; everything in it can be made again.
     pub work: PathBuf,
     /// Where the drafts go, one folder for each hymnal. A person corrects them
@@ -158,8 +160,10 @@ pub struct Pipeline {
 }
 
 impl Pipeline {
-    /// What Audiveris printed, next to the music it wrote.
-    const OMR_LOG: &'static str = "audiveris-output.txt";
+    /// The file with what the music reader printed, next to the music it wrote.
+    fn omr_log(reader: MusicReader) -> String {
+        format!("{}-output.txt", reader.name().to_lowercase())
+    }
 
     /// Run every stage up to [`Pipeline::through`].
     ///
@@ -240,7 +244,7 @@ impl Pipeline {
                     music_by: music.by.clone(),
                 };
                 let (map, drafts) =
-                    Self::map(manifest, &source, &report.plan.segments, &words, &music);
+                    self.map(manifest, &source, &report.plan.segments, &words, &music);
                 report.stages.push(map);
                 if self.through >= Stage::Emit {
                     let folder = self.incoming.join(manifest.slug.as_str());
@@ -382,8 +386,8 @@ impl Pipeline {
         Ok((report, plan))
     }
 
-    /// Read every hymn's music, one after the other: Audiveris takes gigabytes
-    /// of memory. `verses` are the pages where no music is expected. Also returns
+    /// Read every hymn's music, one after the other: homr uses all cores, and
+    /// Audiveris takes gigabytes of memory. `verses` are the pages where no music is expected. Also returns
     /// the folder with the music of each hymn, by number.
     fn omr(
         &self,
@@ -393,7 +397,7 @@ impl Pipeline {
         folder: &Path,
     ) -> Result<(StageReport, Reading<PathBuf>), IngestError> {
         let mut report = StageReport::new(Stage::Omr);
-        let version = match Toolbox::version(&self.tools.audiveris, "-version") {
+        let version = match self.tools.music_version(self.reader) {
             Ok(version) => version,
             Err(e) => {
                 report.skipped = Some(e.to_string());
@@ -401,7 +405,8 @@ impl Pipeline {
             }
         };
         let mut dirs = BTreeMap::new();
-        let results = folder.join(format!("omr-audiveris-{version}"));
+        let name = self.reader.name();
+        let results = folder.join(format!("omr-{}-{version}", name.to_lowercase()));
         Self::make_dir(&results)?;
         for segment in segments {
             // The pages are in the name: a corrected span is a new result.
@@ -414,43 +419,89 @@ impl Pipeline {
             let dir = results.join(format!("{number:03}-p{first:04}-{last:04}"));
             let made = Self::once(&dir, |part| {
                 Self::make_dir(part)?;
-                let pdf = part.join(format!("{number:03}.pdf"));
-                self.tools.take_pages(scan, (*first, *last), part, &pdf)?;
-                let log = self.tools.read_music(&pdf, last - first + 1, part)?;
-                let path = part.join(Self::OMR_LOG);
+                let log = match self.reader {
+                    MusicReader::Homr => self.read_pages(*first..=*last, folder, part)?,
+                    MusicReader::Audiveris => {
+                        let pdf = part.join(format!("{number:03}.pdf"));
+                        self.tools.take_pages(scan, (*first, *last), part, &pdf)?;
+                        self.tools.read_music(&pdf, last - first + 1, part)?
+                    }
+                };
+                let path = part.join(Self::omr_log(self.reader));
                 std::fs::write(&path, log).map_err(|e| Self::io(&path, e))
             });
             match made {
                 Ok(reused) => {
                     report.ok += 1;
                     report.reused += usize::from(reused);
-                    let parts = Toolbox::music_files(&dir)?.len();
-                    if parts > 1 {
-                        report
-                            .flagged
-                            .push(format!("hymn {number}: read as {parts} separate pieces"));
-                    }
-                    let path = dir.join(Self::OMR_LOG);
-                    let log = std::fs::read_to_string(&path).map_err(|e| Self::io(&path, e))?;
-                    let silent = Toolbox::pages_without_music(&log);
-                    let odd = silent
-                        .into_iter()
-                        .map(|n| first + n.saturating_sub(1))
-                        .filter(|page| !verses.contains(page));
+                    let silent = match self.reader {
+                        MusicReader::Homr => (*first..=*last)
+                            .filter(|page| !Self::page_music(&dir, *page).is_file())
+                            .collect(),
+                        MusicReader::Audiveris => {
+                            let parts = Toolbox::music_files(&dir)?.len();
+                            if parts > 1 {
+                                report.flagged.push(format!(
+                                    "hymn {number}: read as {parts} separate pieces"
+                                ));
+                            }
+                            let path = dir.join(Self::omr_log(self.reader));
+                            let log =
+                                std::fs::read_to_string(&path).map_err(|e| Self::io(&path, e))?;
+                            let silent = Toolbox::pages_without_music(&log).into_iter();
+                            silent
+                                .map(|n| first + n.saturating_sub(1))
+                                .collect::<Vec<_>>()
+                        }
+                    };
+                    let odd = silent.into_iter().filter(|page| !verses.contains(page));
                     report.flagged.extend(odd.map(|page| {
-                        format!("hymn {number}: Audiveris found no music on page {page}")
+                        format!("hymn {number}: {name} found no music on page {page}")
                     }));
                     dirs.insert(*number, dir);
                 }
                 Err(e) => report.flagged.push(format!("hymn {number}: {e}")),
             }
         }
-        let by = format!("Audiveris {version}");
+        let by = format!("{name} {version}");
         Ok((report, Reading { by, items: dirs }))
+    }
+
+    /// Read the pictures of a hymn's pages with homr into the folder `part`.
+    /// Returns what it printed.
+    fn read_pages(
+        &self,
+        pages: RangeInclusive<u32>,
+        folder: &Path,
+        part: &Path,
+    ) -> Result<String, IngestError> {
+        let mut logs = String::new();
+        let mut has_music = false;
+        for page in pages {
+            // homr writes beside the picture, so it gets a copy.
+            let picture = folder.join("pages").join(format!("p{page:04}.png"));
+            let copy = Self::page_music(part, page).with_extension("png");
+            std::fs::copy(&picture, &copy).map_err(|e| Self::io(&picture, e))?;
+            let (log, found) = self.tools.read_page_music(&copy)?;
+            std::fs::remove_file(&copy).map_err(|e| Self::io(&copy, e))?;
+            logs += &format!("== page {page}\n{log}\n");
+            has_music |= found;
+        }
+        if has_music {
+            Ok(logs)
+        } else {
+            Err(IngestError::BadMusic("homr found none on its pages".into()))
+        }
+    }
+
+    /// Where homr's music of a page is.
+    fn page_music(dir: &Path, page: u32) -> PathBuf {
+        dir.join(format!("p{page:04}.musicxml"))
     }
 
     /// Make a draft of every hymn whose music was read.
     fn map(
+        &self,
         manifest: &HymnalManifest,
         source: &Source,
         segments: &[Segment],
@@ -467,7 +518,7 @@ impl Pipeline {
             let pages: Vec<&str> = (segment.first..=segment.last)
                 .map(|page| words.items.get(&page).map_or("", String::as_str))
                 .collect();
-            let draft = Self::read_setting(dir).and_then(|setting| {
+            let draft = self.read_setting(dir, segment).and_then(|setting| {
                 Draft::new(manifest, source, segment, setting, Verses::read(&pages))
             });
             match draft {
@@ -484,18 +535,30 @@ impl Pipeline {
         (report, drafts)
     }
 
-    /// The music in a folder that Omr made: its first piece, with the clefs that
-    /// Audiveris did not find.
-    fn read_setting(dir: &Path) -> Result<ImportedSetting, IngestError> {
+    /// The music in a folder that Omr made: all of homr's pages, or the first
+    /// piece of Audiveris with the clefs that it did not find.
+    fn read_setting(&self, dir: &Path, segment: &Segment) -> Result<ImportedSetting, IngestError> {
+        let bad = |e: hymn_kernel::import::ImportError| IngestError::BadMusic(e.to_string());
+        if self.reader == MusicReader::Homr {
+            let mut pages = Vec::new();
+            for (number, page) in (1..).zip(segment.first..=segment.last) {
+                let path = Self::page_music(dir, page);
+                if path.is_file() {
+                    let xml = std::fs::read_to_string(&path).map_err(|e| Self::io(&path, e))?;
+                    pages.push((number, xml));
+                }
+            }
+            let pages: Vec<_> = pages.iter().map(|(n, xml)| (*n, xml.as_str())).collect();
+            return MusicXml::setting_from_pages(&pages).map_err(bad);
+        }
         let files = Toolbox::music_files(dir)?;
         let Some(file) = files.first() else {
             return Err(IngestError::BadMusic("there is no MusicXML file".into()));
         };
         let xml = std::fs::read_to_string(file).map_err(|e| Self::io(file, e))?;
-        let path = dir.join(Self::OMR_LOG);
+        let path = dir.join(Self::omr_log(self.reader));
         let log = std::fs::read_to_string(&path).map_err(|e| Self::io(&path, e))?;
-        MusicXml::setting_with_missing_clefs(&xml, &Toolbox::missing_clefs(&log))
-            .map_err(|e| IngestError::BadMusic(e.to_string()))
+        MusicXml::setting_with_missing_clefs(&xml, &Toolbox::missing_clefs(&log)).map_err(bad)
     }
 
     /// Write the drafts below `folder`. A file that is there already may hold a
@@ -668,6 +731,17 @@ mod tests {
             }
         }
 
+        /// A stand-in for homr, installed the way Python programs are.
+        fn homr(&self, script: &str) -> Tool {
+            let info = "lib/python3.12/site-packages/homr-1.0.0.dist-info";
+            std::fs::create_dir_all(self.dir.join(info)).unwrap();
+            std::fs::create_dir_all(self.dir.join("bin")).unwrap();
+            Tool {
+                name: "homr",
+                ..self.tool("bin/homr", script)
+            }
+        }
+
         fn pipeline(&self, through: Stage) -> Pipeline {
             let scan = self.dir.join("scan.pdf");
             let version = |name: &str, flag: &str, v: &str| {
@@ -691,6 +765,8 @@ mod tests {
                         &(version("tesseract", "--version", "5.5.6")
                             + &format!("sed -n \"$(cat \"$1\")p\" '{}'", scan.display())),
                     ),
+                    // --no-title PICTURE
+                    homr: self.homr("exit 1"),
                     // ... -output DIR -- PDF
                     audiveris: self.tool(
                         "audiveris",
@@ -704,6 +780,7 @@ mod tests {
                             + "echo '<svg/>' > \"$4.svg\""),
                     ),
                 },
+                reader: MusicReader::Audiveris,
                 work: self.dir.join("work"),
                 incoming: self.dir.join("incoming"),
                 pages: None,
@@ -855,8 +932,74 @@ mod tests {
         let log = f
             .dir
             .join("work/test-book/aaaaaaaaaaaa/omr-audiveris-5.11.0/007-p0002-0003");
-        let log = std::fs::read_to_string(log.join(Pipeline::OMR_LOG)).unwrap();
+        let log = log.join(Pipeline::omr_log(MusicReader::Audiveris));
+        let log = std::fs::read_to_string(log).unwrap();
         assert_eq!(Toolbox::missing_clefs(&log).len(), 1);
+    }
+
+    #[test]
+    fn homr_reads_a_hymn_page_by_page() {
+        let f = Fixture::new("homr");
+        std::fs::write(f.dir.join("any.xml"), DraftFixture::XML).unwrap();
+        let mut pipeline = f.pipeline(Stage::Map);
+        pipeline.reader = MusicReader::Homr;
+        // A page picture holds the page's number. Pages 2 and 5 do
+        // not look like verses, so they are worth a look.
+        pipeline.tools.homr = f.homr(&format!(
+            "case $(cat \"$2\") in 2|5) echo 'No staffs found on any page' >&2; exit 2;; esac\n\
+             cp '{}' \"${{2%.png}}.musicxml\"",
+            f.dir.join("any.xml").display()
+        ));
+        let report = f.run(&pipeline);
+        let omr = &report.stages[3];
+        assert_eq!((omr.ok, omr.reused), (2, 0));
+        let flags = [
+            "hymn 7: homr found no music on page 2",
+            "hymn 8: homr found no music on page 5",
+        ];
+        assert_eq!(omr.flagged, flags);
+        let folder = report.folder.join("omr-homr-1.0.0/008-p0004-0005");
+        let mut files: Vec<_> = std::fs::read_dir(folder)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        files.sort();
+        assert_eq!(files, ["homr-output.txt", "p0004.musicxml"]);
+        // The draft knows that its music stands on the hymn's second page.
+        assert_eq!(report.drafts.len(), 2);
+        assert_eq!(report.drafts[0].systems[0].page, 2);
+        let files = report.drafts[1].files().unwrap();
+        assert!(files[1].1.contains("read-by: homr 1.0.0\n"));
+
+        assert_eq!(f.run(&pipeline).stages[3].reused, 2);
+        // The other reader has its own results.
+        pipeline.reader = MusicReader::Audiveris;
+        assert_eq!(f.run(&pipeline).stages[3].reused, 0);
+    }
+
+    #[test]
+    fn homr_that_fails_or_finds_nothing_says_why() {
+        let f = Fixture::new("homr-bad");
+        let mut pipeline = f.pipeline(Stage::Omr);
+        pipeline.reader = MusicReader::Homr;
+        pipeline.tools.homr = f.homr(
+            "case $(cat \"$2\") in 2|3) echo 'No staffs found on any page'; exit 2;; esac\n\
+             echo out of memory >&2; exit 1",
+        );
+        let omr = f.run(&pipeline).stages.remove(3);
+        assert_eq!((omr.ok, omr.flagged.len()), (0, 2));
+        assert!(
+            omr.flagged[0].contains("homr found none on its pages"),
+            "{omr:?}"
+        );
+        assert!(omr.flagged[1].contains("out of memory"), "{omr:?}");
+        // Installed, but without a version: no folder to put results in.
+        std::fs::remove_dir_all(f.dir.join("lib")).unwrap();
+        let omr = f.run(&pipeline).stages.remove(3);
+        assert!(omr.skipped.unwrap().contains("no version found"));
+        pipeline.tools.homr.program = f.dir.join("not-there");
+        let omr = f.run(&pipeline).stages.remove(3);
+        assert!(omr.skipped.unwrap().contains("homr not found"));
     }
 
     #[test]

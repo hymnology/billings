@@ -1,4 +1,4 @@
-//! The MusicXML mapper, tuned to what Audiveris writes.
+//! The MusicXML mapper, tuned to what Audiveris and homr write.
 //!
 //! It works in three steps:
 //!
@@ -52,33 +52,65 @@ impl MusicXml {
         xml: &str,
         missing: &[MissingClef],
     ) -> Result<ImportedSetting, ImportError> {
+        let doc = Self::parse(xml)?;
+        let mut reader = Reader::read(Self::score(&doc)?)?;
+        reader.settle_key();
+        reader.assume_clefs(missing);
+        reader.into_setting()
+    }
+
+    /// Read a hymn whose pages are a file each, as homr writes them. Each page
+    /// comes with its number in the hymn; pages without music are not given.
+    ///
+    /// homr takes printed lines for different instruments when their brackets do
+    /// not look alike. A file with several pairs of a treble and a bass staff is
+    /// taken as one pair, and its lines are put in the order in which they stand
+    /// on the page.
+    ///
+    /// # Errors
+    ///
+    /// As [`MusicXml::setting_from_str`], for any of the pages.
+    pub fn setting_from_pages(pages: &[(u32, &str)]) -> Result<ImportedSetting, ImportError> {
+        let docs = pages
+            .iter()
+            .map(|(number, xml)| Ok((*number, Self::parse(xml)?)))
+            .collect::<Result<Vec<_>, ImportError>>()?;
+        let roots = docs
+            .iter()
+            .map(|(number, doc)| Ok((*number, Self::score(doc)?)))
+            .collect::<Result<Vec<_>, ImportError>>()?;
+        let mut reader = Reader::read_pages(&roots)?;
+        reader.settle_key();
+        reader.assume_clefs(&[]);
+        reader.into_setting()
+    }
+
+    fn parse(xml: &str) -> Result<Document<'_>, ImportError> {
         // Audiveris writes a DOCTYPE line, which the parser refuses by default.
         // No external entity is ever fetched.
         let options = ParsingOptions {
             allow_dtd: true,
             ..ParsingOptions::default()
         };
-        let doc = Document::parse_with_options(xml, options).map_err(|err| {
+        Document::parse_with_options(xml, options).map_err(|err| {
             let pos = err.pos();
             ImportError::new(
                 format!("not readable as XML: {err}"),
                 Some((pos.row as usize, pos.col as usize)),
             )
-        })?;
+        })
+    }
+
+    fn score<'a, 'i>(doc: &'a Document<'i>) -> Result<Node<'a, 'i>, ImportError> {
         let root = doc.root_element();
-        if !root.has_tag_name("score-partwise") {
-            return Err(ImportError::new(
-                format!(
-                    "expected a score-partwise document, found <{}>",
-                    root.tag_name().name()
-                ),
-                None,
-            ));
+        if root.has_tag_name("score-partwise") {
+            return Ok(root);
         }
-        let mut reader = Reader::read(root)?;
-        reader.settle_key();
-        reader.assume_clefs(missing);
-        reader.into_setting()
+        let found = root.tag_name().name();
+        Err(ImportError::new(
+            format!("expected a score-partwise document, found <{found}>"),
+            None,
+        ))
     }
 
     /// The first child element with this name.
@@ -571,13 +603,104 @@ struct KeySign {
     key: Key,
 }
 
+/// A printed line of a page that has a file of its own.
+struct PageLine<'a, 'i> {
+    /// The measures of each staff.
+    staves: Vec<Vec<Node<'a, 'i>>>,
+    /// The first `<attributes>` of each staff. They count again when the line
+    /// before comes from other parts of the file.
+    attributes: Vec<Option<Node<'a, 'i>>>,
+    /// Which parts of the file it comes from.
+    group: usize,
+    /// Where it stands on the page, from the top.
+    height: Option<i64>,
+}
+
+impl<'a, 'i> PageLine<'a, 'i> {
+    /// The lines of a page, from top to bottom.
+    fn all(root: Node<'a, 'i>) -> Vec<PageLine<'a, 'i>> {
+        let parts: Vec<_> = root.children().filter(|n| n.has_tag_name("part")).collect();
+        // Treble, bass, treble, bass: not four voices, but pairs that homr could
+        // not put together.
+        let are_pairs = parts.len() > 2
+            && parts.len().is_multiple_of(2)
+            && parts.iter().enumerate().all(|(i, part)| {
+                let mut clefs = part.descendants().filter(|n| n.has_tag_name("clef"));
+                let sign = clefs.next().and_then(|clef| MusicXml::text(clef, "sign"));
+                sign == Some(if i % 2 == 0 { "G" } else { "F" })
+            });
+        let size = if are_pairs { 2 } else { parts.len().max(1) };
+        let mut lines = Vec::new();
+        for (group, parts) in parts.chunks(size).enumerate() {
+            let mut staves: Vec<_> = parts.iter().map(|p| Self::split(*p).into_iter()).collect();
+            let attributes: Vec<_> = parts
+                .iter()
+                .map(|p| p.descendants().find(|n| n.has_tag_name("attributes")))
+                .collect();
+            loop {
+                let line: Vec<Vec<_>> = staves
+                    .iter_mut()
+                    .map(|staff| staff.next().unwrap_or_default())
+                    .collect();
+                if line.iter().all(Vec::is_empty) {
+                    break;
+                }
+                lines.push(PageLine {
+                    height: Self::height(&line),
+                    staves: line,
+                    attributes: attributes.clone(),
+                    group,
+                });
+            }
+        }
+        if are_pairs && lines.iter().all(|line| line.height.is_some()) {
+            lines.sort_by_key(|line| line.height);
+        }
+        lines
+    }
+
+    /// The measures of a part, line by line.
+    fn split(part: Node<'a, 'i>) -> Vec<Vec<Node<'a, 'i>>> {
+        let mut lines: Vec<Vec<_>> = Vec::new();
+        for measure in part.children().filter(|n| n.has_tag_name("measure")) {
+            let is_new = MusicXml::child(measure, "print").is_some_and(|print| {
+                ["new-system", "new-page"]
+                    .iter()
+                    .any(|what| print.attribute(*what) == Some("yes"))
+            });
+            match lines.last_mut() {
+                Some(line) if !is_new => line.push(measure),
+                _ => lines.push(vec![measure]),
+            }
+        }
+        lines
+    }
+
+    /// The middle one of the heights that homr writes beside the notes, as
+    /// `<!-- imgpos: 286, 240 -->`: some are far off.
+    fn height(staves: &[Vec<Node<'a, 'i>>]) -> Option<i64> {
+        let mut heights: Vec<i64> = staves
+            .iter()
+            .flatten()
+            .flat_map(|measure| measure.descendants())
+            .filter(Node::is_comment)
+            .filter_map(|n| {
+                let (_, place) = n.text()?.split_once("imgpos:")?;
+                place.split_once(',')?.1.trim().parse().ok()
+            })
+            .collect();
+        heights.sort_unstable();
+        heights.get(heights.len() / 2).copied()
+    }
+}
+
 /// Everything read from the file. Time is counted in ticks, `whole` to a whole
 /// note, fine enough for every `<divisions>` in the file.
 struct Reader {
     whole: u64,
     measures: Vec<Measure>,
     /// Page and place on the page of every printed line, where the file has a
-    /// list of them.
+    /// list of them or the pages came one by one.
     places: Vec<(u32, usize)>,
     key: Option<Key>,
     /// The hymn's key signature as sharps, or as flats below zero.
@@ -595,11 +718,11 @@ impl Reader {
     /// The beat units a tick grid must be able to express, besides the notes.
     const FINEST_BEAT: u64 = 128;
 
-    fn read(root: Node<'_, '_>) -> Result<Reader, ImportError> {
+    fn new(roots: &[Node<'_, '_>]) -> Result<Reader, ImportError> {
         let mut reader = Reader {
-            whole: Self::grid(root)?,
+            whole: Self::grid(roots)?,
             measures: Vec::new(),
-            places: Self::places(root),
+            places: Vec::new(),
             key: None,
             fifths: 0,
             keys: Vec::new(),
@@ -607,9 +730,16 @@ impl Reader {
             time: None,
             notes: Vec::new(),
         };
-        if root.descendants().any(|n| n.has_tag_name("lyric")) {
+        let mut nodes = roots.iter().flat_map(Node::descendants);
+        if nodes.any(|n| n.has_tag_name("lyric")) {
             reader.note(None, ImportIssue::LyricsIgnored);
         }
+        Ok(reader)
+    }
+
+    fn read(root: Node<'_, '_>) -> Result<Reader, ImportError> {
+        let mut reader = Self::new(&[root])?;
+        reader.places = Self::places(root);
         for (part, node) in root
             .children()
             .filter(|n| n.has_tag_name("part"))
@@ -620,10 +750,65 @@ impl Reader {
         Ok(reader)
     }
 
+    /// Read pages that are a file each, with their numbers.
+    fn read_pages(pages: &[(u32, Node<'_, '_>)]) -> Result<Reader, ImportError> {
+        let roots: Vec<_> = pages.iter().map(|(_, root)| *root).collect();
+        let mut reader = Self::new(&roots)?;
+        let mut staves = None;
+        for &(page, root) in pages {
+            let lines = PageLine::all(root);
+            let Some(count) = lines.first().map(|line| line.staves.len()) else {
+                continue;
+            };
+            if *staves.get_or_insert(count) != count {
+                reader.note(None, ImportIssue::PageLeftOut { page });
+                continue;
+            }
+            let mut divisions = vec![1; count];
+            let mut group = None;
+            for (place, line) in (1..).zip(lines) {
+                reader.line(&line, group == Some(line.group), &mut divisions);
+                reader.places.push((page, place));
+                group = Some(line.group);
+            }
+        }
+        Ok(reader)
+    }
+
+    /// Add a printed line after the last measure. All its staves start there,
+    /// also when one had too few bars before. `goes_on` is false when the line
+    /// before does not come from the same parts.
+    fn line(&mut self, line: &PageLine<'_, '_>, goes_on: bool, divisions: &mut [u32]) {
+        let start = self.measures.len();
+        let count = line.staves.iter().map(Vec::len).max().unwrap_or(0);
+        self.measures.resize_with(start + count, Measure::default);
+        for (part, measures) in line.staves.iter().enumerate() {
+            if let Some(attributes) = line.attributes[part].filter(|_| !goes_on) {
+                if let Some(d) = MusicXml::number(attributes, "divisions") {
+                    divisions[part] = d;
+                }
+                // The line's own first measure may have them already.
+                let is_own = measures.first().copied() == attributes.parent();
+                if !is_own {
+                    self.attributes(part, (start, 0), attributes);
+                }
+            }
+            for (index, node) in (start..).zip(measures) {
+                self.measures[index].implicit |= node.attribute("implicit") == Some("yes");
+                self.measure(part, index, *node, &mut divisions[part]);
+            }
+        }
+        self.measures[start].new_system = true;
+    }
+
     /// Ticks per whole note: the smallest grid that fits every `<divisions>`.
-    fn grid(root: Node<'_, '_>) -> Result<u64, ImportError> {
+    fn grid(roots: &[Node<'_, '_>]) -> Result<u64, ImportError> {
         let mut whole = Self::FINEST_BEAT;
-        for node in root.descendants().filter(|n| n.has_tag_name("divisions")) {
+        for node in roots
+            .iter()
+            .flat_map(Node::descendants)
+            .filter(|n| n.has_tag_name("divisions"))
+        {
             let per_whole = node
                 .text()
                 .and_then(|t| t.trim().parse::<u32>().ok())
@@ -2285,6 +2470,146 @@ mod tests {
             "Bb4:1/4 Bb4:1/4 Bb4:1/4 Bb4:1/4 B4:1/4 B4:1/4 B4:1/4 F#4:1/4"
         );
         assert!(Show::issues(&s).contains(&(Some(2), ImportIssue::KeyConflict)));
+    }
+
+    /// Pages as homr writes them: one part for each staff, and after each note a
+    /// comment that says where on the page it stands.
+    struct Homr;
+
+    impl Homr {
+        /// A part from its lines: `(height on the page, bars of quarters)`.
+        fn part(clef: &str, divisions: u32, lines: &[(u32, &[&str])]) -> String {
+            let mut part = String::new();
+            for (l, (y, bars)) in lines.iter().enumerate() {
+                for (b, bar) in bars.iter().enumerate() {
+                    let start = match (l, b) {
+                        (0, 0) => format!(
+                            "<attributes><divisions>{divisions}</divisions>{}\
+                             <clef><sign>{clef}</sign></clef></attributes>",
+                            Lines::key(0)
+                        ),
+                        (_, 0) => Lines::LINE.to_string(),
+                        _ => String::new(),
+                    };
+                    let at = format!("<!-- imgpos: 99, {y} --></note>");
+                    let notes: String = bar
+                        .split(' ')
+                        .map(|p| Xml::note(p, divisions, "1/1", "").replace("</note>", &at))
+                        .collect();
+                    part += &Xml::bar(&(start + &notes));
+                }
+            }
+            part
+        }
+
+        fn page(parts: &[String]) -> String {
+            Xml::score(&parts.iter().map(String::as_str).collect::<Vec<_>>())
+        }
+
+        fn letters(m: &Melody) -> String {
+            Show::melody(m).replace(":1/4", "")
+        }
+    }
+
+    #[test]
+    fn pages_follow_each_other() {
+        // The two files count time in different steps.
+        let one = Homr::page(&[
+            Homr::part("G", 2, &[(100, &["C5 C5 C5 C5"]), (300, &["D5 D5 D5 D5"])]),
+            Homr::part("F", 2, &[(200, &["C3 C3 C3 C3"]), (400, &["D3 D3 D3 D3"])]),
+        ]);
+        let two = Homr::page(&[
+            Homr::part("G", 6, &[(100, &["E5 E5 E5 E5", "F5 F5 F5 F5"])]),
+            Homr::part("F", 6, &[(200, &["E3 E3 E3 E3", "F3 F3 F3 F3"])]),
+        ]);
+        let s = MusicXml::setting_from_pages(&[(1, &one), (3, &two)]).unwrap();
+        assert_eq!(
+            Homr::letters(&s.melody),
+            "C5 C5 C5 C5 D5 D5 D5 D5 E5 E5 E5 E5 F5 F5 F5 F5"
+        );
+        let bass = s.voicing.as_ref().unwrap().get(Voice::Bass).unwrap();
+        assert_eq!(
+            Homr::letters(bass),
+            "C3 C3 C3 C3 D3 D3 D3 D3 E3 E3 E3 E3 F3 F3 F3 F3"
+        );
+        let systems: Vec<_> = s
+            .systems
+            .iter()
+            .map(|s| (s.page, s.measures.len()))
+            .collect();
+        assert_eq!(systems, [(1, 1), (1, 1), (3, 2)]);
+    }
+
+    #[test]
+    fn lines_taken_for_other_instruments_go_back_in_page_order() {
+        let quarters = |p: &str| [p; 4].join(" ");
+        let [c5, d5, e5] = ["C5", "D5", "E5"].map(quarters);
+        let [c3, d3, e3] = ["C3", "D3", "E3"].map(quarters);
+        // The second line stands between the two of the first pair.
+        let pairs = [
+            Homr::part("G", 2, &[(100, &[&c5]), (500, &[&e5])]),
+            Homr::part("F", 2, &[(200, &[&c3]), (600, &[&e3])]),
+            Homr::part("G", 4, &[(300, &[&d5])]),
+            Homr::part("F", 4, &[(400, &[&d3])]),
+        ];
+        let s = MusicXml::setting_from_pages(&[(1, &Homr::page(&pairs))]).unwrap();
+        assert_eq!(Homr::letters(&s.melody), [&*c5, &d5, &e5].join(" "));
+        let bass = s.voicing.as_ref().unwrap().get(Voice::Bass).unwrap();
+        assert_eq!(Homr::letters(bass), [&*c3, &d3, &e3].join(" "));
+        assert_eq!(s.systems.len(), 3);
+        assert!(
+            !Show::issues(&s)
+                .iter()
+                .any(|(_, i)| *i == ImportIssue::KeyConflict)
+        );
+    }
+
+    #[test]
+    fn four_voices_on_four_staves_stay_four() {
+        let part = |clef, note: &str| Homr::part(clef, 2, &[(100, &[&[note; 4].join(" ")])]);
+        let score = Homr::page(&[
+            part("G", "C5"),
+            part("G", "G4"),
+            part("G", "E4"),
+            part("F", "C3"),
+        ]);
+        let s = MusicXml::setting_from_pages(&[(1, &score)]).unwrap();
+        assert_eq!(Show::voice(&s, Voice::Tenor), "E4:1/4 E4:1/4 E4:1/4 E4:1/4");
+        assert_eq!(s.systems.len(), 1);
+    }
+
+    #[test]
+    fn a_staff_with_too_few_bars_does_not_move_the_next_line() {
+        let page = Homr::page(&[
+            Homr::part(
+                "G",
+                2,
+                &[
+                    (100, &["C5 C5 C5 C5", "D5 D5 D5 D5"]),
+                    (300, &["E5 E5 E5 E5"]),
+                ],
+            ),
+            Homr::part("F", 2, &[(200, &["C3 C3 C3 C3"]), (400, &["E3 E3 E3 E3"])]),
+        ]);
+        let s = MusicXml::setting_from_pages(&[(1, &page)]).unwrap();
+        assert_eq!(
+            Show::voice(&s, Voice::Bass),
+            "C3:1/4 C3:1/4 C3:1/4 C3:1/4 r:1/1 E3:1/4 E3:1/4 E3:1/4 E3:1/4"
+        );
+    }
+
+    #[test]
+    fn a_page_with_another_number_of_staves_is_left_out() {
+        let two = Homr::page(&[
+            Homr::part("G", 2, &[(100, &["C5 C5 C5 C5"])]),
+            Homr::part("F", 2, &[(200, &["C3 C3 C3 C3"])]),
+        ]);
+        let one = Homr::page(&[Homr::part("G", 2, &[(100, &["D5 D5 D5 D5"])])]);
+        let s = MusicXml::setting_from_pages(&[(1, &two), (2, &one)]).unwrap();
+        assert_eq!(Homr::letters(&s.melody), "C5 C5 C5 C5");
+        assert!(Show::issues(&s).contains(&(None, ImportIssue::PageLeftOut { page: 2 })));
+        let nothing = MusicXml::setting_from_pages(&[]);
+        assert!(nothing.is_err());
     }
 
     #[test]

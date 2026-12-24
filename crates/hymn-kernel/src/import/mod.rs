@@ -108,6 +108,12 @@ pub enum ImportIssue {
         /// The staff on that page, counted from 1 at the top.
         staff: usize,
     },
+    /// The page has another number of staves than the first page with music, so
+    /// it is not known which voice goes on where. Its music was left out.
+    PageLeftOut {
+        /// The page, counted from 1.
+        page: u32,
+    },
     /// The measure does not fill its bar, or overfills it.
     MeasureLength {
         /// The length of a full bar.
@@ -191,6 +197,10 @@ impl fmt::Display for ImportNote {
             ImportIssue::ClefUnplaced { page, staff } => {
                 write!(f, "no clef on page {page}, staff {staff}; not corrected")
             }
+            ImportIssue::PageLeftOut { page } => write!(
+                f,
+                "the music of page {page} has another number of staves; left out"
+            ),
             ImportIssue::MeasureLength { expected, found } => write!(
                 f,
                 "measure lasts {}/{}, but a bar is {}/{}",
@@ -310,6 +320,11 @@ mod tests {
                     bass: true,
                 },
                 "measure 6: clef of staff 2 not clear; bass clef assumed for this line",
+            ),
+            (
+                None,
+                ImportIssue::PageLeftOut { page: 2 },
+                "the music of page 2 has another number of staves; left out",
             ),
             (
                 Some(7),

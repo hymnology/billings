@@ -9,6 +9,33 @@ use hymn_kernel::import::MissingClef;
 use crate::error::IngestError;
 use crate::tool::Tool;
 
+/// The program that reads the music.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum MusicReader {
+    /// homr, a neural network. It reads the picture of a page.
+    #[default]
+    Homr,
+    /// Audiveris. It reads a PDF of the whole hymn.
+    Audiveris,
+}
+
+impl MusicReader {
+    /// The reader with this name, as the command line has it.
+    pub fn from_name(name: &str) -> Option<MusicReader> {
+        [MusicReader::Homr, MusicReader::Audiveris]
+            .into_iter()
+            .find(|reader| reader.name().eq_ignore_ascii_case(name))
+    }
+
+    /// Its own spelling of its name.
+    pub fn name(self) -> &'static str {
+        match self {
+            MusicReader::Homr => "homr",
+            MusicReader::Audiveris => "Audiveris",
+        }
+    }
+}
+
 /// Every outside program, each replaceable (tests put stand-ins here).
 #[derive(Clone, Debug)]
 pub struct Toolbox {
@@ -20,6 +47,8 @@ pub struct Toolbox {
     pub pdfunite: Tool,
     /// Reads words from a picture.
     pub tesseract: Tool,
+    /// Reads music from the picture of a page and writes MusicXML.
+    pub homr: Tool,
     /// Reads music from a PDF and writes MusicXML.
     pub audiveris: Tool,
     /// Draws the music that was read.
@@ -34,10 +63,11 @@ impl Toolbox {
     /// The longest that one step may take inside Audiveris, in seconds. Its own
     /// default, 120, is too short on a busy machine.
     const OMR_STEP_SECONDS: u32 = 900;
-    /// The longest that Audiveris may take for one page of a hymn.
+    /// The longest that a music reader may take for one page of a hymn.
     const OMR_LIMIT_PER_PAGE: Duration = Duration::from_secs(30 * 60);
 
-    /// The programs on `PATH`; Audiveris also where its Mac installer puts it.
+    /// The programs on `PATH`; homr and Audiveris also where their installers put
+    /// them.
     pub fn discover() -> Toolbox {
         let poppler = |name| Tool {
             name,
@@ -49,7 +79,14 @@ impl Toolbox {
             program: "audiveris".into(),
             install: "https://github.com/Audiveris/audiveris/releases",
         };
+        let homr = Tool {
+            name: "homr",
+            program: "homr".into(),
+            install: "uv tool install --python 3.12 'homr[cpu]' && homr --init",
+        };
+        let home = std::env::home_dir().unwrap_or_default();
         Toolbox {
+            homr: homr.first_installed(&[Path::new("homr"), &home.join(".local/bin/homr")]),
             pdftoppm: poppler("pdftoppm"),
             pdfseparate: poppler("pdfseparate"),
             pdfunite: poppler("pdfunite"),
@@ -89,6 +126,45 @@ impl Toolbox {
             .ok_or_else(|| IngestError::ToolFailed {
                 tool: tool.name,
                 detail: "it did not tell its version".to_owned(),
+            })
+    }
+
+    /// The version of the installed music reader.
+    pub fn music_version(&self, reader: MusicReader) -> Result<String, IngestError> {
+        match reader {
+            MusicReader::Audiveris => Self::version(&self.audiveris, "-version"),
+            MusicReader::Homr => Self::python_version(&self.homr),
+        }
+    }
+
+    /// The version of a Python program that cannot tell it. The installer leaves
+    /// a folder `lib/python3.12/site-packages/homr-1.0.0.dist-info` beside the
+    /// `bin` folder with the program.
+    fn python_version(tool: &Tool) -> Result<String, IngestError> {
+        let missing = || IngestError::ToolMissing {
+            tool: tool.name,
+            install: tool.install,
+        };
+        let names = |dir: &Path| -> Vec<PathBuf> {
+            let entries = std::fs::read_dir(dir).into_iter().flatten().flatten();
+            entries.map(|entry| entry.path()).collect()
+        };
+        // The name on `PATH` is a link to the real place.
+        let program = tool.installed_at().ok_or_else(missing)?;
+        let program = program.canonicalize().map_err(|_| missing())?;
+        let root = program.parent().and_then(Path::parent);
+        let start = format!("{}-", tool.name);
+        root.into_iter()
+            .flat_map(|root| names(&root.join("lib")))
+            .flat_map(|python| names(&python.join("site-packages")))
+            .find_map(|path| {
+                let name = path.file_name()?.to_str()?;
+                let version = name.strip_prefix(&start)?.strip_suffix(".dist-info")?;
+                Some(version.to_owned())
+            })
+            .ok_or_else(|| IngestError::ToolFailed {
+                tool: tool.name,
+                detail: format!("no version found beside {}", program.display()),
             })
     }
 
@@ -143,7 +219,28 @@ impl Toolbox {
         self.pdfunite.run(&args, Self::PAGE_LIMIT).map(|_| ())
     }
 
-    /// Read the music in a PDF. Writes MusicXML files into `out_dir`: one, or
+    /// Read the music in the picture of a page with homr. It writes a MusicXML
+    /// file of the same name beside the picture. Returns what it printed, and
+    /// whether there was music on the page.
+    pub fn read_page_music(&self, png: &Path) -> Result<(String, bool), IngestError> {
+        // Without the option it also looks for a title, which costs time.
+        let args: [OsString; 2] = ["--no-title".into(), png.into()];
+        let (status, out) = self.homr.run_to_end(&args, Self::OMR_LIMIT_PER_PAGE)?;
+        let log = out.stdout + &out.stderr;
+        let has_music = png.with_extension("musicxml").is_file();
+        if status.success() && has_music {
+            return Ok((log, true));
+        }
+        if log.contains("No staffs found") {
+            return Ok((log, false));
+        }
+        Err(IngestError::ToolFailed {
+            tool: self.homr.name,
+            detail: format!("{status}: {}", Tool::tail(log.trim())),
+        })
+    }
+
+    /// Read the music in a PDF with Audiveris. Writes MusicXML files into `out_dir`: one, or
     /// one for each movement that Audiveris saw. Returns what it printed.
     pub fn read_music(
         &self,
@@ -266,6 +363,18 @@ impl Toolbox {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn music_readers_have_names() {
+        for reader in [MusicReader::Homr, MusicReader::Audiveris] {
+            assert_eq!(MusicReader::from_name(reader.name()), Some(reader));
+        }
+        assert_eq!(
+            MusicReader::from_name("audiveris"),
+            Some(MusicReader::Audiveris)
+        );
+        assert_eq!(MusicReader::from_name("homer"), None);
+    }
 
     #[test]
     fn missing_clefs_reads_page_and_staff() {

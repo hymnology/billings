@@ -3,13 +3,16 @@
 //! ```text
 //! hymn-ingest inventory <manifest.yaml>
 //! hymn-ingest run <manifest.yaml> [--through <stage>] [--pages <a>-<b>]
-//!                 [--work <folder>] [--incoming <folder>]
-//! hymn-ingest score <manifest.yaml> [--pages <a>-<b>] [--work <folder>]
+//!                 [--reader homr|audiveris] [--work <folder>]
+//!                 [--incoming <folder>]
+//! hymn-ingest score <manifest.yaml> [--pages <a>-<b>]
+//!                 [--reader homr|audiveris] [--work <folder>]
 //!                 [--corpus <folder>]
 //! ```
 //!
 //! Stages, in order: `inventory`, `ocr`, `segment`, `omr`, `map`, `emit`,
 //! `review`. `run` goes through the last one unless `--through` says otherwise.
+//! homr reads the music unless `--reader` says otherwise.
 //! Drafts go to `corpus-incoming/`, everything else to `ingest-work/`.
 //!
 //! `score` reads the same pages and compares the result with the hymns of this
@@ -26,7 +29,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use hymn_ingest::{
-    Golden, HymnalManifest, IngestError, Inventory, Pipeline, Score, Stage, Toolbox,
+    Golden, HymnalManifest, IngestError, Inventory, MusicReader, Pipeline, Score, Stage, Toolbox,
 };
 
 /// A parsed command line.
@@ -38,12 +41,14 @@ enum Cli {
     Run {
         manifest: PathBuf,
         through: Stage,
+        reader: MusicReader,
         pages: Option<RangeInclusive<u32>>,
         work: PathBuf,
         incoming: PathBuf,
     },
     Score {
         manifest: PathBuf,
+        reader: MusicReader,
         pages: Option<RangeInclusive<u32>>,
         work: PathBuf,
         corpus: PathBuf,
@@ -53,9 +58,11 @@ enum Cli {
 impl Cli {
     const USAGE: &'static str = "usage: hymn-ingest inventory <manifest.yaml>
        hymn-ingest run <manifest.yaml> [--through <stage>] [--pages <first>-<last>]
-                       [--work <folder>] [--incoming <folder>]
+                       [--reader homr|audiveris] [--work <folder>]
+                       [--incoming <folder>]
        hymn-ingest score <manifest.yaml> [--pages <first>-<last>]
-                       [--work <folder>] [--corpus <folder>]
+                       [--reader homr|audiveris] [--work <folder>]
+                       [--corpus <folder>]
 stages: inventory ocr segment omr map emit review";
     /// Where `run` puts its results, below the current folder.
     const WORK: &'static str = "ingest-work";
@@ -74,6 +81,7 @@ stages: inventory ocr segment omr map emit review";
             {
                 let is_score = cmd == "score";
                 let (mut through, mut pages) = (Stage::Review, None);
+                let mut reader = MusicReader::default();
                 let mut work = PathBuf::from(Self::WORK);
                 let mut incoming = PathBuf::from(Self::INCOMING);
                 let mut corpus = PathBuf::from(Self::CORPUS);
@@ -92,6 +100,11 @@ stages: inventory ocr segment omr map emit review";
                                 format!("--pages wants 22 or 22-25, not {value}\n{}", Self::USAGE)
                             })?);
                         }
+                        "--reader" => {
+                            reader = MusicReader::from_name(value).ok_or_else(|| {
+                                format!("no reader named {value}\n{}", Self::USAGE)
+                            })?;
+                        }
                         "--work" => work = PathBuf::from(value),
                         "--incoming" if !is_score => incoming = PathBuf::from(value),
                         "--corpus" if is_score => corpus = PathBuf::from(value),
@@ -101,6 +114,7 @@ stages: inventory ocr segment omr map emit review";
                 if is_score {
                     return Ok(Cli::Score {
                         manifest: PathBuf::from(manifest),
+                        reader,
                         pages,
                         work,
                         corpus,
@@ -109,6 +123,7 @@ stages: inventory ocr segment omr map emit review";
                 Ok(Cli::Run {
                     manifest: PathBuf::from(manifest),
                     through,
+                    reader,
                     pages,
                     work,
                     incoming,
@@ -131,12 +146,14 @@ stages: inventory ocr segment omr map emit review";
             Cli::Run {
                 manifest,
                 through,
+                reader,
                 pages,
                 work,
                 incoming,
             } => {
                 let pipeline = Pipeline {
                     tools: Toolbox::discover(),
+                    reader,
                     work,
                     incoming,
                     pages,
@@ -146,12 +163,14 @@ stages: inventory ocr segment omr map emit review";
             }
             Cli::Score {
                 manifest,
+                reader,
                 pages,
                 work,
                 corpus,
             } => {
                 let pipeline = Pipeline {
                     tools: Toolbox::discover(),
+                    reader,
                     work,
                     incoming: PathBuf::new(), // Not used: the run ends at Map.
                     pages,
@@ -282,17 +301,20 @@ mod tests {
             Ok(Cli::Run {
                 manifest: "m.yaml".into(),
                 through: Stage::Review,
+                reader: MusicReader::Homr,
                 pages: None,
                 work: "ingest-work".into(),
                 incoming: "corpus-incoming".into(),
             })
         );
-        let all = "run m.yaml --pages 22-25 --work w --through segment --incoming i";
+        let all =
+            "run m.yaml --pages 22-25 --work w --through segment --incoming i --reader audiveris";
         assert_eq!(
             Cli::parse(&Fixture::args(&all.split(' ').collect::<Vec<_>>())),
             Ok(Cli::Run {
                 manifest: "m.yaml".into(),
                 through: Stage::Segment,
+                reader: MusicReader::Audiveris,
                 pages: Some(22..=25),
                 work: "w".into(),
                 incoming: "i".into(),
@@ -306,16 +328,18 @@ mod tests {
             Cli::parse(&Fixture::args(&["score", "m.yaml"])),
             Ok(Cli::Score {
                 manifest: "m.yaml".into(),
+                reader: MusicReader::Homr,
                 pages: None,
                 work: "ingest-work".into(),
                 corpus: "corpus".into(),
             })
         );
-        let all = "score m.yaml --pages 8-27 --work w --corpus c";
+        let all = "score m.yaml --pages 8-27 --work w --corpus c --reader Audiveris";
         assert_eq!(
             Cli::parse(&Fixture::args(&all.split(' ').collect::<Vec<_>>())),
             Ok(Cli::Score {
                 manifest: "m.yaml".into(),
+                reader: MusicReader::Audiveris,
                 pages: Some(8..=27),
                 work: "w".into(),
                 corpus: "c".into(),
@@ -333,6 +357,7 @@ mod tests {
             "run m.yaml --through lunch",
             "run m.yaml --fast yes",
             "run m.yaml --corpus c",
+            "run m.yaml --reader homer",
             "score m.yaml --through omr",
             "score m.yaml --incoming i",
         ] {

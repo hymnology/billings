@@ -37,7 +37,7 @@ UI later), audio.
 | Kernel `import-musicxml` feature (pure mapping) | **Done** (2a) |
 | hymn-ingest crate + pipeline skeleton | **Done** (0a, 0b, 3a): `inventory` and `run` commands |
 | Hymnal inventory manifest format | **Done** (0b; first hymnal: `christmas-carols-new-and-old`) |
-| OMR stage (Audiveris orchestration) | **Done** (3a) |
+| OMR stage | **Done**: homr (5a) or Audiveris (3a) |
 | OCR stage (texts & hymnal indices) | Page words done (3a); indices planned (3c) |
 | Drafts with provenance; review pages (scan beside music) | **Done** (3b) |
 | Triage metric (`hymn-ingest score`) | **Done** (4a) |
@@ -64,6 +64,7 @@ UI later), audio.
 - Input: PDF or per-page image scans of hymnals whose PD status Christoph
   attests in the inventory manifest.
 - OMR tool v1: **Audiveris** (best open-source option; emits MusicXML).
+  Since 5a the default is **homr**; Audiveris stays as the second choice.
   The pipeline treats OMR as a replaceable stage — tool name + version are
   pipeline config and provenance fields, not code assumptions.
 - OCR tool v1: **tesseract** for text blocks and index pages.
@@ -377,6 +378,61 @@ the hymnal's own metadata system audits our recognition of it.
 > about 100 corrections for each hymn of about 236 notes. Tuning Audiveris will
 > not change that much, so the choice is another music reader or music by hand.
 > `score` can compare another reader on the same pages.
+
+### Phase 5 — A better music reader
+
+- [x] **5a.** Try another OMR program on the golden set and build it in if it is
+      better. Audiveris stays as the second choice.
+
+> **5a corrigendum (2026-12-24).** [homr](https://github.com/liebharc/homr) 1.0.0,
+> a neural network that runs on this machine without a graphics card, on the same
+> pages with the same `score`:
+>
+> | No. | Notes right | Notes to fix | Bars right | Verse 1 words | Other verses |
+> |---|---|---|---|---|---|
+> | 1 | 264/270 (98%) | 8 | 17/20 (85%) | 28/45 (62%) | 182/184 (99%) |
+> | 2 | 191/211 (91%) | 20 | 7/13 (54%) | 34/43 (79%) | 93/183 (51%) |
+> | 3 | 286/302 (95%) | 16 | 16/25 (64%) | 41/48 (85%) | 242/244 (99%) |
+> | 4 | 231/244 (95%) | 15 | 5/16 (31%) | 37/46 (80%) | 198/198 (100%) |
+> | 5 | 181/189 (96%) | 8 | 20/25 (80%) | 31/34 (91%) | 126/144 (88%) |
+> | 6 | 259/265 (98%) | 6 | 20/25 (80%) | 42/44 (95%) | 138/139 (99%) |
+> | 7 | 236/251 (94%) | 15 | 24/34 (71%) | 35/41 (85%) | 85/87 (98%) |
+> | 8 | 209/234 (89%) | 28 | 6/18 (33%) | 40/45 (89%) | 81/92 (88%) |
+> | 9 | 145/180 (81%) | 38 | 2/12 (17%) | 27/35 (77%) | 71/84 (85%) |
+> | 10 | 202/212 (95%) | 10 | 11/17 (65%) | 29/42 (69%) | 170/170 (100%) |
+> | **All** | 2204/2358 (93%) | 164 | 128/205 (62%) | 344/423 (81%) | 1386/1525 (91%) |
+>
+> | Voice | Right | Wrong length | Wrong pitch | Lost | Too many |
+> |---|---|---|---|---|---|
+> | soprano | 593/606 (98%) | 9 | 1 | 3 | 2 |
+> | alto | 541/585 (92%) | 37 | 7 | 0 | 2 |
+> | tenor | 531/595 (89%) | 20 | 42 | 2 | 2 |
+> | bass | 539/572 (94%) | 21 | 11 | 1 | 4 |
+>
+> - Key signature right: 10 of 10
+> - Major or minor right too: 9 of 10
+> - Time signature right: 9 of 10
+> - Upbeat right: 9 of 10
+> - Notes outside the corpus version (preludes, second settings), not counted above: 304
+> - Files that need no correction: texts 0 of 10, tunes 4 of 10, arrangements 0 of 10
+>
+> - **Notes right: 93%, with Audiveris 59%. Corrections: 164, with Audiveris
+>   998.** homr is better on each of the ten hymns. It takes about 10 seconds a
+>   page.
+> - `--reader homr` is the default, `--reader audiveris` the second choice. Each
+>   has its own result folder, so both can be compared at any time.
+> - homr reads the picture of one page and writes a file for each page.
+>   `MusicXml::setting_from_pages` joins them. On page 10 homr took lines 1 and 3
+>   for other instruments than lines 2 and 4; the mapper puts such lines back in
+>   page order with the places that homr writes beside the notes. Without this the
+>   result was 87%.
+> - homr does not tell its version. It is read from the folder of the installed
+>   Python package.
+> - **Still weak:** No. IX (81%), with its prelude and change of time; the length of
+>   notes in 6/8 (No. VIII); the tenor.
+> - oemer was not tried: homr is built on it, and oemer's own page calls homr an
+>   improved version.
+> - The limits of the measure in 4a hold here too: ten hymns of one book.
 
 ---
 

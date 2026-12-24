@@ -5,6 +5,16 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — homr reads the music (EPIC-07 Phase 5a)
+
+- `hymn-ingest run` and `score` read the music with homr. `--reader audiveris`
+  brings back Audiveris. On the ten golden carols homr gets 93% of the notes
+  right, Audiveris 59%. Install it with
+  `uv tool install --python 3.12 'homr[cpu]' && homr --init`.
+- Kernel: `MusicXml::setting_from_pages` reads a hymn whose pages are a file each,
+  and puts printed lines back in page order. New note `PageLeftOut`.
+- `Pipeline::reader`, `MusicReader` and `Toolbox::homr` are new.
+
 ### Added — a measure of how well the machine reads (EPIC-07 Phase 4a)
 
 - `hymn-ingest score <manifest.yaml>` compares what was read with the hymns of
