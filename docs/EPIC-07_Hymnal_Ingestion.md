@@ -38,7 +38,7 @@ UI later), audio.
 | hymn-ingest crate + pipeline skeleton | **Done** (0a, 0b, 3a): `inventory` and `run` commands |
 | Hymnal inventory manifest format | **Done** (0b; first hymnal: `christmas-carols-new-and-old`) |
 | OMR stage | **Done**: homr (5a) or Audiveris (3a); carols with a piano are **alpha** (5b) |
-| OCR stage (texts & hymnal indices) | Page words done (3a); indices planned (3c) |
+| OCR stage (texts & hymnal indices) | Done (3a, 3c) |
 | Drafts with provenance; review pages (scan beside music) | **Done** (3b) |
 | Triage metric (`hymn-ingest score`) | **Done** (4a) |
 | `promote` command | **Done** (5d) |
@@ -307,7 +307,24 @@ the hymnal's own metadata system audits our recognition of it.
 >   verses as printed. Of the 70 carols, 66 have further verses.
 > - **Still weak:** lost notes, lost eighth flags, the time signature of Nos. II
 >   and IX, minor keys (always read as major), titles in black letter.
-- [ ] **3c.** Index harvesting → candidate pairings; cross-check report.
+- [x] **3c.** Index harvesting → candidate pairings; cross-check report.
+
+> **3c corrigendum (2026-12-24).** What was built, and where it differs:
+>
+> - The index of the first book is a table, printed sideways, on scan pages
+>   187–190: number, first line, source of the words, air, page. It has no tune
+>   names and no metres, so there are no pairing records. Its facts go into the
+>   drafts instead (first line, title, page, names).
+> - Each column is read alone, without lines and curly braces. Read as whole
+>   pages, the text was not usable.
+> - Hymn numbers that read twice are shared out by likeness and page.
+> - **Count:** all 70 rows found. Of 350 cells, 307 (88%) were right. The other 43
+>   and the numbers in doubt are corrected in `hymnals/<slug>/index.yaml`, by
+>   comparison with the scan.
+> - **Cross-check:** the printed page and the scan page are 6 apart. This put
+>   right three misread pages, and showed that the book itself has the pages of
+>   Nos. 38 and 40 the wrong way round.
+> - Names are as printed ("J. Barnby"); a person completes them and adds the years.
 
 ### Phase 4 — Measurement
 

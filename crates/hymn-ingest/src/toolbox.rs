@@ -58,6 +58,8 @@ pub struct Toolbox {
 impl Toolbox {
     /// Enough for tesseract to read hymnal print.
     const DPI: &'static str = "300";
+    /// An index is in smaller print.
+    const INDEX_DPI: &'static str = "450";
     /// The longest that one page may take in poppler or tesseract.
     const PAGE_LIMIT: Duration = Duration::from_secs(5 * 60);
     /// The longest that one step may take inside Audiveris, in seconds. Its own
@@ -190,6 +192,34 @@ impl Toolbox {
             "eng".into(),
             "--psm".into(),
             "6".into(),
+        ];
+        Ok(self.tesseract.run(&args, Self::PAGE_LIMIT)?.stdout)
+    }
+
+    /// Draw one page as a gray PGM at `pgm`, fine enough for the small print of
+    /// an index.
+    pub fn draw_index_page(&self, pdf: &Path, page: u32, pgm: &Path) -> Result<(), IngestError> {
+        let page = page.to_string();
+        let mut args: Vec<OsString> = ["-r", Self::INDEX_DPI, "-gray", "-singlefile", "-f"]
+            .map(OsString::from)
+            .to_vec();
+        args.extend([(&*page).into(), "-l".into(), (&*page).into(), pdf.into()]);
+        // pdftoppm adds ".pgm" to the name it is given.
+        args.push(pgm.with_extension("").into());
+        self.pdftoppm.run(&args, Self::PAGE_LIMIT).map(|_| ())
+    }
+
+    /// Read the words on a picture with their places, as tesseract's table: one
+    /// row for each word, cells divided by tabs.
+    pub fn read_places(&self, picture: &Path) -> Result<String, IngestError> {
+        let args: [OsString; 7] = [
+            picture.into(),
+            "-".into(),
+            "-l".into(),
+            "eng".into(),
+            "--psm".into(),
+            "6".into(),
+            "tsv".into(),
         ];
         Ok(self.tesseract.run(&args, Self::PAGE_LIMIT)?.stdout)
     }

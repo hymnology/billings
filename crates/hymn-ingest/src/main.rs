@@ -13,8 +13,8 @@
 //!                 [--corpus <folder>]
 //! ```
 //!
-//! Stages, in order: `inventory`, `ocr`, `segment`, `omr`, `map`, `emit`,
-//! `review`. `run` goes through the last one unless `--through` says otherwise.
+//! Stages, in order: `inventory`, `ocr`, `segment`, `index`, `omr`, `map`,
+//! `emit`, `review`. `run` goes through the last one unless `--through` says otherwise.
 //! homr reads the music unless `--reader` says otherwise.
 //! Drafts go to `corpus-incoming/`, everything else to `ingest-work/`.
 //!
@@ -83,7 +83,7 @@ impl Cli {
        hymn-ingest promote <book>-<number> [--reviewed-by <name>]
                        [--hymnals <folder>] [--incoming <folder>]
                        [--corpus <folder>]
-stages: inventory ocr segment omr map emit review";
+stages: inventory ocr segment index omr map emit review";
     /// Where `run` puts its results, below the current folder.
     const WORK: &'static str = "ingest-work";
     /// Where `run` puts the drafts, below the current folder.

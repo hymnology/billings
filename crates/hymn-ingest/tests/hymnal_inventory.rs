@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use hymn_ingest::{HymnalManifest, IngestError, Inventory, SegmentOverride};
+use hymn_ingest::{BookIndex, HymnalManifest, IngestError, Inventory, SegmentOverride};
 
 const HYMNALS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../hymnals");
 
@@ -48,6 +48,19 @@ fn every_correction_file_is_valid_and_inside_its_scan() {
             assert!(
                 o.last.unwrap_or(o.first) <= pages,
                 "{}: {o:?}",
+                dir.display()
+            );
+        }
+        let entries = BookIndex::corrections(&dir).unwrap();
+        assert!(
+            entries.is_sorted_by(|a, b| a.number < b.number),
+            "{}: index.yaml has a number twice or out of order",
+            dir.display()
+        );
+        for entry in entries {
+            assert!(
+                !entry.first_line.is_empty() && entry.page.is_none_or(|p| p <= pages),
+                "{}: {entry:?}",
                 dir.display()
             );
         }

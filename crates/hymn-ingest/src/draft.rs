@@ -8,7 +8,7 @@
 use std::path::PathBuf;
 
 use hymn_kernel::codec::Yaml;
-use hymn_kernel::common::{Rights, SourceRef};
+use hymn_kernel::common::{CreditRole, Rights, SourceRef};
 use hymn_kernel::import::{ImportIssue, ImportNote, ImportedSetting};
 use hymn_kernel::text::meter::Meter;
 use hymn_kernel::text::{HymnText, Language, TextAttribution, TextId};
@@ -20,6 +20,7 @@ use hymn_kernel::tune::{
 use serde::Serialize;
 
 use crate::error::IngestError;
+use crate::index::IndexEntry;
 use crate::lyrics::Lyrics;
 use crate::manifest::HymnalManifest;
 use crate::phrases::PhraseCutter;
@@ -205,6 +206,44 @@ impl Draft {
             is_alpha,
             source: source.clone(),
         })
+    }
+
+    /// Take the first line, the title, the page and the people from the book's
+    /// index. The index is in plain print, and OCR reads it far better than the
+    /// titles above the hymns.
+    pub fn name_from(&mut self, entry: &IndexEntry) {
+        // Without the printed page, the pages of the scan stay the better help.
+        let place = entry.page.map(|_| entry.place());
+        let texts = self.text.iter_mut().flat_map(|text| &mut text.origin);
+        for source in texts.chain(&mut self.tune.origin) {
+            source.page = place.clone().or(source.page.take());
+        }
+        let title = entry.title.as_ref().unwrap_or(&entry.first_line);
+        if !title.is_empty() {
+            self.tune.name = TuneName::new(title.to_uppercase());
+        }
+        if let Some(text) = &mut self.text {
+            if !entry.first_line.is_empty() {
+                text.incipit.clone_from(&entry.first_line);
+            }
+            text.title.clone_from(&entry.title);
+            text.attribution.credits = entry.word_credits();
+        }
+        let (composer, arranger) = entry
+            .air_credits()
+            .into_iter()
+            .partition(|credit| credit.role == CreditRole::Composer);
+        self.tune.composer = composer;
+        self.arrangement.arranger = arranger;
+        self.word_checks.push(format!(
+            "the book's index says of the words: \"{}\"; complete the names and add the years",
+            entry.words
+        ));
+        self.music_checks.push(format!(
+            "the book's index says of the tune: \"{}\"; complete the names, add the years, and \
+             name the arranger",
+            entry.air
+        ));
     }
 
     /// The draft's files, with their paths below the drafts folder. The layout is
@@ -521,6 +560,45 @@ pub(crate) mod tests {
             let time = Draft::likely_time(&[system]);
             assert_eq!((time.beats, time.unit), expected, "{bars:?}");
         }
+    }
+
+    #[test]
+    fn name_from_takes_names_people_and_page_from_the_index() {
+        let mut draft = Fixture::draft(&PAGES);
+        let checks = draft.checks();
+        let entry = IndexEntry {
+            number: 8,
+            first_line: "Good Christian men, rejoice".into(),
+            title: Some("A Carol".into()),
+            words: "The Rev. Dr. Neale".into(),
+            air: "Old German. Har. by J. S.".into(),
+            page: Some(16),
+        };
+        draft.name_from(&entry);
+        let files = draft.files().unwrap();
+        let text = Yaml::text_from_str(&files[0].1).unwrap();
+        assert_eq!(text.incipit, "Good Christian men, rejoice");
+        assert_eq!(text.title.as_deref(), Some("A Carol"));
+        assert_eq!(text.attribution.authors().next().unwrap().name, "Neale");
+        assert_eq!(text.origin[0].page.as_deref(), Some("No. VIII, p. 16"));
+        let tune = Yaml::tune_from_str(&files[1].1).unwrap();
+        assert_eq!(tune.name.as_str(), "A CAROL");
+        assert_eq!(tune.composer[0].name, "Old German");
+        assert_eq!(tune.origin, text.origin);
+        let setting = Yaml::arrangement_from_str(&files[2].1).unwrap();
+        assert_eq!(setting.arranger[0].name, "J. S.");
+        // The note as printed stays in view until a person has settled the names.
+        assert_eq!(draft.checks(), checks + 2);
+        assert!(files[0].1.contains("The Rev. Dr. Neale"));
+
+        // Without a page the pages of the scan stay.
+        let mut draft = Fixture::draft(&PAGES);
+        draft.name_from(&IndexEntry {
+            page: None,
+            ..entry
+        });
+        let page = draft.tune.origin[0].page.as_deref();
+        assert_eq!(page, Some("No. 8, scan pages 22-23"));
     }
 
     #[test]

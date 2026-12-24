@@ -19,6 +19,7 @@ use hymn_kernel::tune::{Arrangement, Voice};
 
 use crate::draft::Draft;
 use crate::error::IngestError;
+use crate::roman::Roman;
 
 /// A hymn that a person has written down from the book.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -94,30 +95,7 @@ impl Golden {
         if let Ok(number) = word.parse() {
             return Some(number);
         }
-        let digits: Vec<u32> = word
-            .chars()
-            .map(|c| match c {
-                'I' => Some(1),
-                'V' => Some(5),
-                'X' => Some(10),
-                'L' => Some(50),
-                'C' => Some(100),
-                _ => None,
-            })
-            .collect::<Option<_>>()?;
-        // A smaller digit before a larger one is taken away. From the right, so
-        // that the sum never goes below zero.
-        let mut sum = 0u32;
-        let mut largest = 0;
-        for digit in digits.into_iter().rev() {
-            if digit < largest {
-                sum = sum.checked_sub(digit)?;
-            } else {
-                largest = digit;
-                sum += digit;
-            }
-        }
-        (sum > 0).then_some(sum)
+        Roman::read(word)
     }
 }
 

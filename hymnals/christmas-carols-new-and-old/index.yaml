@@ -1,0 +1,223 @@
+# The index entries that `hymn-ingest run` reads wrong or is not sure of, compared
+# with the scan. Pages are the printed ones. The book itself has the pages of
+# Nos. 38 and 40 the wrong way round; here they are right.
+- number: 2
+  first-line: Like silver lamps in a distant shrine
+  title: The Manger Throne
+  words: W. C. Dix
+  air: C. Steggall, Mus. Doc.
+  page: 4
+- number: 4
+  first-line: Come, ye lofty, come ye lowly
+  words: The Rev. Archer Gurney
+  air: Sir George J. Elvey, Mus. Doc.
+  page: 8
+- number: 5
+  first-line: Come, tune your heart
+  words: Translated from the German by Frances Elizabeth Cox
+  air: The Rev. Sir Fred. A. G. Ouseley, Bart.
+  page: 10
+- number: 6
+  first-line: The first Nowell the Angel did say
+  words: Traditional
+  air: Traditional
+  page: 12
+- number: 11
+  first-line: When I view the Mother holding
+  words: Translated from the Latin by the Rev. H. R. Bramley
+  air: J. Barnby
+  page: 22
+- number: 13
+  first-line: On the Birthday of the Lord
+  words: Translated from the Latin by the Rev. R. F. Littledale, LL.D.
+  air: The Rev. J. B. Dykes, Mus. Doc.
+  page: 30
+- number: 14
+  first-line: What Child is this, Who laid to rest
+  words: W. C. Dix
+  air: Old English
+  page: 32
+- number: 15
+  first-line: Glorious, beauteous, golden-bright
+  words: Anna M. E. Nichols
+  air: Maria Tiddeman
+  page: 34
+- number: 16
+  first-line: Waken, Christian children
+  words: The Rev. S. C. Hamerton, M.A.
+  air: The Rev. S. C. Hamerton, M.A.
+  page: 37
+- number: 18
+  first-line: Listen, lordings, unto me
+  words: The Rev. H. R. Bramley
+  air: The Rev. Sir Fred. A. G. Ouseley, Bart.
+  page: 40
+- number: 19
+  first-line: When Christ was born of Mary free
+  words: Harleian MS.
+  air: Arthur H. Brown
+  page: 42
+- number: 20
+  first-line: ’Twas in the winter cold, when earth
+  words: The Rev. C. J. Black
+  air: J. Barnby
+  page: 44
+- number: 21
+  first-line: The Lord at first had Adam made
+  words: Traditional
+  air: Traditional
+  page: 46
+- number: 22
+  first-line: Why, Most Highest, art Thou lying
+  title: Jesus in the Manger
+  words: Translated from the Latin by the Rev. H. R. Bramley
+  air: Henry Smart
+  page: 48
+- number: 26
+  first-line: The great God of Heaven is come down to earth
+  title: The Incarnation
+  words: The Rev. H. R. Bramley
+  air: Traditional
+  page: 56
+- number: 31
+  first-line: The Babe in Bethlehem’s manger laid
+  words: Traditional
+  air: Traditional
+  page: 66
+- number: 32
+  first-line: In Bethlehem, that noble place
+  words: Old English
+  air: The Rev. Sir Fred. A. G. Ouseley, Bart.
+  page: 68
+- number: 33
+  first-line: The Virgin stills the crying
+  title: Cradle Song of the blessed Virgin
+  words: Translated from the Latin by the Rev. H. R. Bramley
+  air: Joseph Barnby
+  page: 70
+- number: 37
+  first-line: Here we come a wassailing
+  title: The Wassail Song
+  words: Traditional
+  air: Traditional (Yorkshire)
+  page: 78
+- number: 38
+  first-line: Infant of days, yet Lord of life
+  title: In terrâ pax
+  words: Mrs. Alderson
+  air: The Rev. J. B. Dykes, Mus. Doc.
+  page: 80
+- number: 40
+  first-line: From far away we come to you
+  words: William Morris
+  air: The Rev. J. B. Dykes, Mus. Doc.
+  page: 86
+- number: 43
+  first-line: What soul-inspiring music
+  words: Imitation of the original by H. R. B.
+  air: Old Béarnaise Carol. Har. by J. S.
+  page: 92
+- number: 44
+  first-line: In the country nigh to Bethlehem
+  words: Kate Bartlett
+  air: Gertrude Hine
+  page: 94
+- number: 45
+  first-line: We three Kings of Orient are
+  words: The Rev. John Henry Hopkins, D.D.
+  air: The Rev. John Henry Hopkins, D.D.
+  page: 96
+- number: 47
+  first-line: Behold a simple tender Babe
+  title: New Prince, new pomp
+  words: Robert Southwell, S. J., ob. A.D. 1595
+  air: C. Steggall, Mus. Doc.
+  page: 100
+- number: 48
+  first-line: A Babe is born all of a Maid
+  words: Fifteenth Century
+  air: Ancient Melody. Harmonized by J. S.
+  page: 104
+- number: 49
+  first-line: Come let us all sweet Carols sing
+  words: Besançon Carol. Translated by H.R.B.
+  air: Frank Champneys, M.A., M.B., &c.
+  page: 105
+- number: 52
+  first-line: The Angel Gabriel from God
+  words: Traditional
+  air: Traditional (Devonshire). Har. by J. S.
+  page: 118
+- number: 53
+  first-line: The Shepherds amazed
+  words: “A Good Christmas Box”
+  air: Arthur Henry Brown
+  page: 120
+- number: 54
+  first-line: ’Tis the day
+  title: Noel! Noel!
+  words: Traditional (London)
+  air: Ancient Melody. Har. by J. S.
+  page: 122
+- number: 55
+  first-line: I sing the Birth was born to-night
+  words: Ben Jonson
+  air: George C. Martin
+  page: 124
+- number: 56
+  first-line: On Christmas Night true Christians sing
+  words: “A Good Christmas Box”
+  air: Arthur Henry Brown
+  page: 130
+- number: 57
+  first-line: Now to God on high be glory
+  title: The Christmas Celebration
+  words: The Rev. Arthur Gurney, M.A.
+  air: Ebenezer Prout, B.A.
+  page: 132
+- number: 58
+  first-line: Arise and hail the Sacred Day
+  words: “A Good Christmas Box” (Dudley, 1847)
+  air: Arthur Henry Brown
+  page: 134
+- number: 59
+  first-line: As it fell out one May Morning
+  title: The Holy Well
+  words: Traditional (Derbyshire)
+  air: Traditional. Harmonized by J. S.
+  page: 136
+- number: 60
+  first-line: Now rise up, ye Shepherds
+  title: The Angel and the Shepherds
+  words: H.R.B. From the Towneley Mysteries
+  air: Edward H. Thorne
+  page: 138
+- number: 61
+  first-line: Lullay, Thou little tiny Child
+  title: The Coventry Carol
+  words: Coventry Mysteries
+  air: Ancient Melody. Adapted and harmonized by J. S.
+  page: 148
+- number: 64
+  first-line: I saw three ships come sailing in
+  words: Traditional
+  air: Traditional (Derbyshire). Harm. by J. S.
+  page: 164
+- number: 66
+  first-line: From highest Heaven I come to tell
+  title: Luther’s Carol
+  words: Martin Luther. Translation by H.R.B., based on an old Scottish version
+  air: James Higgs, Mus. Bac.
+  page: 170
+- number: 68
+  first-line: Come forth, ye wondering children
+  title: Legends of the Infancy
+  words: E. L. Hervey
+  air: J. F. Bridge, Mus. Doc.
+  page: 174
+- number: 70
+  first-line: Immortal Babe Who this dear day
+  title: For Christmas Day
+  words: Bishop Hall. C. A.D. 1597
+  air: Traditional
+  page: 180

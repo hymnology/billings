@@ -5,6 +5,19 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — the book's own index (EPIC-07 Phase 3c)
+
+- `hymn-ingest run` reads the index of first lines when the manifest says where it
+  is (`index:` with `first`, `last`, `turn`). New stage `index`, between `segment`
+  and `omr`. Drafts take their first line, title, printed page, author, composer
+  and arranger from it.
+- `hymnals/<slug>/index.yaml` corrects entries by hand. The run compares the
+  printed pages with the pages where the hymns were found.
+- New: `BookIndex`, `IndexEntry`, `IndexPages`, `Picture`, `Turn`, `Roman`,
+  `Draft::name_from`, `Toolbox::draw_index_page`, `Toolbox::read_places`.
+- **Breaking:** `HymnalManifest` and `RunReport` have the new field `index`, and
+  `Stage` has the new variant `Index`.
+
 ### Added — drafts cut into lines and syllables (EPIC-07 Phase 5e)
 
 - `hymn-ingest run` cuts verse 1 and the music into lines and marks the syllables

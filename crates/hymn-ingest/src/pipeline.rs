@@ -16,8 +16,10 @@ use hymn_render::{DiscoverError, Lilypond};
 
 use crate::draft::{Draft, Source};
 use crate::error::IngestError;
+use crate::index::{BookIndex, Table};
 use crate::inventory::{Inventory, ScanFacts};
-use crate::manifest::HymnalManifest;
+use crate::manifest::{HymnalManifest, IndexPages};
+use crate::picture::Picture;
 use crate::review::Review;
 use crate::segment::{PageLook, Segment, SegmentOverride, SegmentPlan};
 use crate::toolbox::{MusicReader, Toolbox};
@@ -32,6 +34,8 @@ pub enum Stage {
     Ocr,
     /// Find which pages belong to which hymn.
     Segment,
+    /// Read the book's own index, when the manifest says where it is.
+    Index,
     /// Read the music of every hymn.
     Omr,
     /// Put words and music together as drafts.
@@ -44,10 +48,11 @@ pub enum Stage {
 
 impl Stage {
     /// Every stage, in order.
-    pub const ALL: [Stage; 7] = [
+    pub const ALL: [Stage; 8] = [
         Stage::Inventory,
         Stage::Ocr,
         Stage::Segment,
+        Stage::Index,
         Stage::Omr,
         Stage::Map,
         Stage::Emit,
@@ -66,6 +71,7 @@ impl fmt::Display for Stage {
             Stage::Inventory => "inventory",
             Stage::Ocr => "ocr",
             Stage::Segment => "segment",
+            Stage::Index => "index",
             Stage::Omr => "omr",
             Stage::Map => "map",
             Stage::Emit => "emit",
@@ -108,6 +114,8 @@ pub struct RunReport {
     pub stages: Vec<StageReport>,
     /// The hymns that were found.
     pub plan: SegmentPlan,
+    /// What the book's own index says. Empty when it was not read.
+    pub index: BookIndex,
     /// What Map made of them.
     pub drafts: Vec<Draft>,
     /// The folder with the results.
@@ -209,6 +217,7 @@ impl Pipeline {
                 ..StageReport::new(Stage::Inventory)
             }],
             plan: SegmentPlan::default(),
+            index: BookIndex::default(),
             drafts: Vec::new(),
             folder,
             review: None,
@@ -233,6 +242,16 @@ impl Pipeline {
                 report.plan = plan;
             }
         }
+        if let Some(pages) = manifest.index.filter(|_| self.through >= Stage::Index) {
+            let corrections = BookIndex::corrections(manifest_dir)?;
+            let (stage, mut index) = self.index(&scan, pages, &report.folder)?;
+            index.correct(corrections);
+            index.check(&report.plan.segments);
+            report
+                .stages
+                .push(Self::index_report(stage, &index, &report.folder)?);
+            report.index = index;
+        }
         if self.through >= Stage::Omr {
             let (omr, music) = self.omr(&scan, &report.plan.segments, &verses, &report.folder)?;
             report.stages.push(omr);
@@ -243,8 +262,13 @@ impl Pipeline {
                     words_by: words.by.clone(),
                     music_by: music.by.clone(),
                 };
-                let (map, drafts) =
+                let (map, mut drafts) =
                     self.map(manifest, &source, &report.plan.segments, &words, &music);
+                for draft in &mut drafts {
+                    if let Some(entry) = report.index.entries.get(&draft.segment.number) {
+                        draft.name_from(entry);
+                    }
+                }
                 report.stages.push(map);
                 if self.through >= Stage::Emit {
                     let folder = self.incoming.join(manifest.slug.as_str());
@@ -384,6 +408,111 @@ impl Pipeline {
         let path = folder.join("segments.yaml");
         std::fs::write(&path, plan.to_yaml()?).map_err(|e| Self::io(&path, e))?;
         Ok((report, plan))
+    }
+
+    /// Read the pages of the index. They are always read, whatever pages the run
+    /// was asked for, because the index speaks of every hymn.
+    fn index(
+        &self,
+        scan: &Path,
+        pages: IndexPages,
+        folder: &Path,
+    ) -> Result<(StageReport, BookIndex), IngestError> {
+        let mut report = StageReport::new(Stage::Index);
+        let version = match Toolbox::version(&self.tools.tesseract, "--version") {
+            Ok(version) => version,
+            Err(e) => {
+                report.skipped = Some(e.to_string());
+                return Ok((report, BookIndex::default()));
+            }
+        };
+        let folder = folder.join(format!("index-tesseract-{version}"));
+        Self::make_dir(&folder)?;
+        let results = Self::side_by_side(pages.first..=pages.last, |page| {
+            (page, self.index_page(scan, page, pages, &folder))
+        });
+        let mut tables = Vec::new();
+        for (page, result) in results {
+            match result {
+                Ok((table, reused)) => {
+                    report.ok += 1;
+                    report.reused += usize::from(reused);
+                    tables.push(table);
+                }
+                Err(e) => report.flagged.push(format!("page {page}: {e}")),
+            }
+        }
+        Ok((report, BookIndex::read(&tables)))
+    }
+
+    /// Turn one page of the index and read each column of its table alone. The
+    /// pictures and tesseract's tables stay in a folder for a later look.
+    fn index_page(
+        &self,
+        scan: &Path,
+        page: u32,
+        pages: IndexPages,
+        folder: &Path,
+    ) -> Result<((Table, [String; 5]), bool), IngestError> {
+        let dir = folder.join(format!("p{page:04}"));
+        let reused = Self::once(&dir, |part| {
+            Self::make_dir(part)?;
+            let drawn = part.join("drawn.pgm");
+            self.tools.draw_index_page(scan, page, &drawn)?;
+            let upright = Picture::load(&drawn)?.turned(pages.turn);
+            std::fs::remove_file(&drawn).map_err(|e| Self::io(&drawn, e))?;
+            let whole = part.join("page.pgm");
+            upright.save(&whole)?;
+            let places = self.tools.read_places(&whole)?;
+            Self::write(&part.join("page.tsv"), &places)?;
+            let table = Self::index_table(&upright, &places)?;
+            let clean = upright.without_tall_shapes(Table::TALLEST_LETTER);
+            for (i, (from, to)) in table.columns.into_iter().enumerate() {
+                let picture = part.join(format!("column-{}.pgm", i + 1));
+                clean.strip(from, to).save(&picture)?;
+                let places = self.tools.read_places(&picture)?;
+                Self::write(&picture.with_extension("tsv"), &places)?;
+            }
+            Ok(())
+        })?;
+        let read = |name: &str| {
+            let path = dir.join(name);
+            std::fs::read_to_string(&path).map_err(|e| Self::io(&path, e))
+        };
+        let table = Self::index_table(&Picture::load(&dir.join("page.pgm"))?, &read("page.tsv")?)?;
+        let mut columns: [String; 5] = Default::default();
+        for (i, column) in columns.iter_mut().enumerate() {
+            *column = read(&format!("column-{}.tsv", i + 1))?;
+        }
+        Ok(((table, columns), reused))
+    }
+
+    fn index_table(page: &Picture, places: &str) -> Result<Table, IngestError> {
+        Table::find(page, places).ok_or_else(|| IngestError::ToolFailed {
+            tool: "tesseract",
+            detail: "no table with the headings No., First Line, Source, Air, Page".into(),
+        })
+    }
+
+    /// Say what needs a look, and write the index in the form of a correction
+    /// file, so that a wrong entry can be copied, corrected and kept.
+    fn index_report(
+        mut report: StageReport,
+        index: &BookIndex,
+        folder: &Path,
+    ) -> Result<StageReport, IngestError> {
+        for (number, notes) in &index.notes {
+            report
+                .flagged
+                .extend(notes.iter().map(|note| format!("hymn {number}: {note}")));
+        }
+        report.flagged.extend(index.lost.iter().cloned());
+        Self::write(&folder.join("index.yaml"), &index.to_yaml()?)?;
+        Ok(report)
+    }
+
+    fn write(path: &Path, text: &str) -> Result<(), IngestError> {
+        std::fs::write(path, text).map_err(|e| Self::io(path, e))
     }
 
     /// Read every hymn's music, one after the other: homr uses all cores, and
@@ -791,9 +920,14 @@ mod tests {
         }
 
         fn run(&self, pipeline: &Pipeline) -> RunReport {
+            self.run_with(pipeline, "")
+        }
+
+        /// Run with one more field in the manifest.
+        fn run_with(&self, pipeline: &Pipeline, field: &str) -> RunReport {
             let manifest = HymnalManifest::from_yaml(&format!(
                 "{{slug: test-book, title: T, year: 1871, publisher: P, pd-basis: pre-1931, \
-                 scan: {{origin: o, file: scan.pdf, pages: 5, sha256: {}}}}}",
+                 scan: {{origin: o, file: scan.pdf, pages: 5, sha256: {}}}, {field}}}",
                 "a".repeat(64)
             ))
             .unwrap();
@@ -1126,6 +1260,133 @@ mod tests {
         assert!(why.contains("lilypond not found"), "{why}");
         assert_eq!(report.review, None);
         assert!(!f.dir.join("incoming").exists());
+    }
+
+    impl Fixture {
+        /// An index page of two hymns, printed sideways, and stand-ins that read it.
+        fn with_index(&self) -> Pipeline {
+            let f = self;
+            use crate::index::tests::Fixture as IndexFixture;
+            // Upright: 500 dots wide, with a line after each of the first 4 columns.
+            let upright: Vec<Vec<u8>> = (0..90)
+                .map(|_| {
+                    let dot = |x: usize| {
+                        if x > 0 && x.is_multiple_of(100) {
+                            0
+                        } else {
+                            255
+                        }
+                    };
+                    (0..500).map(dot).collect()
+                })
+                .collect();
+            // It is turned to the left, so the run must turn it to the right.
+            let mut pgm = b"P5\n90 500\n255\n".to_vec();
+            for x in (0..500).rev() {
+                pgm.extend(upright.iter().map(|row| row[x]));
+            }
+            std::fs::write(f.dir.join("sideways.pgm"), pgm).unwrap();
+            let heads: &[(usize, &str)] = &[
+                (30, "No."),
+                (130, "First"),
+                (210, "Source"),
+                (330, "AIR."),
+                (430, "PAGE"),
+            ];
+            let tables = [
+                ("page", IndexFixture::tsv(&[(10, heads)])),
+                (
+                    "column-1",
+                    IndexFixture::tsv(&[(100, &[(5, "VII.")]), (200, &[(5, "VIII.")])]),
+                ),
+                (
+                    "column-2",
+                    IndexFixture::tsv(&[
+                        (100, &[(5, "Jesu,"), (60, "hail!")]),
+                        (200, &[(5, "Good"), (50, "Christian"), (145, "men")]),
+                    ]),
+                ),
+                (
+                    "column-3",
+                    IndexFixture::tsv(&[(100, &[(5, "Bramley")]), (200, &[(5, "Neale")])]),
+                ),
+                (
+                    "column-4",
+                    IndexFixture::tsv(&[(100, &[(5, "Stainer")]), (200, &[(5, "German")])]),
+                ),
+                (
+                    "column-5",
+                    IndexFixture::tsv(&[(100, &[(5, "14")]), (200, &[(5, "16")])]),
+                ),
+            ];
+            for (name, tsv) in tables {
+                std::fs::write(f.dir.join(format!("{name}.tsv")), tsv).unwrap();
+            }
+            let dir = f.dir.display();
+            let mut pipeline = f.whole();
+            pipeline.tools.pdftoppm = f.tool(
+                "pdftoppm",
+                &format!(
+                    "if [ $2 = 450 ]; then cp '{dir}/sideways.pgm' \"${{10}}.pgm\"; \
+                 else echo \"$7\" > \"${{11}}.png\"; fi"
+                ),
+            );
+            pipeline.tools.tesseract = f.tool(
+                "tesseract",
+                &format!(
+                    "if [ \"$1\" = --version ]; then echo tesseract 5.5.6; exit 0; fi\n\
+                 case \"$1\" in *.pgm) cat \"{dir}/$(basename \"$1\" .pgm).tsv\";; \
+                 *) sed -n \"$(cat \"$1\")p\" '{dir}/scan.pdf';; esac"
+                ),
+            );
+            pipeline
+        }
+    }
+
+    #[test]
+    fn the_index_of_the_book_names_the_drafts() {
+        let f = Fixture::new("index");
+        let pipeline = f.with_index();
+        let index = "index: {first: 5, last: 5, turn: right}";
+        let report = f.run_with(&pipeline, index);
+        let stage = &report.stages[3];
+        assert_eq!((stage.stage, stage.ok, stage.reused), (Stage::Index, 1, 0));
+        let lost = |n: u32| format!("hymn {n}: not found in the index");
+        assert_eq!(stage.flagged, (1..=6).map(lost).collect::<Vec<_>>());
+        let text = std::fs::read_to_string(f.draft_path()).unwrap();
+        assert!(text.contains("name: JESU, HAIL!\n"), "{text}");
+        assert!(text.contains("- name: Stainer\n"), "{text}");
+        assert!(text.contains("page: No. VII, p. 14\n"), "{text}");
+        assert!(
+            f.read(&report, "index.yaml")
+                .contains("first-line: Good Christian men\n")
+        );
+
+        // Again: nothing is read a second time, and a correction by hand wins.
+        let calls = f.calls("tesseract");
+        let fix = "- {number: 7, first-line: Fixed, words: W, air: A, page: 14}\n";
+        std::fs::write(f.dir.join("index.yaml"), fix).unwrap();
+        let report = f.run_with(&pipeline, index);
+        assert_eq!(report.stages[3].reused, 1);
+        assert_eq!(f.calls("tesseract"), calls);
+        assert_eq!(report.index.entries[&7].first_line, "Fixed");
+        assert_eq!(report.index.entries[&8].words, "Neale");
+    }
+
+    #[test]
+    fn an_index_page_without_a_table_is_flagged() {
+        let f = Fixture::new("no-table");
+        let mut pipeline = f.with_index();
+        pipeline.through = Stage::Index;
+        std::fs::write(f.dir.join("page.tsv"), "").unwrap();
+        let report = f.run_with(&pipeline, "index: {first: 5, last: 5}");
+        let stage = &report.stages[3];
+        assert_eq!(stage.ok, 0);
+        assert!(
+            stage.flagged[0].starts_with("page 5: tesseract failed: no table"),
+            "{stage:?}"
+        );
+        assert!(report.index.entries.is_empty());
     }
 
     #[test]
