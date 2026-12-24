@@ -14,6 +14,7 @@ use std::ops::Range;
 
 use roxmltree::{Document, Node, ParsingOptions};
 
+use super::rhythm::{Beat, BeatLine, Place, Rhythm};
 use super::{ImportError, ImportIssue, ImportNote, ImportedSetting};
 use crate::tune::duration::{Dur, Key, Mode, TimeSig};
 use crate::tune::melody::{Event, Melody, Phrase, SlurFlag};
@@ -207,6 +208,43 @@ struct Track {
 }
 
 impl Track {
+    /// What stands one after the other. Heads that start together are one beat,
+    /// even when their lengths were read as different.
+    fn beats(&self) -> Vec<Beat> {
+        let mut now = 0;
+        self.entries
+            .chunk_by(|a, b| a.start == b.start)
+            .map(|stem| {
+                let Entry { start, end, .. } = stem[0];
+                let gap = start.saturating_sub(now);
+                now = end;
+                Beat {
+                    is_rest: stem[0].heads.is_empty(),
+                    gap,
+                    length: end - start,
+                }
+            })
+            .collect()
+    }
+
+    /// Move the beats to new places, and take away those that have none.
+    fn move_to(&mut self, places: &[Place]) {
+        let stems = self.entries.chunk_by(|a, b| a.start == b.start);
+        self.entries = stems
+            .zip(places)
+            .filter_map(|(stem, place)| {
+                let (start, length) = (*place)?;
+                let mut entry = stem[0].clone();
+                (entry.start, entry.end) = (start, start + length);
+                for other in &stem[1..] {
+                    entry.heads.extend(&other.heads);
+                    entry.fermata |= other.fermata;
+                }
+                Some(entry)
+            })
+            .collect();
+    }
+
     fn overlaps(&self, other: &Track) -> bool {
         self.entries.iter().any(|a| {
             other
@@ -976,6 +1014,16 @@ impl Reader {
                 self.measure(*seat, index, *node, &mut divisions);
             }
         }
+        // Bars stand above each other only if all staves have the same number.
+        let mut staves: Vec<Vec<usize>> = vec![seats.iter().map(|seat| seat.part).collect()];
+        if line.staves.iter().any(|s| s.measures.len() != end - start) {
+            staves = (0..count).map(|part| vec![part]).collect();
+        }
+        for index in start..end {
+            for parts in &staves {
+                self.repair_lengths(index, parts);
+            }
+        }
         for part in (0..count).filter(|part| seats.iter().all(|seat| seat.part != *part)) {
             // The key changes for the silent staves too.
             if let Some(staff) = line.staves.first() {
@@ -1004,6 +1052,37 @@ impl Reader {
         }
         if let Some(first) = self.measures.get_mut(start) {
             first.new_system = true;
+        }
+    }
+
+    /// Give the notes of a measure lengths that fit together, on the staves of
+    /// these parts.
+    fn repair_lengths(&mut self, index: usize, parts: &[usize]) {
+        let Some(time) = self.measures[..=index].iter().rev().find_map(|m| m.time) else {
+            return;
+        };
+        let rhythm = Rhythm {
+            whole: self.whole,
+            bar: u64::from(time.beats) * (self.whole / u64::from(time.unit)),
+        };
+        let mut tracks: Vec<(usize, &mut Track)> = self.measures[index]
+            .staves
+            .iter_mut()
+            .filter(|((part, _), _)| parts.contains(part))
+            .flat_map(|((part, _), voices)| voices.iter_mut().map(|(_, track)| (*part, track)))
+            .collect();
+        let voices: Vec<BeatLine> = tracks
+            .iter()
+            .map(|(staff, track)| BeatLine {
+                staff: *staff,
+                beats: track.beats(),
+            })
+            .collect();
+        if let Some(places) = rhythm.repair(&voices) {
+            for ((_, track), places) in tracks.iter_mut().zip(places) {
+                track.move_to(&places);
+            }
+            self.note(Some(index), ImportIssue::LengthsAssumed);
         }
     }
 
@@ -2899,6 +2978,35 @@ mod tests {
         let mut issues = Show::issues(&s);
         issues.retain(|(_, i)| *i == issue);
         assert_eq!(issues, [(Some(2), issue)]);
+    }
+
+    #[test]
+    fn misread_lengths_are_repaired_page_by_page() {
+        // The soprano's second note is read as a half note in bar 1. Bar 2 of
+        // the bass is right, and starts on time again.
+        let long = |part: String| {
+            part.replacen(
+                "<octave>5</octave></pitch><duration>2",
+                "<octave>5</octave></pitch><duration>4",
+                1,
+            )
+        };
+        let page = Homr::page(&[
+            long(Homr::part(
+                "G",
+                2,
+                &[(100, &["C5 D5 E5 F5", "G5 G5 G5 G5"])],
+            )),
+            Homr::part("F", 2, &[(200, &["C3 D3 E3 F3", "G3 G3 G3 G3"])]),
+        ]);
+        let s = MusicXml::setting_from_pages(&[(1, &page)]).unwrap();
+        assert_eq!(Homr::letters(&s.melody), "C5 D5 E5 F5 G5 G5 G5 G5");
+        let mut issues = Show::issues(&s);
+        issues.retain(|(measure, _)| measure.is_some());
+        assert_eq!(issues, [(Some(1), ImportIssue::LengthsAssumed)]);
+        // Another program's file stays as it is.
+        let s = MusicXml::setting_from_str(&page).unwrap();
+        assert!(Homr::letters(&s.melody).starts_with("C5:1/2 D5"));
     }
 
     #[test]

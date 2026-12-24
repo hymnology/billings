@@ -15,6 +15,7 @@
 //! return at all.
 
 mod musicxml;
+mod rhythm;
 
 pub use musicxml::{MissingClef, MusicXml};
 
@@ -137,6 +138,9 @@ pub enum ImportIssue {
         /// The staff.
         staff: usize,
     },
+    /// Notes of the measure had lengths that did not fit together. Dots were
+    /// added or taken away, or lengths halved or doubled, until they did.
+    LengthsAssumed,
     /// A line had no music for part of the measure; a rest fills the hole.
     GapFilled {
         /// The line.
@@ -226,6 +230,9 @@ impl fmt::Display for ImportNote {
             ),
             ImportIssue::UnisonAssumed { staff } => {
                 write!(f, "one note on staff {staff} given to both lines")
+            }
+            ImportIssue::LengthsAssumed => {
+                f.write_str("note lengths did not fit the bar; the likely ones used")
             }
             ImportIssue::GapFilled { line } => write!(f, "hole in line {line} filled with a rest"),
             ImportIssue::NoteDropped { pitch } => write!(
@@ -340,6 +347,11 @@ mod tests {
                 None,
                 ImportIssue::PageLeftOut { page: 2 },
                 "the music of page 2 has another number of staves; left out",
+            ),
+            (
+                Some(4),
+                ImportIssue::LengthsAssumed,
+                "measure 4: note lengths did not fit the bar; the likely ones used",
             ),
             (
                 None,

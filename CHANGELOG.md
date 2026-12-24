@@ -5,6 +5,12 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — repair of misread note lengths (EPIC-07 Phase 5c)
+
+- Kernel: `MusicXml::setting_from_pages` corrects dots and lengths that keep the
+  voices of a bar from fitting together. Every changed bar has the new note
+  `LengthsAssumed`.
+
 ### Added — hymns with an accompaniment, ALPHA (EPIC-07 Phase 5b)
 
 - Kernel: `MusicXml::setting_from_pages` leaves out a piano or organ part and the

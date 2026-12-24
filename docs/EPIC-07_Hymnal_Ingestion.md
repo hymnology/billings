@@ -462,6 +462,36 @@ the hymnal's own metadata system audits our recognition of it.
 > - There is no golden set for these twelve. Three were compared with the scan by
 >   eye: Nos. XXII, XXX and XLIX.
 
+- [x] **5c.** Repair note lengths that homr misread.
+
+> **5c corrigendum (2026-12-24).** homr reads the heads well, but adds dots or loses
+> them. One wrong length moves all later notes of its voice in the bar.
+> `import/rhythm.rs` looks for the cheapest set of misreadings (a dot, half or
+> double the length, a rest that is not there) with which the voices fill the bar
+> and start together. A short bar on which all voices agree stays short.
+>
+> | | Before | After |
+> |---|---|---|
+> | Nos. I–X: notes to fix | 164 | 143 |
+> | Nos. I–X: bars right | 128 of 205 (62%) | 148 of 205 (72%) |
+> | Nos. I–X: upbeats right | 9 of 10 | 10 of 10 |
+> | 58 plain carols: bars that are not full | 436 | 96 |
+> | 58 plain carols: bars with a hole | 476 | 82 |
+>
+> - **A full bar is not always a right bar.** The repair guesses, so every bar that
+>   it changed has a note: "note lengths did not fit the bar; the likely ones used"
+>   (489 bars in the 58 plain carols).
+> - The costs were chosen on Nos. I–X, which are also the measure. Changing them by
+>   a third or more moved the result only a little (137 to 158 corrections in the
+>   trial), but there is no second golden set to prove them.
+> - Three hymns got slightly worse: Nos. III (16 to 19), V (8 to 10) and VII (15 to
+>   17). The soprano has 3 right notes fewer; the other voices have 26 more.
+> - The places that homr writes beside the notes were not used: some are wrong by the
+>   width of a note's space.
+> - Only homr's pages are repaired. Audiveris files are read as before.
+> - **What is left in Nos. I–X:** 65 wrong pitches, 42 of them in the tenor, and 59
+>   wrong lengths. No. IX is still poor: its time signature is not read right.
+
 ---
 
 ## Test Plan
