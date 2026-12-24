@@ -41,3 +41,6 @@ pub mod hymnal; //       EPIC-09: composition, numbering plans, indices
 
 #[cfg(feature = "codec-yaml")]
 pub mod codec; //        EPIC-04: YAML codec (feature-gated, opaque errors)
+
+#[cfg(feature = "import-musicxml")]
+pub mod import; //       EPIC-07: MusicXML -> melody and voices (feature-gated)

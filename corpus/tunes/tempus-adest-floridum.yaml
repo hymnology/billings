@@ -1,0 +1,119 @@
+id: tempus-adest-floridum
+name: TEMPUS ADEST FLORIDUM
+melody:
+- - pitch: A4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: E4
+    dur: '2'
+- - pitch: F#4
+    dur: '4'
+  - pitch: E4
+    dur: '4'
+  - pitch: F#4
+    dur: '4'
+  - pitch: G#4
+    dur: '4'
+  - pitch: A4
+    dur: '2'
+  - pitch: A4
+    dur: '2'
+- - pitch: A4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: E4
+    dur: '2'
+- - pitch: F#4
+    dur: '4'
+  - pitch: E4
+    dur: '4'
+  - pitch: F#4
+    dur: '4'
+  - pitch: G#4
+    dur: '4'
+  - pitch: A4
+    dur: '2'
+  - pitch: A4
+    dur: '2'
+- - pitch: E5
+    dur: '4'
+  - pitch: D5
+    dur: '4'
+  - pitch: C#5
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: C#5
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: A4
+    dur: '2'
+- - pitch: F#4
+    dur: '4'
+  - pitch: E4
+    dur: '4'
+  - pitch: F#4
+    dur: '4'
+  - pitch: G#4
+    dur: '4'
+  - pitch: A4
+    dur: '2'
+  - pitch: A4
+    dur: '2'
+- - pitch: E4
+    dur: '4'
+  - pitch: E4
+    dur: '4'
+  - pitch: F#4
+    dur: '4'
+  - pitch: G#4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: B4
+    dur: '2'
+- - pitch: E5
+    dur: '4'
+  - pitch: D5
+    dur: '4'
+  - pitch: C#5
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: A4
+    dur: '2'
+    slur: start
+  - pitch: D5
+    dur: '2'
+    slur: continue
+  - pitch: A4
+    dur: '1'
+composer:
+- name: Traditional (Piae Cantiones)
+origin:
+- collection: Christmas Carols New and Old
+  year: 1871
+  page: No. X, p. 20
+rights:
+  public-domain: pre-1931

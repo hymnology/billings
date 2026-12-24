@@ -1,0 +1,26 @@
+# Hymn pages that `hymn-ingest run` cannot find by itself, checked against the
+# scan and the book's index. Pages are PDF pages: the printed page plus 6.
+# `last` is only needed when the next hymn does not follow at once.
+- number: 5
+  title: Come, tune your heart
+  first: 16
+- number: 18
+  title: Carol for Christmas Eve
+  first: 46
+- number: 38
+  title: In terrâ Pax
+  first: 86
+- number: 41
+  title: Carol for Christmas Day
+  first: 94
+- number: 45
+  title: We three Kings of Orient are
+  first: 102
+- number: 47
+  title: New Prince, new pomp
+  first: 106
+# The index starts on page 187.
+- number: 70
+  title: For Christmas Day
+  first: 186
+  last: 186

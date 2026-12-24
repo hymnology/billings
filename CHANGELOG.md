@@ -5,6 +5,216 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — the ingestion pipeline up to OMR (EPIC-07 Phase 3a)
+
+- `hymn-ingest run <manifest.yaml>` checks the scan, reads the words of every
+  page (tesseract), finds which pages belong to which hymn, and reads each
+  hymn's music (Audiveris) into MusicXML. Options: `--through`, `--pages`,
+  `--work`.
+- Results go to `ingest-work/` (git-ignored), under the scan's hash and the
+  program's version. A second run reuses them.
+- `hymnals/<slug>/segments.yaml` corrects hymn pages by hand; it is optional.
+- A missing program skips its stage and says how to install it.
+
+### Added — MusicXML import (EPIC-07 Phase 2a)
+
+- New opt-in kernel feature `import-musicxml`, also part of `full`.
+  `import::MusicXml::setting_from_str` turns a MusicXML string into an
+  `ImportedSetting`: melody, voices, key, time and pickup. It is built for the
+  files that Audiveris writes.
+- Everything the mapper assumed, repaired or left out is an `ImportNote` with
+  its measure. `ImportError` is only for files with no usable music.
+- `roxmltree` is now an optional dependency of `hymn-kernel`. The default build
+  stays free of it.
+
+### Fixed — the last rest of carol VIII
+
+- "Good Christian men, rejoice" ends with a quarter rest, as printed on p. 17,
+  not an eighth rest. The last bar and the upbeat now make one full bar.
+
+### Fixed — the two seed hymns have their punctuation
+
+- "While shepherds watched" has the marks of the hymnal page its setting was
+  copied from (no. 254). "Amazing Grace" has those of *Olney Hymns* (1779),
+  taken from the text as quoted on Wikipedia. No word changed.
+
+### Changed — space between the verses after the music
+
+- An empty line now follows each verse that prints after the music.
+
+### Fixed — the ten carols have their punctuation
+
+- Carols I–X now carry the commas, periods, quotation marks and other marks of
+  the 1871 book, checked against the scan. No word changed. The first lines
+  (`incipit`) have them too.
+- Where the print is worn, the mark that fits the sentence is used: a comma
+  after "blessing" (IV, stanza 5) and after "my good page" (X, stanza 4).
+
+### Added — the chorus is marked
+
+- A thin double bar ends the verse and the label "Chorus" opens the chorus, in
+  every hymn whose tune carries a refrain (carols I, III, VI and VII). Verses
+  printed after the music end with the cue "Chorus".
+
+### Changed — a hymn fits one page
+
+- Notes and words are smaller: the staff is 16 points high, not 20. Set it
+  with `EngraveOptions::staff_size` or `BookOptions::staff_size`.
+- No hymn indents its first line.
+- A printed line holds whole phrases and comes as near to four bars as they
+  allow (eight in short bars such as 2/4). This replaces the upbeat-only rule
+  below. LilyPond breaks the lines only when a phrase is too long for this.
+- Every verse prints under the notes when that fits one page. If not, the
+  first verse does, and the others follow the music as numbered text, as in
+  the 1871 book. Of the twelve corpus hymns, only III (A Virgin unspotted) and
+  VI (The First Nowell) need this.
+- **Breaking:** `LyricPlacement` gains `OnePage` (the new default) and
+  `VersesAfter`. `EngraveOptions` and `BookOptions` gain `staff_size`.
+- New test `one_page` in hymn-render checks the page count of every corpus
+  hymn with LilyPond. Golden `.ly` files updated.
+
+### Added — two syllables may share one note
+
+- In a pairing's `splits:`, a count of `0` sings a syllable on the same note
+  as the one before it. The page prints the two together ("on this",
+  "wonder") under that note.
+- Kernel: such a syllable has an empty `SyllableSpan::notes`.
+- **Breaking:** `AlignError` gains `SplitShareUnanchored`, for a `0` that does
+  not follow a syllable sung on exactly one note.
+
+### Fixed — lower voices of six carols match the 1871 book
+
+- I (God rest you merry): the tenor sings D–C on "stray", not a low D.
+- III (A Virgin unspotted): the tenor holds one C on "Should".
+- IV (Come, ye lofty): from "arms reposing" on, the lower voices move in even
+  quarter notes under the dotted tune (14 places).
+- VII (Jesu, hail): the tenor is dotted on "narrow".
+- X (Good King Wenceslas): the tenor sings E on "moon", not A.
+- IV, VII and VIII (Good Christian men) have the slurs, and one tie, that the
+  book prints in the lower voices.
+
+### Fixed — all ten carols print their words
+
+- Carols II, V, VI and VIII now print words under every stanza. VI (The First
+  Nowell) and II (The Manger Throne) use splits and stay `!force`, because an
+  irregular meter always needs it. V and VIII pair strict.
+- V (Come, tune your heart) and VIII (Good Christian men): the book repeats
+  the closing words in stanza 1 only. The other stanzas now repeat theirs too.
+- II prints a second, nearly equal setting for stanzas 2 and 3. Those stanzas
+  now take the first setting.
+- II and V have the upbeat the book prints. II's bass has its two G sharps
+  before "Son of Mary".
+- VI: "north-west" is two syllables.
+
+### Fixed — three more carols print their words
+
+- Carols III (A Virgin unspotted), IV (Come, ye lofty) and IX (Sleep, Holy
+  Babe) now pair strict and print words under every stanza. III and IX use
+  note splits; "risen" (IV) and "reverent" (IX) are sung one syllable shorter.
+- Carol IX did not match the 1871 book: "breast" was a half note short in
+  every voice, which pushed all later notes across the bar lines, and seven
+  notes had the wrong pitch. All are corrected against the scan.
+
+### Fixed — AZMON is now the real tune
+
+- `corpus/tunes/azmon.yaml` and its SATB setting held made-up practice notes.
+  They now hold the tune and harmony printed in *American Hymn and Tune Book*
+  (1860), p. 94: A major, 3/2, with a half-note pickup. The Rust test
+  fixtures still use the practice notes.
+
+### Fixed — WINCHESTER OLD is now the real tune
+
+- `corpus/tunes/winchester-old.yaml` and its unison setting held made-up
+  practice notes. They now hold the tune of Este's *Psalmes* (1592): F major,
+  4/4, with a quarter-note pickup.
+- New four-voice setting `winchester-old-satb`, copied from an image of a
+  hymnal page found online (no. 254, book not named). "While shepherds
+  watched" now uses it, and has its six stanzas.
+
+### Changed — hymns with an upbeat break lines between phrases
+
+- When an arrangement has a `pickup`, a printed line now ends only where a
+  phrase ends, even inside a bar. The next line then opens with its own
+  upbeat, as hymnals print it. The first line has no indent, so two phrases
+  fit. Hymns without a pickup are unchanged.
+
+### Added — final bar line
+
+- Every hymn now ends with a final bar line (thin, then thick), alone and in
+  a book. Golden `.ly` files updated.
+
+### Added — pickup (upbeat) in arrangements (EPIC-07 Phase 1a)
+
+- An arrangement file may give `pickup:`, the length of the music before the
+  first bar line. The engraver writes it as LilyPond's `\partial`, for a
+  single hymn and in a book. Files without `pickup` are unchanged.
+- Kernel: `TimeSig::bar` gives the length of one bar. `Arrangement::check`
+  reports a pickup that is empty or not shorter than a bar.
+- **Breaking:** `Arrangement` gains a `pickup` field, and
+  `ArrangementViolation` gains `PickupOutOfRange`.
+- Carol I (God rest you merry) has a quarter-note pickup, so "rest" is now
+  the downbeat, as printed in the 1871 book. Carols III (A Virgin unspotted),
+  VI (The First Nowell) and VIII (Good Christian men, rejoice) have their
+  printed pickups too.
+
+### Added — per-line note splits in pairings (EPIC-07 Phase 1a)
+
+- Kernel: `LineSplit` (notes per syllable for one stanza line),
+  `Alignment::of_with_splits`, and `Hymn::pair_with_splits`. `Hymn::pair`
+  is unchanged and calls it with no splits. `Hymn::validate` re-checks the
+  alignment with the hymn's splits; `Hymn::splits` returns them.
+- **Breaking:** `PairingRecord` gains a `splits` field, and `AlignError`
+  gains `SplitLineMissing`, `SplitSyllableCountMismatch` and
+  `SplitNoteCountMismatch`.
+- YAML: a pairing file may list `splits:`, with `stanza` and `line` counted
+  from 1. Files without splits are unchanged.
+- `render_pairing` lists every line that needs a split.
+- Carol I (God rest you merry) now pairs strict with 11 splits and renders
+  words under every verse.
+
+### Fixed — lyrics follow the alignment exactly
+
+- The engraver now writes one lyric token per note: a syllable on several
+  notes is followed by a blank `_` for each further note, and every lyric
+  line sets `ignoreMelismata`. Before, LilyPond held a syllable only over
+  slurred notes, so a split melisma (no slur in the music) shifted every
+  later syllable one note early. Golden `.ly` files updated.
+
+### Fixed — one centered rest when two voices rest together
+
+- Each staff now consists LilyPond's `Merge_rests_engraver`. Two voices on
+  one staff with an equal rest at the same time print one centered rest,
+  not one rest above the other. Golden `.ly` files updated.
+
+### Added — EPIC-07 Phase 1a draft: carols I–X from Christmas Carols New and Old
+
+- Ten carols (Nos. I–X) in `corpus/`: a text, tune, arrangement and pairing
+  each, with page provenance. Drafts, not yet reviewed against the scan.
+- New example `render_pairing`: checks one pairing straight from `corpus/`,
+  can rewrite its files in canonical form, and renders PDF + MIDI for review.
+- `docs/SCHEMA.md` now shows the real forced-pairing syntax (`policy: !force`
+  with an indented `reason:`); the old `{ force: … }` form never parsed.
+
+### Added — EPIC-07 Phase 0b: hymnal manifest and `inventory` command
+
+- `hymn-ingest` gains `HymnalManifest` (reads `hymnals/<slug>/manifest.yaml`
+  and checks every field), the Inventory stage (`Inventory::take` hashes the
+  scan and counts its pages with `pdfinfo`) and a `hymn-ingest inventory
+  <manifest.yaml>` command.
+- First manifest: `hymnals/christmas-carols-new-and-old/manifest.yaml`
+  (Bramley & Stainer, Novello, 1871; 196 pages), pinned by SHA-256. A second
+  manifest, `hymnals/alleluia-1915/manifest.yaml`, is kept for later runs.
+- Scan added: `docs/pdfs/Christmas Carols New and Old - Stainer.pdf`.
+- `deny.toml` lets `hymn-ingest` use `serde_yaml_ng` for its manifest.
+
+### Added — EPIC-07 Phase 0a: XML crate chosen, `hymn-ingest` scaffold
+
+- `roxmltree` is the chosen MusicXML reader for the future `import-musicxml`
+  kernel feature. `deny.toml`, the Makefile and `kernel-purity.yml` ban it
+  from every crate except `hymn-kernel`, and from the pure default graph.
+- New empty workspace member `crates/hymn-ingest` (the ingestion adapter).
+  `make no-free-fns` now checks it.
+
 ### Breaking — lyric lines refuse empty syllables; `\-` writes a hyphen
 
 `Token::parse_line` turned `a--b`, `-ab` and `ab-` into empty syllables, and a

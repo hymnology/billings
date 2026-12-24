@@ -1,0 +1,31 @@
+//! # hymn-ingest — the hymnal ingestion pipeline (EPIC-07)
+//!
+//! A **deliberately impure** adapter crate. It turns scans of public-domain
+//! hymnals into candidate corpus files: inventory, segment, OMR (Audiveris),
+//! OCR (tesseract), map, emit, review. Every emitted file lands in
+//! `corpus-incoming/`; promotion to `corpus/` is a human act.
+//!
+//! No music logic lives here. MusicXML → tune mapping is the kernel's
+//! `import-musicxml` feature; YAML emission is the kernel's `codec-yaml`
+//! feature; review PDFs come from `hymn-render`.
+//!
+//! Status: Phase 3a. The [`Pipeline`] checks the scan, reads its words, finds
+//! the hymns, and reads their music into MusicXML files in a work folder. Run
+//! it with `hymn-ingest run <manifest.yaml> --through omr`. Map, Emit and
+//! Review follow in 3b.
+
+pub mod error;
+pub mod inventory;
+pub mod manifest;
+pub mod pipeline;
+pub mod segment;
+pub mod tool;
+pub mod toolbox;
+
+pub use error::IngestError;
+pub use inventory::{Inventory, InventoryReport, Mismatch, Pdfinfo, ScanFacts};
+pub use manifest::{HymnalManifest, ScanInfo};
+pub use pipeline::{Pipeline, RunReport, Stage, StageReport};
+pub use segment::{PageHead, PageLook, Segment, SegmentOverride, SegmentPlan};
+pub use tool::{Tool, ToolOutput};
+pub use toolbox::Toolbox;

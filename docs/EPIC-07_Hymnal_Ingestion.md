@@ -33,11 +33,12 @@ UI later), audio.
 
 | Component | Status |
 |---|---|
-| Kernel `import-musicxml` feature (pure mapping) | Planned |
-| hymn-ingest crate + pipeline skeleton | Planned |
-| Hymnal inventory manifest format | Planned |
-| OMR stage (Audiveris orchestration) | Planned |
-| OCR stage (texts & hymnal indices) | Planned |
+| XML-crate decision | **Done** (`roxmltree`, Phase 0a) |
+| Kernel `import-musicxml` feature (pure mapping) | **Done** (2a) |
+| hymn-ingest crate + pipeline skeleton | **Done** (0a, 0b, 3a): `inventory` and `run` commands |
+| Hymnal inventory manifest format | **Done** (0b; first hymnal: `christmas-carols-new-and-old`) |
+| OMR stage (Audiveris orchestration) | **Done** (3a) |
+| OCR stage (texts & hymnal indices) | Page words done (3a); indices planned (3c) |
 | Review queue & triage metrics | Planned |
 | Golden set: 10 hand-verified hymns | Planned |
 
@@ -97,6 +98,23 @@ The XML crate (e.g. `roxmltree` — small, no-copy, well-maintained; decided
 at 0a like EPIC-04's crate decision) is optional, feature-only, banned from
 the default graph.
 
+> **0a decision (corrigendum, 2026-12-19).** Chosen: **`roxmltree` v0.21**.
+> The mapper walks a whole score — parts, measures, notes, attributes — so a
+> read-only tree fits it better than a stream. `roxmltree` has no
+> dependencies of its own, never copies the input, and needs no `unsafe` in
+> the mapper. `quick-xml` (v0.42) was the runner-up: faster and streaming,
+> but walking events by hand is more code for no gain at hymn size, and its
+> serde route ties the mapper to MusicXML's schema shape. **Two notes for
+> 2a:** (1) Audiveris writes a `<!DOCTYPE score-partwise …>` line, and
+> `roxmltree` refuses any DTD by default (`allow_dtd: false`), so the mapper
+> must parse with `ParsingOptions { allow_dtd: true, .. }`. It still resolves
+> no external entities. (2) Compressed `.mxl` files are zip archives; the
+> kernel takes only the XML string, so unzipping is `hymn-ingest`'s job.
+> `roxmltree` is banned in `deny.toml` (allowed only as `hymn-kernel`'s own
+> dependency) and listed in `BANNED` in the Makefile and `kernel-purity.yml`.
+> The optional dependency and the `import-musicxml` feature arrive with the
+> code in 2a, so no unused dependency sits in the manifest until then.
+
 ### `crates/hymn-ingest`: the pipeline
 
 ```rust
@@ -141,29 +159,119 @@ the hymnal's own metadata system audits our recognition of it.
 
 ### Phase 0 — Decisions & scaffold
 
-- [ ] **0a.** Choose XML crate for the kernel mapper; record decision;
-      update `deny.toml` bans accordingly. Crate scaffold + workspace
-      membership for `hymn-ingest`.
-- [ ] **0b.** `HymnalManifest` + inventory command over the first real
-      hymnal from the collection (Christoph picks — ideally the Christmas
-      one, for the EPIC-11 story).
+- [x] **0a.** Chose `roxmltree` (corrigendum note above); `deny.toml` and
+      the `BANNED` lists gain the ban. `crates/hymn-ingest` scaffolded and a
+      workspace member; `make no-free-fns` covers it.
+- [x] **0b.** `HymnalManifest` + inventory command over the first real
+      hymnal. Christoph picked the Christmas one: **Christmas Carols New and
+      Old** (Bramley & Stainer, Novello; first series 1871; this scan is the
+      complete 70-carol edition, 196 pages). It feeds the EPIC-11 story.
+      `hymn-ingest inventory hymnals/christmas-carols-new-and-old/manifest.yaml`
+      passes. A second manifest, `alleluia-1915` (Sheppard, 1915), is kept
+      for later runs; the test checks every manifest under `hymnals/`.
+
+> **0b corrigendum (2026-12-19).** Where the build differs from the sketch:
+> - `ScanInfo` has `origin` (where the scan came from), `file` (path relative
+>   to the manifest's folder), `dpi` (optional — archive PDFs do not say),
+>   `pages`, and **one `sha256` for the whole file**, not one per page. A
+>   page is pinned by that hash plus its page number. Per-page hashes return
+>   if image-folder scans are added; only PDF scans are read so far.
+> - `year` is `u16` and `pd-basis` is a string in the corpus token form
+>   (`pre-1931`), as sketched. The kernel's token parser is crate-private;
+>   Emit (3b) turns the string into `Rights` through the codec.
+> - The manifest is the adapter's own config, so `hymn-ingest` reads it with
+>   `serde_yaml_ng` directly. `deny.toml` now lets `hymn-ingest` wrap that
+>   crate. The pure kernel graph is unchanged.
+> - Page counts come from `pdfinfo` (poppler). If it is missing, the command
+>   says so and exits 2; the real-scan test skips loudly.
+> - Exit codes: 0 scan matches, 1 mismatch, 2 could not run.
 
 ### Phase 1 — The golden set (by hand)
 
 - [ ] **1a.** Hand-author 10 hymns from that hymnal into `corpus/` (schema
       from EPIC-04), full provenance. These are the benchmark and the demo
       corpus.
+      **Progress (2026-12-20):** Nos. I–X drafted into `corpus/` (texts,
+      tunes, Stainer-book arrangements, pairings), checked with
+      `render_pairing`, **awaiting Christoph's review**. Two pair strict
+      with 0 violations (VII, X). Seven need `!force` because later stanzas
+      differ in syllable count from stanza 1 (and II/IX have two settings or
+      repeats). Pairing files now take `splits:` (per-line note splits); with
+      them I (God rest you merry) pairs strict and renders every verse.
+      Arrangement files now take `pickup:` (anacrusis); I, III, VI and VIII
+      use it. Open kernel gaps found: no repeats or last-verse-only endings.
+      **Progress (2026-12-22):** III, IV and IX pair strict too. IX was
+      corrected against the scan.
+      **Progress (2026-12-23):** all ten print words under every stanza. V
+      and VIII pair strict; II and VI keep `!force` because their meter is
+      irregular. A split count of `0` lets two syllables share a note. All
+      ten have now been read against the scan note by note. I, III, IV, VII
+      and X had errors in the lower voices only; the tunes were right.
 
 ### Phase 2 — Pure mapper
 
-- [ ] **2a.** `tune_from_musicxml` against MusicXML fixtures (checked-in
-      strings, including Audiveris-flavored quirks). Tests: melody, SATB
-      voicing, key/time; ambiguity lands in `ImportNotes`, not errors.
+- [x] **2a.** `MusicXml::setting_from_str` against MusicXML fixtures
+      (checked-in strings, including Audiveris-flavored quirks). Tests: melody,
+      SATB voicing, key/time; ambiguity lands in `ImportedSetting::notes`, not
+      errors.
+
+> **2a corrigendum (2026-12-23).** Where the build differs from the sketch:
+> - The function is `MusicXml::setting_from_str`, not a free
+>   `tune_from_musicxml` (project rule: no free functions). `confidence:
+>   ImportNotes` became `notes: Vec<ImportNote>`: each note has a measure and
+>   an `ImportIssue`. `ImportedSetting` also has `pickup`, because arrangements
+>   gained one in 1a.
+> - **Phrases:** MusicXML does not mark where a line of the hymn ends, so each
+>   voice is one phrase. Emit (3b) or the reviewer must split it.
+> - **Mode:** Audiveris writes the key signature but never major or minor.
+>   Major is assumed and `ModeAssumed` says so.
+> - **Voices:** Audiveris' voice numbers are not reliable. Lines are found by
+>   stem direction, then height. A shared stem goes to both lines, and so does
+>   a lone note on a two-line staff (`UnisonAssumed`).
+> - **Lyrics** in the file are not read (`LyricsIgnored`); words come from Ocr.
+>   Repeats are not modeled in the kernel (`RepeatIgnored`).
+> - **Checked against:** all 12 four-voice corpus arrangements, written as
+>   Audiveris-style MusicXML and read back note for note
+>   (`tests/musicxml_import.rs`), plus five public Audiveris files read by hand
+>   (3.0, 5.9 and 5.11; not checked in). No page of *our* hymnal has gone
+>   through Audiveris yet; that is 3a.
 
 ### Phase 3 — Pipeline stages
 
-- [ ] **3a.** Segment + Omr + Ocr orchestration (process spawning lives
+- [x] **3a.** Segment + Omr + Ocr orchestration (process spawning lives
       here; tool presence detected, skipped-loudly like EPIC-06).
+
+> **3a corrigendum (2026-12-23).** Where the build differs from the sketch:
+> - **Order:** Inventory, Ocr, Segment, Omr. OCR runs first because a hymn's
+>   printed number and title, read by tesseract, are what Segment looks for.
+>   `segments.yaml` beside the manifest corrects it by hand.
+> - **Segments are whole pages**, not regions. In this book every hymn starts
+>   on a new page. A book with two hymns on a page needs regions later.
+> - The entry point is `Pipeline { tools, work, pages, through }.run(..)`, not a
+>   free `run`. `StageReport.flagged` is a list of sentences, not a count.
+> - Audiveris gets one PDF for each hymn, so a hymn on two pages comes back as
+>   one piece. It is told to write plain MusicXML, so nothing needs unzipping.
+>   Its time limit for one step is raised from 120 to 900 seconds; on a busy
+>   machine the default stopped a good run.
+> - **First real run** (Audiveris 5.11.0, Nos. I–X, upper staff only, against
+>   the golden set): 853 of 1191 notes found (72%), and 791 of those also have
+>   the right length. This is a rough count: it compares pitches without their
+>   order, and a note that both voices share counts twice in the golden set but
+>   once in the reading. The real measure is 4a. The lower staff is not scored,
+>   because of the clef (below). A two-page hymn takes 15–30 seconds on an idle
+>   machine.
+> - **Segment on the whole book:** by itself it finds 68 of the 70 hymns, four of
+>   them by working out a number that OCR misread; it names the two it cannot
+>   place. With the book's `segments.yaml` it finds all 70 and flags nothing.
+> - **Pages with only verses** make Audiveris fail the whole hymn, although it
+>   has read the other pages. It saves them in its own book file, so the pipeline
+>   runs it once more on that file. A page without music is flagged only when its
+>   words do not look like verses. With this, Nos. I–X all come out.
+> - **Two known weak spots for 3b:** (1) This book's old bass clef is often not
+>   recognized. Audiveris then names the notes as if in the treble clef and the
+>   MusicXML does not say so; its log does, and the run flags it. (2) Notes
+>   are lost, and in No. VIII many eighth notes come out as quarters, because
+>   the old straight flags are missed.
 - [ ] **3b.** Map + Emit with provenance; side-by-side review PDF via
       hymn-render.
 - [ ] **3c.** Index harvesting → candidate pairings; cross-check report.
@@ -191,7 +299,7 @@ the hymnal's own metadata system audits our recognition of it.
 |---|---|
 | `crates/hymn-kernel/src/import/musicxml.rs` | pure MusicXML mapping |
 | `crates/hymn-ingest/src/*` | manifest, stages, review queue |
-| `hymnals/<slug>/manifest.yaml` | per-hymnal inventory + attestation |
+| `hymnals/<slug>/manifest.yaml` | per-hymnal inventory + attestation (first: `christmas-carols-new-and-old`) |
 | `corpus-incoming/` vs `corpus/` | machine output vs reviewed truth |
 
 ## Reuse (do NOT recreate)
@@ -214,7 +322,7 @@ the hymnal's own metadata system audits our recognition of it.
 ## Verification
 
 ```bash
-cargo test --features import-musicxml          # pure mapper
+cargo test -p hymn-kernel --features full       # pure mapper + corpus round trip
 cargo check --no-default-features --lib        # feature stays out of default
 cargo test -p hymn-ingest
 cargo run -p hymn-ingest -- run hymnals/<first>/manifest.yaml --through map

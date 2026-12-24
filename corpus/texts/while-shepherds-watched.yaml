@@ -3,10 +3,30 @@ incipit: While shepherds watched their flocks by night
 language: en
 meter: CM
 stanzas:
-- - While shep-herds watched their flocks by night
-  - All seat-ed on the ground
-  - The an-gel of the Lord came down
-  - And glo-ry shone a-round
+- - While shep-herds watched their flocks by night,
+  - All seat-ed on the ground,
+  - The an-gel of the Lord came down,
+  - And glo-ry shone a-round.
+- - “Fear not,” said he, for might-y dread
+  - Had seized their trou-bled mind;
+  - “Glad tid-ings of great joy I bring
+  - To you and all man-kind.
+- - “To you, in Da-vid's town, this day,
+  - Is born of Da-vid's line
+  - A Sav-ior, who is Christ the Lord;
+  - 'And this shall be the sign:'
+- - “The heav-'nly Babe you there shall find
+  - To hu-man view dis-played,
+  - All mean-ly wrapped in swad-dling clothes
+  - And in a man-ger laid.”
+- - Thus spake the ser-aph, and forth-with
+  - Ap-peared a shin-ing throng
+  - Of an-gels, prais-ing God, and thus
+  - 'Ad-dressed their joy-ful song:'
+- - “All glo-ry be to God on high,
+  - And to the earth be peace;
+  - Good will hence-forth from heav'n to men
+  - Be-gin and nev-er cease.”
 attribution:
   authors:
   - name: Nahum Tate

@@ -1,7 +1,15 @@
 //! `\lyricmode` emission, driven **exactly** by EPIC-03's [`Alignment`] — the
-//! lyrics module never re-aligns. Continuation syllables become `--`; melismata
-//! are handled by the slurs the score emits (LilyPond extends a slurred note's
-//! syllable automatically). One `\lyricmode` variable per selected stanza.
+//! lyrics module never re-aligns, and neither does LilyPond: the score sets
+//! `ignoreMelismata`, so LilyPond gives every note (slurred or tied) a lyric
+//! token, and this module writes one token per note. A syllable sung on
+//! several notes is followed by a blank `_` for each further note, so a melisma
+//! a split makes (with no slur in the music) aligns as surely as a slurred
+//! one. Continuation syllables are joined by `--`; a word-final melisma gets
+//! an extender `__`. Syllables that share one note (an empty span) join the
+//! syllable before them in a single token. One `\lyricmode` variable per
+//! selected stanza.
+//! When the verses do not all fit under the notes of one page, only the first is
+//! a `\lyricmode` variable; the others print as text after the music.
 //! A refrain the tune carries is sung once, after the first selected stanza,
 //! as most hymnals print it.
 
@@ -11,7 +19,16 @@ use crate::hymn::Hymn;
 use crate::text::Syllable;
 
 use super::Lily;
-use super::{EngraveOptions, StanzaSelection};
+use super::{EngraveOptions, LyricPlacement, StanzaSelection};
+
+/// The stanzas to print, by index: the ones under the notes and the ones after
+/// the music.
+pub(super) struct Verses {
+    /// The settled placement, never [`LyricPlacement::OnePage`].
+    pub(super) placement: LyricPlacement,
+    under_notes: Vec<usize>,
+    after: Vec<usize>,
+}
 
 impl Lily {
     /// Spreadsheet-column letters for `i`, starting at `first` (`b'A'` or
@@ -37,7 +54,7 @@ impl Lily {
     }
 
     /// The stanza indices to engrave, in order.
-    fn selected(hymn: &Hymn, opts: &EngraveOptions) -> Vec<usize> {
+    pub(super) fn selected(hymn: &Hymn, opts: &EngraveOptions) -> Vec<usize> {
         let count = hymn.text().stanzas.len();
         match &opts.stanzas {
             StanzaSelection::All => (0..count).collect(),
@@ -47,20 +64,86 @@ impl Lily {
         }
     }
 
-    /// Append one aligned syllable to a lyric line: a space before a word
-    /// start, ` -- ` before a continuation, and an extender ` __` when it is
-    /// sung over more than one note (a melisma), so the lyric visibly spans the
-    /// slur.
-    fn push_syllable(line: &mut String, syllable: &Syllable, notes: &Range<u16>) {
-        let token = Self::lyric_syllable(&syllable.text);
-        if !syllable.starts_word {
-            line.push_str(" -- ");
-        } else if !line.is_empty() {
-            line.push(' ');
+    /// Settle where each selected stanza prints.
+    pub(super) fn verses(hymn: &Hymn, opts: &EngraveOptions) -> Verses {
+        let placement = Self::placement(hymn, opts);
+        let mut under_notes = Self::selected(hymn, opts);
+        let after = if placement == LyricPlacement::VersesAfter && !under_notes.is_empty() {
+            under_notes.split_off(1)
+        } else {
+            Vec::new()
+        };
+        Verses {
+            placement,
+            under_notes,
+            after,
         }
-        line.push_str(&token);
-        if notes.end.saturating_sub(notes.start) > 1 {
-            line.push_str(" __");
+    }
+
+    /// The verses that follow the music, as a `\\markup` in two columns: each
+    /// with its number, "Chorus" where the chorus is sung again, and an empty
+    /// line after it. Empty
+    /// when every verse is under the notes.
+    pub(super) fn verses_after(hymn: &Hymn, verses: &Verses) -> String {
+        if verses.after.is_empty() {
+            return String::new();
+        }
+        let refrain = hymn.alignment().refrain.is_some();
+        let mut out = String::from("\n\\markup \\fill-line {\n  \"\"\n");
+        for column in verses.after.chunks(verses.after.len().div_ceil(2)) {
+            out.push_str("  \\column {\n    \\vspace #1\n");
+            for &stanza in column {
+                let Some(lines) = hymn.text().stanzas.get(stanza).map(|s| &s.lines) else {
+                    continue;
+                };
+                out.push_str(&format!(
+                    "    \\line {{ \\bold \"{}.\" \\column {{\n",
+                    stanza + 1
+                ));
+                for line in lines {
+                    out.push_str(&format!("      {}\n", Self::quoted(&line.text())));
+                }
+                if refrain {
+                    out.push_str("      \\italic \"Chorus\"\n");
+                }
+                // 1.5 is the height of one empty line.
+                out.push_str("    } }\n    \\vspace #1.5\n");
+            }
+            out.push_str("  }\n");
+        }
+        out.push_str("  \"\"\n}\n");
+        out
+    }
+
+    /// Append aligned syllables to a lyric line, one token per note: each
+    /// syllable on its first note, then a blank `_` for each further note of
+    /// its span. A `--` follows a syllable whose word goes on; otherwise an
+    /// extender `__` follows a syllable sung on several notes, so the lyric
+    /// visibly spans them. A syllable with an empty span shares the note before
+    /// it, so it joins that token: after a space if it starts a word.
+    fn push_syllables(line: &mut String, sung: &[(&Syllable, Range<u16>)]) {
+        let mut rest = sung.iter().peekable();
+        while let Some((syllable, notes)) = rest.next() {
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            let mut token = syllable.text.clone();
+            while let Some((shared, _)) = rest.next_if(|(_, span)| span.is_empty()) {
+                if shared.starts_word {
+                    token.push(' ');
+                }
+                token.push_str(&shared.text);
+            }
+            line.push_str(&Self::lyric_syllable(&token));
+            let extra = notes.end.saturating_sub(notes.start).saturating_sub(1);
+            if rest.peek().is_some_and(|(next, _)| !next.starts_word) {
+                line.push_str(" --");
+            } else if extra > 0 {
+                line.push_str(" __");
+            }
+            for _ in 0..extra {
+                line.push_str(" _");
+            }
         }
     }
 
@@ -71,18 +154,21 @@ impl Lily {
         let Some(stanza_alignment) = hymn.alignment().stanzas.get(stanza) else {
             return String::new();
         };
+        let sung: Vec<(&Syllable, Range<u16>)> = stanza_alignment
+            .phrases
+            .iter()
+            .flatten()
+            .filter_map(|span| {
+                let r = span.syllable;
+                text.stanzas
+                    .get(r.stanza)
+                    .and_then(|s| s.lines.get(r.line))
+                    .and_then(|l| l.syllables.get(r.index))
+                    .map(|syllable| (syllable, span.notes.clone()))
+            })
+            .collect();
         let mut line = String::new();
-        for span in stanza_alignment.phrases.iter().flatten() {
-            let r = span.syllable;
-            if let Some(syllable) = text
-                .stanzas
-                .get(r.stanza)
-                .and_then(|s| s.lines.get(r.line))
-                .and_then(|l| l.syllables.get(r.index))
-            {
-                Self::push_syllable(&mut line, syllable, &span.notes);
-            }
-        }
+        Self::push_syllables(&mut line, &sung);
         line
     }
 
@@ -93,28 +179,35 @@ impl Lily {
         else {
             return;
         };
-        for (text_line, notes_line) in refrain.lines.iter().zip(&alignment.phrases) {
-            for (syllable, notes) in text_line.syllables.iter().zip(notes_line) {
-                Self::push_syllable(line, syllable, notes);
-            }
-        }
+        let sung: Vec<(&Syllable, Range<u16>)> = refrain
+            .lines
+            .iter()
+            .zip(&alignment.phrases)
+            .flat_map(|(text_line, notes_line)| {
+                text_line.syllables.iter().zip(notes_line.iter().cloned())
+            })
+            .collect();
+        Self::push_syllables(line, &sung);
     }
 
     /// The `verseX = \lyricmode { … }` definitions and the variable names to
     /// reference from the score, in stanza order. `suffix` namespaces the variable
     /// names for a book (empty for a standalone hymn).
-    pub(crate) fn lyric_definitions(
+    pub(super) fn lyric_definitions(
         hymn: &Hymn,
-        opts: &EngraveOptions,
+        verses: &Verses,
         suffix: &str,
     ) -> (String, Vec<String>) {
         let mut defs = String::new();
         let mut names = Vec::new();
-        for (nth, stanza) in Self::selected(hymn, opts).into_iter().enumerate() {
+        for (nth, stanza) in verses.under_notes.iter().copied().enumerate() {
             let name = format!("{}{suffix}", Self::verse_name(nth));
             let mut line = Self::stanza_lyrics(hymn, stanza);
             if nth == 0 {
                 Self::push_refrain(&mut line, hymn);
+            }
+            if !verses.after.is_empty() {
+                line.insert_str(0, &format!("\\set stanza = \"{}.\" ", stanza + 1));
             }
             defs.push_str(&format!("{name} = \\lyricmode {{ {line} }}\n"));
             names.push(name);
@@ -138,6 +231,50 @@ mod tests {
         assert_eq!(Lily::verse_name(27), "verseAB");
         assert_eq!(Lily::verse_name(701), "verseZZ");
         assert_eq!(Lily::verse_name(702), "verseAAA");
+    }
+
+    #[test]
+    fn engrave_lyrics_lily_push_syllables_writes_one_token_per_note() {
+        let jew = Syllable {
+            text: "Jew".to_owned(),
+            starts_word: true,
+        };
+        let ry = Syllable {
+            text: "ry".to_owned(),
+            starts_word: false,
+        };
+        let joy = Syllable::word("joy");
+        let mut line = String::new();
+        Lily::push_syllables(&mut line, &[(&jew, 0..2), (&ry, 2..3), (&joy, 3..6)]);
+        // Word-internal melisma: hyphen, then a blank for the second note.
+        // Word-final melisma: extender, then a blank per further note.
+        assert_eq!(line, "Jew -- _ ry joy __ _ _");
+    }
+
+    #[test]
+    fn engrave_lyrics_lily_push_syllables_joins_syllables_that_share_a_note() {
+        let on = Syllable::word("on");
+        let this = Syllable::word("this");
+        let won = Syllable::word("won");
+        let der = Syllable {
+            text: "der".to_owned(),
+            starts_word: false,
+        };
+        let ful = Syllable {
+            text: "ful".to_owned(),
+            starts_word: false,
+        };
+        let sung = [
+            (&on, 0..1),
+            (&this, 1..1),
+            (&won, 1..2),
+            (&der, 2..2),
+            (&ful, 2..3),
+        ];
+        let mut line = String::new();
+        Lily::push_syllables(&mut line, &sung);
+        // One token per note: two words keep their space, one word closes up.
+        assert_eq!(line, "\"on this\" wonder -- ful");
     }
 
     #[test]

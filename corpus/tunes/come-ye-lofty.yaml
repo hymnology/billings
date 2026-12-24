@@ -1,0 +1,136 @@
+id: come-ye-lofty
+name: COME, YE LOFTY
+melody:
+- - pitch: D4
+    dur: '4.'
+  - pitch: D4
+    dur: '8'
+  - pitch: G4
+    dur: '4'
+  - pitch: F#4
+    dur: '4'
+  - pitch: D4
+    dur: '4.'
+  - pitch: D4
+    dur: '8'
+  - pitch: B4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+- - pitch: D5
+    dur: '4.'
+  - pitch: D5
+    dur: '8'
+  - pitch: C#5
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: F#4
+    dur: '4'
+  - pitch: F#4
+    dur: '4'
+    slur: start
+  - pitch: E4
+    dur: '4'
+    slur: continue
+- - pitch: D4
+    dur: '4.'
+  - pitch: D4
+    dur: '8'
+  - pitch: G4
+    dur: '4'
+  - pitch: F#4
+    dur: '4'
+  - pitch: D4
+    dur: '4.'
+  - pitch: D4
+    dur: '8'
+  - pitch: B4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+- - pitch: D5
+    dur: '4.'
+  - pitch: D5
+    dur: '8'
+  - pitch: D5
+    dur: '4'
+  - pitch: C#5
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: A#4
+    dur: '4'
+  - pitch: B4
+    dur: '2'
+- - pitch: B4
+    dur: '4.'
+  - pitch: B4
+    dur: '8'
+  - pitch: B4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: D5
+    dur: '4.'
+  - pitch: D5
+    dur: '8'
+  - pitch: D5
+    dur: '4'
+  - pitch: C#5
+    dur: '4'
+- - pitch: D5
+    dur: '4.'
+  - pitch: D5
+    dur: '8'
+  - pitch: C#5
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: G#4
+    dur: '4'
+  - pitch: A4
+    dur: '2'
+- - pitch: G4
+    dur: '4.'
+  - pitch: G4
+    dur: '8'
+  - pitch: G4
+    dur: '4'
+  - pitch: F#4
+    dur: '4'
+  - pitch: C5
+    dur: '4.'
+  - pitch: C5
+    dur: '8'
+  - pitch: C5
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+- - pitch: E5
+    dur: '4.'
+  - pitch: D5
+    dur: '8'
+  - pitch: C#5
+    dur: '4'
+  - pitch: D5
+    dur: '4'
+  - pitch: F#4
+    dur: '4'
+  - pitch: E4
+    dur: '4'
+  - pitch: D4
+    dur: '2'
+composer:
+- name: George J. Elvey
+  years: 1816-1893
+origin:
+- collection: Christmas Carols New and Old
+  year: 1871
+  page: No. IV, p. 8
+rights:
+  public-domain: pre-1931

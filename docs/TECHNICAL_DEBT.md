@@ -38,6 +38,11 @@ fixes was partial, so its remainder is logged as a 🤖 follow-up below.
 `f26bf79`): `transpose` is now partly fixed — no overflow panic; the −2..=2
 range is still open.
 
+**Refreshed 2026-12-22** (at `ba42a7c`): still no source markers. The 11 open 🤖
+debt items were spot-checked against the code and look open. Two tracked items
+added. No new deep review was run; the pickup, note-split and line-break code is
+newer than the last one.
+
 ## Tracked debt
 <!-- Human-authored and code-comment-sourced items. -->
 
@@ -46,6 +51,14 @@ range is still open.
   `MeterSignature.refrain` / "with refrain" parse·display·scan paths are not
   built. Intentional deferral, not a defect.
   (Source: [EPIC-01 Status note](EPIC-01_Hymn_Text_Domain.md); `crates/hymn-kernel/src/text/scan.rs`.)
+- [ ] **Test fixtures still hold practice notes** — `Tune::azmon()`,
+  `Tune::winchester_old()` and their settings are made-up melodies, while
+  `corpus/` now has the real tunes. The golden `.ly` files are built from them,
+  so no golden covers a pickup.
+  (Source: `CHANGELOG.md` `[Unreleased]`; `crates/hymn-kernel/src/tune/fixtures.rs:8`.)
+- [ ] **Stale `seed-booklet.pdf` at the repo root** — committed 2026-11-29
+  (`f0aa291`), so it shows the old practice tunes. Rebuild it with
+  `render_corpus -- --book`, or stop tracking it.
 
 ## 🤖 Automated review findings
 
@@ -85,7 +98,7 @@ LilyPond escaping was checked and is clean (all user text goes through
 - [ ] 🤖 **`Hymnal::compose` too lenient** — duplicate plan id reads as `UnknownHymn`; duplicate/unused supplied hymns dropped silently; `starts` length mismatch ignored. Suggested: `DuplicateInPlan`, `UnusedHymn`, `StartsLenMismatch`. (`crates/hymn-kernel/src/hymnal/mod.rs:179`)
 - [ ] 🤖 **`Lily::book` ignores per-entry options** — hard-codes `EngraveOptions::default()`; missing syllable refs skipped silently. (`crates/hymn-kernel/src/engrave/book.rs:60`)
 - [ ] 🤖 **`HymnClass` code does not round-trip** — empty capacity displays `"CM ⋈ "` but will not parse; capacity >255 saturates; `"05"` accepted. (`crates/hymn-kernel/src/classify/code.rs:155`)
-- [ ] 🤖 **Thin test coverage** — no test for `PairError::RefrainMismatch`, `AlignError::PhraseCountMismatch`, matching tiers `IncipitPrefix`/`ContourOnly`; few `pitch.rs` edge tests; render cache/collect logic untested without LilyPond (suggest a stub binary); fixed scratch dirs collide in parallel runs; no hostile-string `Lily::book` golden.
+- [ ] 🤖 **Thin test coverage** — no test for `PairError::RefrainMismatch`, `AlignError::PhraseCountMismatch`, matching tiers `IncipitPrefix`/`ContourOnly`; few `pitch.rs` edge tests; ~~render cache/collect logic untested without LilyPond~~ (stub binary added 2026-12-19); fixed scratch dirs collide in parallel runs; no hostile-string `Lily::book` golden.
 - [ ] 🤖 **Dead/stale surface** — `TuneTexture::refrain_capacity` always `None`, `repeat` always `Once`; `lib.rs` still says "Nothing is implemented yet beyond this scaffold". (`classify/texture.rs:54-70`, `lib.rs:17`)
 
 ### First deep review — 2026-07-13 (`text/` only)

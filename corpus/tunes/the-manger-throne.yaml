@@ -1,0 +1,118 @@
+id: the-manger-throne
+name: THE MANGER THRONE
+melody:
+- - pitch: D5
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: F#4
+    dur: '8'
+  - pitch: F#4
+    dur: '8'
+  - pitch: E4
+    dur: '4.'
+  - pitch: F#4
+    dur: '8'
+  - pitch: D4
+    dur: '4'
+- - pitch: E4
+    dur: '4'
+  - pitch: F#4
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: D5
+    dur: '4'
+  - pitch: C#5
+    dur: '2.'
+- - pitch: A4
+    dur: '4'
+  - pitch: D5
+    dur: '4'
+  - pitch: C#5
+    dur: '8'
+  - pitch: B4
+    dur: '8'
+  - pitch: A4
+    dur: '8'
+  - pitch: G4
+    dur: '8'
+  - pitch: F#4
+    dur: '8'
+    slur: start
+  - pitch: E4
+    dur: '8'
+    slur: continue
+  - pitch: F#4
+    dur: '4'
+  - pitch: G#4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+- - pitch: B4
+    dur: '8'
+  - pitch: B4
+    dur: '8'
+  - pitch: C#5
+    dur: '4.'
+  - pitch: D5
+    dur: '8'
+  - pitch: E5
+    dur: '8'
+  - pitch: E5
+    dur: '8'
+  - pitch: A4
+    dur: '4'
+  - pitch: B4
+    dur: '4.'
+  - pitch: C#5
+    dur: '8'
+  - pitch: A4
+    dur: '4'
+- - pitch: A4
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: F#4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: A4
+    dur: '8'
+  - pitch: A4
+    dur: '8'
+  - pitch: B4
+    dur: '4'
+  - pitch: F#4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+- - pitch: A4
+    dur: '4'
+  - pitch: B4
+    dur: '8'
+  - pitch: B4
+    dur: '8'
+  - pitch: D5
+    dur: '4'
+  - pitch: E5
+    dur: '4.'
+  - pitch: F#5
+    dur: '8'
+  - pitch: D5
+    dur: '2.'
+composer:
+- name: Charles Steggall
+  years: 1826-1905
+origin:
+- collection: Christmas Carols New and Old
+  year: 1871
+  page: No. II, p. 4
+rights:
+  public-domain: pre-1931

@@ -1,0 +1,112 @@
+id: come-tune-your-heart
+name: COME, TUNE YOUR HEART
+melody:
+- - pitch: Eb4
+    dur: '2'
+  - pitch: G4
+    dur: '2'
+  - pitch: Ab4
+    dur: '2'
+  - pitch: Bb4
+    dur: '2'
+- - pitch: G4
+    dur: '2'
+  - pitch: Ab4
+    dur: '2'
+  - pitch: C5
+    dur: '2'
+  - pitch: Bb4
+    dur: '2'
+- - pitch: Bb4
+    dur: '2'
+  - pitch: Eb5
+    dur: '2'
+  - pitch: D5
+    dur: '4'
+    slur: start
+  - pitch: C5
+    dur: '4'
+    slur: continue
+  - pitch: Bb4
+    dur: '2'
+  - pitch: A4
+    dur: '4'
+    slur: start
+  - pitch: G4
+    dur: '4'
+    slur: continue
+  - pitch: F4
+    dur: '2'
+  - pitch: C5
+    dur: '2'
+  - pitch: Bb4
+    dur: '2'
+  - pitch: D5
+    dur: '2'
+  - pitch: F5
+    dur: '1'
+  - pitch: D5
+    dur: '2'
+  - pitch: Bb4
+    dur: '2'
+  - pitch: C5
+    dur: '1'
+  - pitch: Bb4
+    dur: '2'
+- - pitch: Bb4
+    dur: '2'
+  - pitch: G4
+    dur: '2'
+  - pitch: F4
+    dur: '2'
+  - pitch: Eb4
+    dur: '2'
+- - pitch: C5
+    dur: '2'
+  - pitch: Ab4
+    dur: '2'
+  - pitch: G4
+    dur: '2'
+  - pitch: F4
+    dur: '2'
+- - pitch: G4
+    dur: '2'
+  - pitch: Ab4
+    dur: '2'
+  - pitch: Bb4
+    dur: '2'
+  - pitch: C5
+    dur: '2'
+  - pitch: C5
+    dur: '2'
+  - pitch: D5
+    dur: '2'
+  - pitch: Eb5
+    dur: '4'
+    slur: start
+  - pitch: C5
+    dur: '4'
+    slur: continue
+  - pitch: Bb4
+    dur: '2'
+  - pitch: Bb4
+    dur: '2'
+  - pitch: C5
+    dur: '1'
+  - pitch: Bb4
+    dur: '2'
+  - pitch: Bb4
+    dur: '2'
+  - pitch: F4
+    dur: '1'
+  - pitch: Eb4
+    dur: '2'
+composer:
+- name: Frederick A. G. Ouseley
+  years: 1825-1889
+origin:
+- collection: Christmas Carols New and Old
+  year: 1871
+  page: No. V, p. 10
+rights:
+  public-domain: pre-1931

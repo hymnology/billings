@@ -161,6 +161,10 @@ an intentional layout change must break a golden.
   keeps the goldens in the default `cargo test` run (they need no feature).
 - **`version`** is a pinned `&'static str` field on `EngraveOptions`, not a
   `LilyVersion` newtype — the surface stayed minimal.
+- **Page layout** (`layout.rs`) is decided in the kernel: about four bars to a
+  printed line, ending with a phrase, and `LyricPlacement::OnePage`, which
+  moves verses 2 and up below the music when they do not fit one page. The page
+  height is an estimate; hymn-render's `one_page` test holds it to LilyPond.
 - **Melisma** emits a `__` extender for any syllable whose alignment span
   covers more than one note; the score emits the matching `( )` slur, and
   LilyPond's `\lyricsto` extends the syllable automatically.

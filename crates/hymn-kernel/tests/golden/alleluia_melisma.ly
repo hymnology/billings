@@ -1,5 +1,6 @@
 \version "2.24.0"
 #(set-default-paper-size "a4")
+#(set-global-staff-size 16)
 
 \header {
   title = "Alleluia"
@@ -11,21 +12,24 @@
 global = {
   \key c \major
   \time 4/4
+  \set Score.forbidBreakBetweenBarLines = ##f
+  \override Score.NonMusicalPaperColumn.line-break-permission = ##f
 }
 
 soprano = {
     c'4 d'4 e'4 g'4( f'4)
+    \bar "|."
 }
 
-verseA = \lyricmode { Al -- le -- lu -- ia __ }
+verseA = \lyricmode { Al -- le -- lu -- ia __ _ }
 
 \score {
   \new ChoirStaff <<
-    \new Staff <<
+    \new Staff \with { \consists Merge_rests_engraver } <<
       \global
       \new Voice = "soprano" { \soprano }
     >>
-    \new Lyrics \lyricsto "soprano" \verseA
+    \new Lyrics \with { ignoreMelismata = ##t } \lyricsto "soprano" \verseA
   >>
-  \layout { }
+  \layout { indent = 0 }
 }

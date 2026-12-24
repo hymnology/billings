@@ -224,6 +224,13 @@ pub enum ArrangementViolation {
         /// The offending voice.
         voice: Voice,
     },
+    /// The pickup is empty, or is not shorter than one full bar.
+    PickupOutOfRange {
+        /// The declared pickup.
+        pickup: Dur,
+        /// The time signature that sets the bar length.
+        time: TimeSig,
+    },
 }
 
 /// The **Arrangement** aggregate: one concrete setting of a tune — a
@@ -239,6 +246,9 @@ pub struct Arrangement {
     pub key: Key,
     /// The time signature.
     pub time: TimeSig,
+    /// The pickup (upbeat, anacrusis): how much music comes before the first
+    /// bar line. `None` when the setting starts on beat one.
+    pub pickup: Option<Dur>,
     /// The voices.
     pub voices: Voicing,
     /// Who arranged it.
@@ -274,6 +284,7 @@ impl Arrangement {
                 mode: self.key.mode,
             },
             time: self.time,
+            pickup: self.pickup,
             voices,
             arranger: self.arranger.clone(),
             rights: self.rights.clone(),
@@ -281,10 +292,19 @@ impl Arrangement {
     }
 
     /// Check well-formedness: the voicing is non-empty and every voice agrees
-    /// with the top (reference) voice on phrase count and total duration.
+    /// with the top (reference) voice on phrase count and total duration. A
+    /// pickup, when there is one, is longer than nothing and shorter than a bar.
     /// Returns every violation found; an empty vec means well-formed.
     pub fn check(&self) -> Vec<ArrangementViolation> {
         let mut violations = Vec::new();
+        if let Some(pickup) = self.pickup
+            && (pickup == Dur::zero() || self.time.bar().is_none_or(|bar| pickup >= bar))
+        {
+            violations.push(ArrangementViolation::PickupOutOfRange {
+                pickup,
+                time: self.time,
+            });
+        }
         let mut voices = self.voices.iter();
         let Some((ref_voice, reference)) = voices.next() else {
             violations.push(ArrangementViolation::EmptyVoicing);
@@ -498,6 +518,45 @@ mod tests {
             ..Arrangement::azmon_satb()
         };
         assert_eq!(arr.check(), vec![ArrangementViolation::EmptyVoicing]);
+    }
+
+    #[test]
+    fn tune_arrangement_check_accepts_a_pickup_shorter_than_a_bar() {
+        let arr = Arrangement {
+            pickup: Some(Dur::quarter()),
+            ..Arrangement::azmon_satb()
+        };
+        assert_eq!(arr.check(), vec![]);
+    }
+
+    #[test]
+    fn tune_arrangement_check_rejects_a_pickup_that_is_empty_or_a_full_bar() {
+        for pickup in [Dur::zero(), Dur::whole()] {
+            let arr = Arrangement {
+                pickup: Some(pickup),
+                ..Arrangement::azmon_satb()
+            };
+            assert_eq!(
+                arr.check(),
+                vec![ArrangementViolation::PickupOutOfRange {
+                    pickup,
+                    time: arr.time
+                }]
+            );
+        }
+    }
+
+    #[test]
+    fn tune_arrangement_transpose_keeps_the_pickup() {
+        let arr = Arrangement {
+            pickup: Some(Dur::quarter()),
+            ..Arrangement::azmon_satb()
+        };
+        let up = pitch::Interval {
+            generic: 1,
+            chroma: 2,
+        };
+        assert_eq!(arr.transpose(up).unwrap().pickup, Some(Dur::quarter()));
     }
 
     #[test]

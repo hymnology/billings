@@ -6,7 +6,8 @@
 use crate::hymnal::{HymnNumber, Hymnal};
 
 use super::Lily;
-use super::{EngraveOptions, LilySource, LyricPlacement, Paper};
+use super::lyrics::Verses;
+use super::{EngraveOptions, LilySource, Paper};
 
 /// Options for engraving a whole book.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -15,6 +16,8 @@ pub struct BookOptions {
     pub version: &'static str,
     /// Paper size.
     pub paper: Paper,
+    /// Staff height in points, as [`EngraveOptions::staff_size`].
+    pub staff_size: u8,
     /// Emit a `\midi` block per entry.
     pub midi: bool,
     /// Quarter-note tempo for the `\midi` blocks.
@@ -26,6 +29,7 @@ impl Default for BookOptions {
         BookOptions {
             version: "2.24.0",
             paper: Paper::A4,
+            staff_size: EngraveOptions::STAFF_SIZE,
             midi: false,
             midi_tempo: 90,
         }
@@ -41,30 +45,28 @@ impl Lily {
 
     /// Engrave a composed hymnal as a complete, compilable LilyPond `\book`.
     pub fn book(hymnal: &Hymnal, opts: &BookOptions) -> LilySource {
-        let mut out = String::new();
-        out.push_str(&format!("\\version \"{}\"\n", opts.version));
-        out.push_str(&format!(
-            "#(set-default-paper-size \"{}\")\n\n",
-            opts.paper.ly_name()
-        ));
+        let mut out = Self::preamble(opts.version, opts.paper, opts.staff_size);
 
         // Top-level per-entry definitions: global, voices, lyrics (each namespaced).
-        let entry_opts = EngraveOptions::default();
-        let mut parts: Vec<(usize, Vec<String>)> = Vec::new();
+        let entry_opts = EngraveOptions {
+            paper: opts.paper,
+            staff_size: opts.staff_size,
+            ..Default::default()
+        };
+        let mut parts: Vec<(usize, Verses, Vec<String>)> = Vec::new();
         for (i, entry) in hymnal.entries().enumerate() {
             let suffix = Self::entry_suffix(i);
             let arr = entry.hymn.arrangement();
-            out.push_str(&format!(
-                "global{suffix} = {{\n  \\key {}\n  \\time {}/{}\n}}\n\n",
-                Self::key(&arr.key),
-                arr.time.beats,
-                arr.time.unit
+            out.push_str(&Self::global_definition(arr, &suffix));
+            out.push_str(&Self::voice_definitions(
+                arr,
+                Self::chorus_start(&entry.hymn),
+                &suffix,
             ));
-            out.push_str(&Self::voice_definitions(arr, &suffix));
-            let (lyric_defs, lyric_vars) =
-                Self::lyric_definitions(&entry.hymn, &entry_opts, &suffix);
+            let verses = Self::verses(&entry.hymn, &entry_opts);
+            let (lyric_defs, lyric_vars) = Self::lyric_definitions(&entry.hymn, &verses, &suffix);
             out.push_str(&lyric_defs);
-            parts.push((i, lyric_vars));
+            parts.push((i, verses, lyric_vars));
         }
 
         // The book: title, one bookpart per entry, then the index back matter.
@@ -75,7 +77,7 @@ impl Lily {
         ));
 
         let midi = opts.midi.then_some(opts.midi_tempo);
-        for (entry, (i, lyric_vars)) in hymnal.entries().zip(&parts) {
+        for (entry, (i, verses, lyric_vars)) in hymnal.entries().zip(&parts) {
             let suffix = Self::entry_suffix(*i);
             out.push_str("  \\bookpart {\n");
             out.push_str(&format!(
@@ -83,13 +85,14 @@ impl Lily {
                 Self::quoted(&entry.number.to_string()),
                 Self::quoted(entry.display_title())
             ));
-            let score = Self::score_block(
+            let mut score = Self::score_block(
                 entry.hymn.arrangement(),
                 lyric_vars,
                 &suffix,
-                LyricPlacement::Interlinear,
+                verses.placement,
                 midi,
             );
+            score.push_str(&Self::verses_after(&entry.hymn, verses));
             for line in score.lines() {
                 out.push_str("    ");
                 out.push_str(line);

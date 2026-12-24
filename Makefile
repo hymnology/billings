@@ -95,10 +95,10 @@ FULL := --features hymn-kernel/full
 
 # Pipe-separated crate names that must be ABSENT from the pure dependency tree.
 # Keep in sync with deny.toml and .github/workflows/kernel-purity.yml.
-BANNED := serde_yaml|serde_yaml_ng|serde_yaml_bw|tokio|reqwest|hyper|tonic|axum|rusqlite|sqlx
+BANNED := serde_yaml|serde_yaml_ng|serde_yaml_bw|roxmltree|tokio|reqwest|hyper|tonic|axum|rusqlite|sqlx
 
 # Kernel features checked one at a time by check-features.
-KERNEL_FEATURES := serde codec-yaml full
+KERNEL_FEATURES := serde codec-yaml import-musicxml full
 
 # Run tests with cargo-nextest (offers to install it if missing)
 nextest:
@@ -151,7 +151,7 @@ check-purity:
 GUARD_DIR := .claude/skills/domain-kernel/scripts
 no-free-fns:
 	python3 -m unittest discover -s $(GUARD_DIR) -p 'test_check_no_free_fns.py'
-	python3 $(GUARD_DIR)/check_no_free_fns.py --strict crates/hymn-kernel crates/hymn-render
+	python3 $(GUARD_DIR)/check_no_free_fns.py --strict crates/hymn-kernel crates/hymn-render crates/hymn-ingest
 
 # Mirror the CI `render-integration` job's end-to-end proof. Missing lilypond =
 # skip with a warning so ayce works without it; a real failure still fails.

@@ -53,6 +53,10 @@ A line is written as **one string**: spaces separate words, `-` marks
 syllable breaks *within* a word (the unit tune alignment consumes). `stanzas`
 is a list of stanzas, each a list of line-strings.
 
+Write punctuation as printed, joined to its word (`lof-ty,`). Use curly double
+quotes (`“`, `”`). A line that contains `: ` or ends in `:` needs YAML quotes
+around it.
+
 ```yaml
 id: amazing-grace
 incipit: Amazing grace how sweet the sound
@@ -99,15 +103,15 @@ of **events**. A note is `{ pitch, dur }` with optional `tie`, `slur`,
 id: azmon
 name: AZMON                    # displayed in small caps by convention
 melody:
-- - { pitch: D5, dur: '4' }    # phrase 1 (8 notes = the "8" of 8.6.8.6)
-  - { pitch: B4, dur: '4' }
+- - { pitch: E4, dur: '2' }    # phrase 1 (8 notes = the "8" of 8.6.8.6)
   - { pitch: A4, dur: '4' }
-  - { pitch: G4, dur: '4' }
-  - { pitch: B4, dur: '4' }
-  - { pitch: D5, dur: '4' }
-  - { pitch: C5, dur: '4' }
+  - { pitch: A4, dur: '4' }
   - { pitch: B4, dur: '2' }
-- - { pitch: A4, dur: '4' }    # phrase 2 (6 notes)
+  - { pitch: B4, dur: '2' }
+  - { pitch: C#5, dur: '4' }
+  - { pitch: B4, dur: '4' }
+  - { pitch: A4, dur: '2' }
+- - { pitch: B4, dur: '2' }    # phrase 2 (6 notes)
   # …
 composer:                      # optional; list of { name, years? }
 - name: Carl G. Gläser
@@ -143,23 +147,33 @@ to a melody each (same event grammar); any subset is allowed (a unison setting
 is just `soprano`). All present voices must agree on phrase count and total
 duration.
 
+`pickup` is the length of the music before the first bar line (the upbeat, or
+anacrusis), as a duration token. Leave it out when the setting starts on beat
+one. It must be shorter than one bar. In *God rest you merry*, "God" is the
+pickup and "rest" is beat one, so its file has `pickup: '4'`.
+
+Phrases also set the printed lines: a line ends only where a phrase ends, as
+near to four bars as the phrases allow, so the next line opens with its own
+upbeat.
+
 ```yaml
 id: azmon-satb
 tune: azmon                    # the tune this sets, by id
-key: G major
-time: 4/4
+key: A major
+time: 3/2
+pickup: '2'                    # optional; music before the first bar line
 voices:
   soprano:
-  - - { pitch: D5, dur: '4' }
+  - - { pitch: E4, dur: '2' }
     # … (the tune)
   alto:
-  - - { pitch: D4, dur: '4' }
+  - - { pitch: E4, dur: '2' }
     # …
   tenor:
-  - - { pitch: B3, dur: '4' }
+  - - { pitch: E3, dur: '2' }
     # …
   bass:
-  - - { pitch: G3, dur: '4' }
+  - - { pitch: E3, dur: '2' }
     # …
 arranger:                      # optional; list of { name, years? }
 - name: Lowell Mason
@@ -181,12 +195,49 @@ id: amazing-grace-azmon
 text: amazing-grace
 tune: azmon
 arrangement: azmon-satb
-policy: strict                 # or: { force: { reason: "irregular carol, sung thus by custom" } }
+policy: strict
+```
+
+A forced pairing uses the YAML tag form:
+
+```yaml
+policy: !force
+  reason: irregular carol, sung thus by custom
 ```
 
 `policy` defaults to `strict` if omitted. `strict` requires the text's meter to
 fit the tune's capacity; `force` builds anyway and records why (surfaced by the
 kernel's `validate`, never hidden).
+
+### `splits` — when a later stanza fits the notes differently
+
+By default each syllable takes the next slur group of its phrase. When a line
+has a different syllable count from its phrase's slur groups, give it a split:
+how many notes each syllable is sung on, in order. Lines with no split keep
+the default.
+
+```yaml
+splits:
+- stanza: 2          # counts from 1, as the hymnal prints verse numbers
+  line: 1            # counts from 1
+  notes: [1, 1, 1, 1, 1, 2, 1]   # "In Beth-le-hem in Jew-ry": "Jew" on 2 notes
+```
+
+Rules: one count per syllable; the counts add up to the phrase's notes (rests
+excluded). A split can join two slur groups under one syllable, or break a slur
+so two syllables share it. It cannot add a note.
+
+A count of `0` puts a syllable on the same note as the syllable before it, which
+must be sung on exactly one note. The page prints the two together: with
+`notes: [1, 1, 1, 0, 1, 0, 1, 1]`, "They gleamed on this won-der-ful night"
+prints "on this" and "wonder" under one note each.
+
+A bad split is an alignment failure (an error under `strict`). The canonical
+form writes `notes` as a block list. The `render_pairing` example prints
+every line that needs a split, with its note count.
+
+When singers shorten a word, write it with fewer breaks instead: `risen` on one
+note, `rev-erent` on two. The printed spelling does not change.
 
 ---
 
@@ -222,7 +273,7 @@ hymn that uses it; `omit` lists only the first.
 
 `print-melodic-index: true` prints a "Melodic Index" page after the metrical
 index: each tune's opening notes as scale degrees in phrase groups
-(`53213543 234221 3`), then the tunes and their numbers. The index data is
+(`51122321 233432 5`), then the tunes and their numbers. The index data is
 always built into the composed `Hymnal`; this key only controls the printed
 page.
 

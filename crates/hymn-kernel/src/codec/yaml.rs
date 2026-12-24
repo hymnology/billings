@@ -174,6 +174,23 @@ mod tests {
     }
 
     #[test]
+    fn codec_yaml_arrangement_pickup_round_trips() {
+        let original = Arrangement {
+            pickup: Some(crate::tune::duration::Dur::quarter()),
+            ..Arrangement::azmon_satb()
+        };
+        let yaml = Yaml::arrangement_to_string(&original).unwrap();
+        assert!(yaml.contains("time: 4/4\npickup: '4'\n"), "got: {yaml}");
+        assert_eq!(Yaml::arrangement_from_str(&yaml).unwrap(), original);
+    }
+
+    #[test]
+    fn codec_yaml_arrangement_without_pickup_does_not_emit_the_key() {
+        let yaml = Yaml::arrangement_to_string(&Arrangement::azmon_satb()).unwrap();
+        assert!(!yaml.contains("pickup"), "got: {yaml}");
+    }
+
+    #[test]
     fn pairing_round_trips() {
         use crate::hymn::{HymnId, PairingPolicy, PairingRecord};
         use crate::text::TextId;
@@ -186,9 +203,21 @@ mod tests {
             policy: PairingPolicy::Force {
                 reason: "long custom".to_owned(),
             },
+            splits: vec![crate::hymn::alignment::LineSplit {
+                stanza: 2,
+                line: 0,
+                notes: vec![1, 2, 1],
+            }],
         };
         let yaml = Yaml::pairing_to_string(&original).unwrap();
+        assert!(yaml.contains("stanza: 3"), "splits count from 1: {yaml}");
         assert_eq!(Yaml::pairing_from_str(&yaml).unwrap(), original);
+    }
+
+    #[test]
+    fn codec_yaml_pairing_from_str_rejects_zero_based_split() {
+        let yaml = "id: a-b\ntext: a\ntune: b\narrangement: b-satb\nsplits:\n- stanza: 0\n  line: 1\n  notes: [1]\n";
+        assert!(Yaml::pairing_from_str(yaml).is_err());
     }
 
     #[test]

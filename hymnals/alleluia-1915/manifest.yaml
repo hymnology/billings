@@ -1,0 +1,14 @@
+# EPIC-07 inventory manifest. Check it with:
+#   cargo run -p hymn-ingest -- inventory hymnals/alleluia-1915/manifest.yaml
+slug: alleluia-1915
+title: "Alleluia: a hymnal for use in schools, in the home, in young people's societies, in devotional meetings"
+year: 1915
+publisher: The Westminster Press, Philadelphia (Presbyterian Board of Publication and Sabbath School Work)
+# Attestation: first published December 1915, behind the 95-year wall
+# (1930-or-earlier as of 2026, EPIC-00). Edited by Franklin L. Sheppard.
+pd-basis: pre-1931
+scan:
+  origin: https://archive.org/details/alleluiahymnalfo1915pres
+  file: "../../docs/pdfs/Alleluia _ a hymnal for use in schools, in the home, in young people's societies, in devotional meetings. - Franklin Lawrence Sheppard, editor.pdf"
+  pages: 374
+  sha256: d3188144683414fd5598b91383f4ce1a8418a7e790f2e3c69db49f9d7af4960b

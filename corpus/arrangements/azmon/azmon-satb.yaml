@@ -1,236 +1,245 @@
 id: azmon-satb
 tune: azmon
-key: G major
-time: 4/4
+key: A major
+time: 3/2
+pickup: '2'
 voices:
   soprano:
-  - - pitch: D5
-      dur: '4'
-    - pitch: B4
-      dur: '4'
+  - - pitch: E4
+      dur: '2'
     - pitch: A4
       dur: '4'
-    - pitch: G4
-      dur: '4'
-    - pitch: B4
-      dur: '4'
-    - pitch: D5
-      dur: '4'
-    - pitch: C5
+    - pitch: A4
       dur: '4'
     - pitch: B4
       dur: '2'
-  - - pitch: A4
+    - pitch: B4
+      dur: '2'
+    - pitch: C#5
       dur: '4'
     - pitch: B4
       dur: '4'
-    - pitch: C5
-      dur: '4'
     - pitch: A4
-      dur: '4'
-    - pitch: A4
-      dur: '4'
-    - pitch: G4
       dur: '2'
   - - pitch: B4
+      dur: '2'
+    - pitch: C#5
+      dur: '4'
+    - pitch: C#5
       dur: '4'
     - pitch: D5
-      dur: '4'
-    - pitch: D5
-      dur: '4'
-    - pitch: C5
-      dur: '4'
+      dur: '2'
+    - pitch: C#5
+      dur: '2'
     - pitch: B4
+      dur: '1'
+  - - pitch: E5
+      dur: '2'
+    - pitch: E5
       dur: '4'
+    - pitch: C#5
+      dur: '4'
+    - pitch: C#5
+      dur: '2'
+    - pitch: A4
+      dur: '2'
     - pitch: A4
       dur: '4'
-    - pitch: B4
+    - pitch: F#4
       dur: '4'
-    - pitch: G4
+    - pitch: F#4
       dur: '2'
   - - pitch: A4
       dur: '4'
-    - pitch: B4
+      slur: start
+    - pitch: F#4
+      dur: '4'
+      slur: continue
+    - pitch: E4
       dur: '4'
     - pitch: A4
       dur: '4'
-    - pitch: D5
-      dur: '4'
-    - pitch: D4
-      dur: '4'
-    - pitch: G4
+    - pitch: C#5
       dur: '2'
+    - pitch: B4
+      dur: '2'
+    - pitch: A4
+      dur: '1'
   alto:
-  - - pitch: D4
+  - - pitch: E4
+      dur: '2'
+    - pitch: E4
       dur: '4'
-    - pitch: D4
+    - pitch: C#4
       dur: '4'
-    - pitch: D4
-      dur: '4'
-    - pitch: D4
-      dur: '4'
-    - pitch: D4
-      dur: '4'
-    - pitch: D4
-      dur: '4'
+    - pitch: E4
+      dur: '2'
+    - pitch: E4
+      dur: '2'
     - pitch: E4
       dur: '4'
     - pitch: D4
-      dur: '2'
-  - - pitch: D4
       dur: '4'
-    - pitch: D4
+    - pitch: C#4
+      dur: '2'
+  - - pitch: E4
+      dur: '2'
+    - pitch: E4
       dur: '4'
     - pitch: E4
       dur: '4'
+    - pitch: E4
+      dur: '2'
+    - pitch: E4
+      dur: '2'
+    - pitch: E4
+      dur: '1'
+  - - pitch: G#4
+      dur: '2'
+    - pitch: A4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: E4
+      dur: '2'
+    - pitch: E4
+      dur: '2'
     - pitch: F#4
       dur: '4'
-    - pitch: F#4
+    - pitch: D4
       dur: '4'
     - pitch: D4
       dur: '2'
-  - - pitch: D4
+  - - pitch: F#4
       dur: '4'
+      slur: start
     - pitch: D4
       dur: '4'
-    - pitch: G4
+      slur: continue
+    - pitch: C#4
       dur: '4'
-    - pitch: G4
+    - pitch: C#4
       dur: '4'
-    - pitch: G4
-      dur: '4'
-    - pitch: F#4
-      dur: '4'
-    - pitch: G4
-      dur: '4'
+    - pitch: C#4
+      dur: '2'
     - pitch: D4
       dur: '2'
-  - - pitch: D4
-      dur: '4'
-    - pitch: D4
-      dur: '4'
-    - pitch: D4
-      dur: '4'
-    - pitch: D4
-      dur: '4'
-    - pitch: F#4
-      dur: '4'
-    - pitch: G4
-      dur: '2'
+    - pitch: C#4
+      dur: '1'
   tenor:
+  - - pitch: E3
+      dur: '2'
+    - pitch: E3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: G#3
+      dur: '2'
+    - pitch: G#3
+      dur: '2'
+    - pitch: A3
+      dur: '4'
+    - pitch: G#3
+      dur: '4'
+    - pitch: A3
+      dur: '2'
+  - - pitch: G#3
+      dur: '2'
+    - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: B3
+      dur: '2'
+    - pitch: A3
+      dur: '2'
+    - pitch: G#3
+      dur: '1'
   - - pitch: B3
-      dur: '4'
-    - pitch: G3
-      dur: '4'
-    - pitch: A3
-      dur: '4'
-    - pitch: B3
-      dur: '4'
-    - pitch: D4
-      dur: '4'
-    - pitch: B3
-      dur: '4'
-    - pitch: A3
-      dur: '4'
-    - pitch: G3
       dur: '2'
-  - - pitch: D4
-      dur: '4'
-    - pitch: D4
-      dur: '4'
-    - pitch: C4
-      dur: '4'
-    - pitch: C4
-      dur: '4'
-    - pitch: D4
-      dur: '4'
-    - pitch: B3
-      dur: '2'
-  - - pitch: G3
-      dur: '4'
-    - pitch: B3
-      dur: '4'
-    - pitch: B3
+    - pitch: C#4
       dur: '4'
     - pitch: A3
       dur: '4'
-    - pitch: G3
+    - pitch: A3
+      dur: '2'
+    - pitch: A3
+      dur: '2'
+    - pitch: A3
       dur: '4'
-    - pitch: D4
+    - pitch: A3
       dur: '4'
-    - pitch: D4
-      dur: '4'
-    - pitch: B3
+    - pitch: A3
       dur: '2'
   - - pitch: A3
-      dur: '4'
-    - pitch: G3
+      dur: '2'
+    - pitch: A3
       dur: '4'
     - pitch: A3
       dur: '4'
-    - pitch: D4
-      dur: '4'
-    - pitch: D4
-      dur: '4'
-    - pitch: B3
+    - pitch: A3
       dur: '2'
+    - pitch: G#3
+      dur: '2'
+    - pitch: A3
+      dur: '1'
   bass:
-  - - pitch: G3
-      dur: '4'
-    - pitch: D3
-      dur: '4'
-    - pitch: D3
-      dur: '4'
-    - pitch: G2
-      dur: '4'
-    - pitch: G3
-      dur: '4'
-    - pitch: D3
+  - - pitch: E3
+      dur: '2'
+    - pitch: C#3
       dur: '4'
     - pitch: A2
+      dur: '4'
+    - pitch: E3
+      dur: '2'
+    - pitch: E3
+      dur: '2'
+    - pitch: A3
+      dur: '4'
+    - pitch: E3
+      dur: '4'
+    - pitch: F#3
+      dur: '2'
+  - - pitch: E3
+      dur: '2'
+    - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: G#3
+      dur: '2'
+    - pitch: A3
+      dur: '2'
+    - pitch: E3
+      dur: '1'
+  - - pitch: E3
+      dur: '2'
+    - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '2'
+    - pitch: C#3
+      dur: '2'
+    - pitch: D3
+      dur: '4'
+    - pitch: D3
       dur: '4'
     - pitch: D3
       dur: '2'
   - - pitch: D3
-      dur: '4'
-    - pitch: G2
-      dur: '4'
-    - pitch: A2
-      dur: '4'
-    - pitch: D3
-      dur: '4'
-    - pitch: D3
-      dur: '4'
-    - pitch: G2
       dur: '2'
-  - - pitch: G3
+    - pitch: E3
       dur: '4'
-    - pitch: G3
+    - pitch: E3
       dur: '4'
-    - pitch: D3
-      dur: '4'
-    - pitch: A2
-      dur: '4'
-    - pitch: B2
-      dur: '4'
-    - pitch: D3
-      dur: '4'
-    - pitch: G2
-      dur: '4'
-    - pitch: D3
+    - pitch: E3
       dur: '2'
-  - - pitch: D3
-      dur: '4'
-    - pitch: D3
-      dur: '4'
-    - pitch: D3
-      dur: '4'
-    - pitch: A2
-      dur: '4'
-    - pitch: D3
-      dur: '4'
-    - pitch: G2
+    - pitch: E3
       dur: '2'
+    - pitch: A2
+      dur: '1'
 arranger:
 - name: Lowell Mason
   years: 1792-1872
