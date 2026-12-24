@@ -1,13 +1,13 @@
 id: amazing-grace
-incipit: Amazing grace how sweet the sound
+incipit: Amazing grace! (how sweet the sound)
 title: Amazing Grace
 language: en
 meter: CM
 stanzas:
-- - A-maz-ing grace how sweet the sound
-  - That saved a wretch like me
-  - I once was lost but now am found
-  - Was blind but now I see
+- - A-maz-ing grace! (how sweet the sound)
+  - That saved a wretch like me!
+  - I once was lost, but now am found,
+  - Was blind, but now I see.
 attribution:
   authors:
   - name: John Newton

@@ -5,6 +5,12 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Fixed — the two seed hymns have their punctuation
+
+- "While shepherds watched" has the marks of the hymnal page its setting was
+  copied from (no. 254). "Amazing Grace" has those of *Olney Hymns* (1779),
+  taken from the text as quoted on Wikipedia. No word changed.
+
 ### Changed — space between the verses after the music
 
 - An empty line now follows each verse that prints after the music.
