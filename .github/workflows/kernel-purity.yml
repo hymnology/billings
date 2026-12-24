@@ -30,7 +30,7 @@ jobs:
       # 2. No banned (I/O / format / transport) crate may be in the pure tree.
       - name: Assert pure dependency tree is I/O-free
         run: |
-          if cargo tree --no-default-features --edges normal --prefix none \
+          if cargo tree -p hymn-kernel --no-default-features --edges normal --prefix none \
                | sort -u | grep -E "^($BANNED) " ; then
             echo "::error::banned crate present in the pure (no-default-features) build"
             exit 1
