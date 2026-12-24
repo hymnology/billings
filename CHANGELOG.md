@@ -5,6 +5,27 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — drafts and review pages (EPIC-07 Phase 3b)
+
+- `hymn-ingest run` now goes on to write a draft text, tune and arrangement of
+  every hymn to `corpus-incoming/<hymnal>/` (`--incoming` changes the folder).
+  Each draft says in an `x-draft` block where it comes from and what to check.
+  A draft that is there already is never overwritten.
+- It also makes `review/index.html` in the work folder: one page for each hymn,
+  with the scan beside the music and words that were read. Needs LilyPond.
+- Kernel: `MusicXml::setting_with_missing_clefs` corrects staves whose clef the
+  OMR program did not find. `ImportedSetting::systems` holds the printed lines
+  (`tune::PrintedSystem`), and `engrave::Lily::proof` draws them line for line.
+  `Yaml::pd_basis_from_str` reads a public-domain basis.
+- Import: when the staves disagree about the key signature, the one with the
+  most sharps or flats is used and the notes follow it. New notes `KeyAssumed`,
+  `ClefAssumed` and `ClefUnplaced`.
+
+### Fixed — note lengths that are not plain or dotted notes
+
+- A sixth of a whole note (a triplet quarter) was written as `6`, which LilyPond
+  refuses. It is now `4*2/3` for LilyPond and `1/6` in YAML.
+
 ### Added — the ingestion pipeline up to OMR (EPIC-07 Phase 3a)
 
 - `hymn-ingest run <manifest.yaml>` checks the scan, reads the words of every

@@ -60,19 +60,29 @@ impl Lily {
         )
     }
 
-    /// A duration as a LilyPond token: `1`, `2`, `4`, `4.`, or a `4*2/3`-style
-    /// fraction when it is not a dotted power of two (which hymnody never needs).
+    /// A duration as a LilyPond token: `1`, `2`, `4`, `4.`, or the next longer
+    /// note times a fraction (`4*2/3`) when no plain or dotted note is as long.
     pub(crate) fn duration(d: &Dur) -> String {
         let (num, den) = (d.num(), d.den());
         for dots in 0..=4u32 {
             let want_num = (1u32 << (dots + 1)) - 1;
             let pow = 1u32 << dots;
-            if num == want_num && den % pow == 0 {
+            if num == want_num && den % pow == 0 && (den / pow).is_power_of_two() {
                 return format!("{}{}", den / pow, ".".repeat(dots as usize));
             }
         }
-        // Fallback: express as base note times a scaling factor (still valid ly).
-        format!("1*{num}/{den}")
+        // The smallest plain note that is at least as long.
+        let base = (0..=7)
+            .rev()
+            .map(|i| 1u32 << i)
+            .find(|base| u64::from(num) * u64::from(*base) <= u64::from(den));
+        let (name, scaled) = match base {
+            Some(base) => (base.to_string(), Dur::new(num.saturating_mul(base), den)),
+            None => ("\\breve".to_owned(), Dur::new(num, den.saturating_mul(2))),
+        };
+        // `num * base` is at most `den`, so only a giant `den` could not double.
+        let scale = scaled.unwrap_or(*d);
+        format!("{name}*{}/{}", scale.num(), scale.den())
     }
 
     /// A key signature body: `g \major`, `ees \minor`.
@@ -148,6 +158,26 @@ mod tests {
         assert_eq!(Lily::duration(&Dur::new(1, 2).unwrap()), "2");
         assert_eq!(Lily::duration(&Dur::new(3, 8).unwrap()), "4."); // dotted quarter
         assert_eq!(Lily::duration(&Dur::whole()), "1");
+    }
+
+    #[test]
+    fn engrave_pitchname_lily_duration_scales_the_next_longer_note() {
+        // A note of a triplet looks like a plain note and is two thirds as long.
+        for ((num, den), expected) in [
+            ((1, 6), "4*2/3"),
+            ((1, 3), "2*2/3"),
+            ((1, 12), "8*2/3"),
+            ((3, 10), "2*3/5"),
+            ((5, 8), "1*5/8"),
+            ((5, 4), "\\breve*5/8"),
+            ((9, 4), "\\breve*9/8"),
+        ] {
+            assert_eq!(
+                Lily::duration(&Dur::new(num, den).unwrap()),
+                expected,
+                "{num}/{den}"
+            );
+        }
     }
 
     #[test]

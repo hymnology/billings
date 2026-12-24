@@ -39,6 +39,10 @@ pub enum IngestError {
     },
     /// The scan on disk is not the one the manifest pins.
     ScanMismatch(String),
+    /// The music that was read cannot be used.
+    BadMusic(String),
+    /// A draft file could not be made.
+    BadDraft(String),
     /// An outside program is not installed.
     ToolMissing {
         /// Its name.
@@ -82,6 +86,8 @@ impl fmt::Display for IngestError {
             IngestError::ScanMismatch(what) => {
                 write!(f, "the scan does not match its manifest: {what}")
             }
+            IngestError::BadMusic(why) => write!(f, "the music is not usable: {why}"),
+            IngestError::BadDraft(why) => write!(f, "no draft: {why}"),
             IngestError::ToolMissing { tool, install } => {
                 write!(f, "{tool} not found (install it: {install})")
             }

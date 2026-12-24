@@ -2,14 +2,16 @@
 //!
 //! ```text
 //! hymn-ingest inventory <manifest.yaml>
-//! hymn-ingest run <manifest.yaml> [--through <stage>] [--pages <a>-<b>] [--work <folder>]
+//! hymn-ingest run <manifest.yaml> [--through <stage>] [--pages <a>-<b>]
+//!                 [--work <folder>] [--incoming <folder>]
 //! ```
 //!
-//! Stages, in order: `inventory`, `ocr`, `segment`, `omr`. `run` goes through
-//! the last one unless `--through` says otherwise.
+//! Stages, in order: `inventory`, `ocr`, `segment`, `omr`, `map`, `emit`,
+//! `review`. `run` goes through the last one unless `--through` says otherwise.
+//! Drafts go to `corpus-incoming/`, everything else to `ingest-work/`.
 //!
 //! Exit codes: 0 all is well; 1 something needs a look (the scan does not match
-//! its manifest, a page failed, a program is missing); 2 the command could not
+//! its manifest, a page failed, a program is missing, and every new draft); 2 the command could not
 //! run (bad arguments, bad manifest, unreadable file).
 
 use std::ops::RangeInclusive;
@@ -29,15 +31,19 @@ enum Cli {
         through: Stage,
         pages: Option<RangeInclusive<u32>>,
         work: PathBuf,
+        incoming: PathBuf,
     },
 }
 
 impl Cli {
     const USAGE: &'static str = "usage: hymn-ingest inventory <manifest.yaml>
-       hymn-ingest run <manifest.yaml> [--through inventory|ocr|segment|omr]
-                       [--pages <first>-<last>] [--work <folder>]";
+       hymn-ingest run <manifest.yaml> [--through <stage>] [--pages <first>-<last>]
+                       [--work <folder>] [--incoming <folder>]
+stages: inventory ocr segment omr map emit review";
     /// Where `run` puts its results, below the current folder.
     const WORK: &'static str = "ingest-work";
+    /// Where `run` puts the drafts, below the current folder.
+    const INCOMING: &'static str = "corpus-incoming";
 
     fn parse(args: &[String]) -> Result<Cli, String> {
         match args {
@@ -45,8 +51,9 @@ impl Cli {
                 manifest: PathBuf::from(manifest),
             }),
             [cmd, manifest, options @ ..] if cmd == "run" && !manifest.starts_with("--") => {
-                let (mut through, mut pages) = (Stage::Omr, None);
+                let (mut through, mut pages) = (Stage::Review, None);
                 let mut work = PathBuf::from(Self::WORK);
+                let mut incoming = PathBuf::from(Self::INCOMING);
                 for option in options.chunks(2) {
                     let [name, value] = option else {
                         return Err(Self::USAGE.to_owned());
@@ -63,6 +70,7 @@ impl Cli {
                             })?);
                         }
                         "--work" => work = PathBuf::from(value),
+                        "--incoming" => incoming = PathBuf::from(value),
                         _ => return Err(Self::USAGE.to_owned()),
                     }
                 }
@@ -71,6 +79,7 @@ impl Cli {
                     through,
                     pages,
                     work,
+                    incoming,
                 })
             }
             _ => Err(Self::USAGE.to_owned()),
@@ -92,10 +101,12 @@ impl Cli {
                 through,
                 pages,
                 work,
+                incoming,
             } => {
                 let pipeline = Pipeline {
                     tools: Toolbox::discover(),
                     work,
+                    incoming,
                     pages,
                     through,
                 };
@@ -148,6 +159,9 @@ impl Cli {
             );
         }
         println!("  results: {}", report.folder.display());
+        if let Some(page) = &report.review {
+            println!("  review:  {}", page.display());
+        }
         Ok(report.is_clean())
     }
 }
@@ -197,12 +211,13 @@ mod tests {
             Cli::parse(&Fixture::args(&["run", "m.yaml"])),
             Ok(Cli::Run {
                 manifest: "m.yaml".into(),
-                through: Stage::Omr,
+                through: Stage::Review,
                 pages: None,
                 work: "ingest-work".into(),
+                incoming: "corpus-incoming".into(),
             })
         );
-        let all = "run m.yaml --pages 22-25 --work w --through segment";
+        let all = "run m.yaml --pages 22-25 --work w --through segment --incoming i";
         assert_eq!(
             Cli::parse(&Fixture::args(&all.split(' ').collect::<Vec<_>>())),
             Ok(Cli::Run {
@@ -210,6 +225,7 @@ mod tests {
                 through: Stage::Segment,
                 pages: Some(22..=25),
                 work: "w".into(),
+                incoming: "i".into(),
             })
         );
     }

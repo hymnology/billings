@@ -150,7 +150,7 @@ impl Token {
         for dots in 0..=4u32 {
             let want_num = (1u32 << (dots + 1)) - 1;
             let pow = 1u32 << dots;
-            if num == want_num && den % pow == 0 {
+            if num == want_num && den % pow == 0 && (den / pow).is_power_of_two() {
                 return format!("{}{}", den / pow, ".".repeat(dots as usize));
             }
         }
@@ -328,6 +328,15 @@ impl Token {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn codec_tokens_display_dur_writes_a_triplet_note_as_a_fraction() {
+        for ((num, den), expected) in [((1, 6), "1/6"), ((3, 10), "3/10"), ((3, 8), "4.")] {
+            let dur = Dur::new(num, den).unwrap();
+            assert_eq!(Token::display_dur(&dur), expected);
+            assert_eq!(Token::parse_dur(expected), Ok(dur));
+        }
+    }
 
     #[test]
     fn pitch_tokens_roundtrip() {

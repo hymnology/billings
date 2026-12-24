@@ -39,7 +39,8 @@ UI later), audio.
 | Hymnal inventory manifest format | **Done** (0b; first hymnal: `christmas-carols-new-and-old`) |
 | OMR stage (Audiveris orchestration) | **Done** (3a) |
 | OCR stage (texts & hymnal indices) | Page words done (3a); indices planned (3c) |
-| Review queue & triage metrics | Planned |
+| Drafts with provenance; review pages (scan beside music) | **Done** (3b) |
+| `promote` command & triage metrics | Planned |
 | Golden set: 10 hand-verified hymns | Planned |
 
 ---
@@ -272,8 +273,38 @@ the hymnal's own metadata system audits our recognition of it.
 >   MusicXML does not say so; its log does, and the run flags it. (2) Notes
 >   are lost, and in No. VIII many eighth notes come out as quarters, because
 >   the old straight flags are missed.
-- [ ] **3b.** Map + Emit with provenance; side-by-side review PDF via
+- [x] **3b.** Map + Emit with provenance; side-by-side review page via
       hymn-render.
+
+> **3b corrigendum (2026-12-23).** Where the build differs from the sketch:
+> - **The review is a web page, not a PDF.** `review/index.html` in the work
+>   folder lists the hymns; each hymn's page has the scan on the left, what was
+>   read on the right, and a list of things to check. The music is drawn line
+>   for line as in the book, with bar numbers (`Lily::proof`). A page needs no
+>   PDF tool and can be made again for one hymn alone.
+> - **Provenance** is an `x-draft` block at the end of every draft: hymnal,
+>   number, scan hash, scan pages, program with version, and what to check. The
+>   codec skips `x-` keys, so a draft is a valid corpus file.
+> - **Drafts** go to `corpus-incoming/<hymnal>/`, laid out like `corpus/`. Emit
+>   never changes a file that is there: it may hold corrections. Delete a draft
+>   to get a new one. Drafts have no pairing files (3c) and there is no
+>   `promote` command yet; moving a file to `corpus/` is by hand.
+> - **The low staff:** Audiveris names on its output the staves whose clef it did
+>   not find. Those, and staves with a clef that no hymn has there, are renamed
+>   to the bass clef. When the staves have different key signatures, the one
+>   with the most sharps or flats counts: worn signs get lost, none are made up.
+>   A change that every staff has is taken as real. Everything assumed is
+>   listed.
+> - **Second count** (Nos. I–X, as in 3a: pitches without their order; not the
+>   real measure, which is 4a): low staff 877 of 1167 right (75%), before the
+>   clef and key rules 248 (21%). Upper staff 978 of 1191 (82%), before the key
+>   rule 947; 3a's 853 was counted in another way. The key signature is right in
+>   all ten. The rules were made while looking at these ten, so expect less on
+>   other hymns.
+> - **Words:** verse 1 comes from under the notes as one long line, the other
+>   verses as printed. Of the 70 carols, 66 have further verses.
+> - **Still weak:** lost notes, lost eighth flags, the time signature of Nos. II
+>   and IX, minor keys (always read as major), titles in black letter.
 - [ ] **3c.** Index harvesting → candidate pairings; cross-check report.
 
 ### Phase 4 — Measurement
@@ -325,7 +356,7 @@ the hymnal's own metadata system audits our recognition of it.
 cargo test -p hymn-kernel --features full       # pure mapper + corpus round trip
 cargo check --no-default-features --lib        # feature stays out of default
 cargo test -p hymn-ingest
-cargo run -p hymn-ingest -- run hymnals/<first>/manifest.yaml --through map
+cargo run -p hymn-ingest -- run hymnals/<first>/manifest.yaml --through review
 ```
 
 Exit criteria:

@@ -21,6 +21,7 @@ mod header;
 mod layout;
 mod lyrics;
 mod pitchname;
+mod proof;
 mod score;
 
 pub use book::BookOptions;
@@ -32,7 +33,7 @@ pub use book::BookOptions;
 /// Zero-sized. LilyPond is an output *format*, so these are associated
 /// functions on a namespace, never `Display` impls on the domain types.
 ///
-/// Only [`Lily::engrave`] and [`Lily::book`] are public. The serializers they
+/// Only [`Lily::engrave`], [`Lily::book`] and [`Lily::proof`] are public. The serializers they
 /// share are crate-internal, so they are not frozen as API:
 ///
 /// ```compile_fail

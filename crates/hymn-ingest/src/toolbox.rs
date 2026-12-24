@@ -4,6 +4,8 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use hymn_kernel::import::MissingClef;
+
 use crate::error::IngestError;
 use crate::tool::Tool;
 
@@ -20,6 +22,8 @@ pub struct Toolbox {
     pub tesseract: Tool,
     /// Reads music from a PDF and writes MusicXML.
     pub audiveris: Tool,
+    /// Draws the music that was read.
+    pub lilypond: Tool,
 }
 
 impl Toolbox {
@@ -59,6 +63,11 @@ impl Toolbox {
                 Path::new("Audiveris"),
                 Path::new("/Applications/Audiveris.app/Contents/MacOS/Audiveris"),
             ]),
+            lilypond: Tool {
+                name: "LilyPond",
+                program: "lilypond".into(),
+                install: "brew install lilypond",
+            },
         }
     }
 
@@ -211,12 +220,24 @@ impl Toolbox {
             .collect()
     }
 
-    /// How many staves Audiveris found no clef for. It then names the notes as
-    /// if the staff had a treble clef, and the MusicXML does not say so.
-    pub fn staves_without_clef(log: &str) -> usize {
+    /// The staves that Audiveris found no clef for. It then names the notes as if
+    /// the staff had a treble clef, and only its output says so:
+    /// `WARN  [008#1]  ClefBuilder 658  | Staff#2 no recognized header clef.` The
+    /// part `#1` is the page; a hymn of one page has none.
+    pub fn missing_clefs(log: &str) -> Vec<MissingClef> {
         log.lines()
-            .filter(|l| l.contains("no recognized header clef"))
-            .count()
+            .filter_map(|l| {
+                let (before, _) = l.split_once(" no recognized header clef")?;
+                let (before, staff) = before.rsplit_once("Staff#")?;
+                let page = before
+                    .split_once('#')
+                    .and_then(|(_, after)| after.split_once(']')?.0.parse().ok());
+                Some(MissingClef {
+                    page: page.unwrap_or(1),
+                    staff: staff.parse().ok()?,
+                })
+            })
+            .collect()
     }
 
     /// The MusicXML files in a folder, by name.
@@ -245,6 +266,19 @@ impl Toolbox {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_clefs_reads_page_and_staff() {
+        let log = "WARN  [008#1]               ClefBuilder 658  | Staff#2 no recognized header clef.\n\
+             INFO  [008#2]  Sheet 008#2 flagged as invalid.\n\
+             WARN  [008#2]               ClefBuilder 658  | Staff#10 no recognized header clef.\n\
+             WARN  [008]                 ClefBuilder 658  | Staff#4 no recognized header clef.\n";
+        let clef = |page, staff| MissingClef { page, staff };
+        assert_eq!(
+            Toolbox::missing_clefs(log),
+            [clef(1, 2), clef(2, 10), clef(1, 4)]
+        );
+    }
 
     #[test]
     fn version_in_reads_what_the_programs_print() {

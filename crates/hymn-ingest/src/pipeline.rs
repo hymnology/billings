@@ -11,11 +11,17 @@ use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use hymn_kernel::import::{ImportedSetting, MusicXml};
+use hymn_render::{DiscoverError, Lilypond};
+
+use crate::draft::{Draft, Source};
 use crate::error::IngestError;
 use crate::inventory::{Inventory, ScanFacts};
 use crate::manifest::HymnalManifest;
+use crate::review::Review;
 use crate::segment::{PageLook, Segment, SegmentOverride, SegmentPlan};
 use crate::toolbox::Toolbox;
+use crate::verses::Verses;
 
 /// The stages, in the order they run.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -28,11 +34,25 @@ pub enum Stage {
     Segment,
     /// Read the music of every hymn.
     Omr,
+    /// Put words and music together as drafts.
+    Map,
+    /// Write the drafts as corpus files.
+    Emit,
+    /// Make the pages that show the scan beside the music.
+    Review,
 }
 
 impl Stage {
     /// Every stage, in order.
-    pub const ALL: [Stage; 4] = [Stage::Inventory, Stage::Ocr, Stage::Segment, Stage::Omr];
+    pub const ALL: [Stage; 7] = [
+        Stage::Inventory,
+        Stage::Ocr,
+        Stage::Segment,
+        Stage::Omr,
+        Stage::Map,
+        Stage::Emit,
+        Stage::Review,
+    ];
 
     /// The stage with this name on the command line.
     pub fn from_name(name: &str) -> Option<Stage> {
@@ -47,6 +67,9 @@ impl fmt::Display for Stage {
             Stage::Ocr => "ocr",
             Stage::Segment => "segment",
             Stage::Omr => "omr",
+            Stage::Map => "map",
+            Stage::Emit => "emit",
+            Stage::Review => "review",
         })
     }
 }
@@ -87,6 +110,24 @@ pub struct RunReport {
     pub plan: SegmentPlan,
     /// The folder with the results.
     pub folder: PathBuf,
+    /// The first page to open for the review.
+    pub review: Option<PathBuf>,
+}
+
+/// What a reading stage gives to the next ones.
+struct Reading<T> {
+    /// The program, with its version.
+    by: String,
+    items: BTreeMap<u32, T>,
+}
+
+impl<T> Reading<T> {
+    fn empty() -> Reading<T> {
+        Reading {
+            by: String::new(),
+            items: BTreeMap::new(),
+        }
+    }
 }
 
 impl RunReport {
@@ -105,6 +146,9 @@ pub struct Pipeline {
     pub tools: Toolbox,
     /// Where results go. Safe to delete; everything in it can be made again.
     pub work: PathBuf,
+    /// Where the drafts go, one folder for each hymnal. A person corrects them
+    /// there, so a file that is there already is never changed.
+    pub incoming: PathBuf,
     /// Only these pages of the scan. `None` means all.
     pub pages: Option<RangeInclusive<u32>>,
     /// The last stage to run.
@@ -160,26 +204,51 @@ impl Pipeline {
             }],
             plan: SegmentPlan::default(),
             folder,
+            review: None,
         };
+        let mut words = Reading::empty();
         let mut verses = BTreeSet::new();
         if self.through >= Stage::Ocr {
-            let (ocr, words) = self.ocr(&scan, pages.clone(), &report.folder)?;
+            let (ocr, found) = self.ocr(&scan, pages.clone(), &report.folder)?;
+            words = found;
             report.stages.push(ocr);
             verses = words
+                .items
                 .iter()
                 .filter(|(page, words)| PageLook::read(**page, words).is_verses())
                 .map(|(page, _)| *page)
                 .collect();
             if self.through >= Stage::Segment {
                 let overrides = SegmentOverride::load(manifest_dir)?;
-                let (segment, plan) = Self::segment(pages, &words, &overrides, &report.folder)?;
+                let (segment, plan) =
+                    Self::segment(pages, &words.items, &overrides, &report.folder)?;
                 report.stages.push(segment);
                 report.plan = plan;
             }
         }
         if self.through >= Stage::Omr {
-            let omr = self.omr(&scan, &report.plan.segments, &verses, &report.folder)?;
+            let (omr, music) = self.omr(&scan, &report.plan.segments, &verses, &report.folder)?;
             report.stages.push(omr);
+            if self.through >= Stage::Map {
+                let source = Source {
+                    hymnal: manifest.slug.as_str().to_owned(),
+                    scan_sha256: facts.sha256.clone(),
+                    words_by: words.by.clone(),
+                    music_by: music.by.clone(),
+                };
+                let (map, drafts) =
+                    Self::map(manifest, &source, &report.plan.segments, &words, &music);
+                report.stages.push(map);
+                if self.through >= Stage::Emit {
+                    let folder = self.incoming.join(manifest.slug.as_str());
+                    report.stages.push(Self::emit(&drafts, &folder));
+                }
+                if self.through >= Stage::Review {
+                    let (review, index) = self.review(manifest, &drafts, &report.folder)?;
+                    report.stages.push(review);
+                    report.review = index;
+                }
+            }
         }
         Ok(report)
     }
@@ -190,13 +259,13 @@ impl Pipeline {
         scan: &Path,
         pages: RangeInclusive<u32>,
         folder: &Path,
-    ) -> Result<(StageReport, BTreeMap<u32, String>), IngestError> {
+    ) -> Result<(StageReport, Reading<String>), IngestError> {
         let mut report = StageReport::new(Stage::Ocr);
         let version = match Toolbox::version(&self.tools.tesseract, "--version") {
             Ok(version) => version,
             Err(e) => {
                 report.skipped = Some(e.to_string());
-                return Ok((report, BTreeMap::new()));
+                return Ok((report, Reading::empty()));
             }
         };
         let pictures = folder.join("pages");
@@ -204,28 +273,12 @@ impl Pipeline {
         Self::make_dir(&pictures)?;
         Self::make_dir(&texts)?;
 
-        // Pages do not depend on each other. Half the cores, so that the
-        // machine stays usable.
-        let workers = std::thread::available_parallelism().map_or(1, NonZero::get) / 2;
-        let queue = Mutex::new(pages);
-        let done = Mutex::new(BTreeMap::new());
-        std::thread::scope(|scope| {
-            for _ in 0..workers.max(1) {
-                scope.spawn(|| {
-                    loop {
-                        let next = queue.lock().ok().and_then(|mut q| q.next());
-                        let Some(page) = next else { break };
-                        let result = self.page_words(scan, page, &pictures, &texts);
-                        if let Ok(mut done) = done.lock() {
-                            done.insert(page, result);
-                        }
-                    }
-                });
-            }
+        // Pages do not depend on each other.
+        let results = Self::side_by_side(pages, |page| {
+            (page, self.page_words(scan, page, &pictures, &texts))
         });
-
         let mut words = BTreeMap::new();
-        for (page, result) in done.into_inner().unwrap_or_default() {
+        for (page, result) in results {
             match result {
                 Ok((text, reused)) => {
                     report.ok += 1;
@@ -235,7 +288,37 @@ impl Pipeline {
                 Err(e) => report.flagged.push(format!("page {page}: {e}")),
             }
         }
-        Ok((report, words))
+        let by = format!("tesseract {version}");
+        Ok((report, Reading { by, items: words }))
+    }
+
+    /// Do independent jobs at the same time, on half the cores, so that the
+    /// machine stays usable. The results are in the order of the jobs.
+    fn side_by_side<J: Send, R: Send>(
+        jobs: impl IntoIterator<Item = J, IntoIter: Send>,
+        work: impl Fn(J) -> R + Sync,
+    ) -> Vec<R> {
+        let workers = std::thread::available_parallelism().map_or(1, NonZero::get) / 2;
+        let queue = Mutex::new(jobs.into_iter().enumerate());
+        let done = Mutex::new(BTreeMap::new());
+        std::thread::scope(|scope| {
+            for _ in 0..workers.max(1) {
+                scope.spawn(|| {
+                    loop {
+                        let next = queue.lock().ok().and_then(|mut q| q.next());
+                        let Some((i, job)) = next else { break };
+                        let result = work(job);
+                        if let Ok(mut done) = done.lock() {
+                            done.insert(i, result);
+                        }
+                    }
+                });
+            }
+        });
+        done.into_inner()
+            .unwrap_or_default()
+            .into_values()
+            .collect()
     }
 
     fn page_words(
@@ -296,22 +379,24 @@ impl Pipeline {
     }
 
     /// Read every hymn's music, one after the other: Audiveris takes gigabytes
-    /// of memory. `verses` are the pages where no music is expected.
+    /// of memory. `verses` are the pages where no music is expected. Also returns
+    /// the folder with the music of each hymn, by number.
     fn omr(
         &self,
         scan: &Path,
         segments: &[Segment],
         verses: &BTreeSet<u32>,
         folder: &Path,
-    ) -> Result<StageReport, IngestError> {
+    ) -> Result<(StageReport, Reading<PathBuf>), IngestError> {
         let mut report = StageReport::new(Stage::Omr);
         let version = match Toolbox::version(&self.tools.audiveris, "-version") {
             Ok(version) => version,
             Err(e) => {
                 report.skipped = Some(e.to_string());
-                return Ok(report);
+                return Ok((report, Reading::empty()));
             }
         };
+        let mut dirs = BTreeMap::new();
         let results = folder.join(format!("omr-audiveris-{version}"));
         Self::make_dir(&results)?;
         for segment in segments {
@@ -351,18 +436,153 @@ impl Pipeline {
                     report.flagged.extend(odd.map(|page| {
                         format!("hymn {number}: Audiveris found no music on page {page}")
                     }));
-                    let staves = Toolbox::staves_without_clef(&log);
-                    if staves > 0 {
-                        report.flagged.push(format!(
-                            "hymn {number}: {staves} staves without a readable clef; \
-                             their notes are named as if in the treble clef"
-                        ));
-                    }
+                    dirs.insert(*number, dir);
                 }
                 Err(e) => report.flagged.push(format!("hymn {number}: {e}")),
             }
         }
-        Ok(report)
+        let by = format!("Audiveris {version}");
+        Ok((report, Reading { by, items: dirs }))
+    }
+
+    /// Make a draft of every hymn whose music was read.
+    fn map(
+        manifest: &HymnalManifest,
+        source: &Source,
+        segments: &[Segment],
+        words: &Reading<String>,
+        music: &Reading<PathBuf>,
+    ) -> (StageReport, Vec<Draft>) {
+        let mut report = StageReport::new(Stage::Map);
+        let mut drafts = Vec::new();
+        for segment in segments {
+            let number = segment.number;
+            let Some(dir) = music.items.get(&number) else {
+                continue; // Flagged by the stage before.
+            };
+            let pages: Vec<&str> = (segment.first..=segment.last)
+                .map(|page| words.items.get(&page).map_or("", String::as_str))
+                .collect();
+            let draft = Self::read_setting(dir).and_then(|setting| {
+                Draft::new(manifest, source, segment, setting, Verses::read(&pages))
+            });
+            match draft {
+                Ok(draft) => {
+                    report.ok += 1;
+                    report
+                        .flagged
+                        .push(format!("hymn {number}: {} things to check", draft.checks()));
+                    drafts.push(draft);
+                }
+                Err(e) => report.flagged.push(format!("hymn {number}: {e}")),
+            }
+        }
+        (report, drafts)
+    }
+
+    /// The music in a folder that Omr made: its first piece, with the clefs that
+    /// Audiveris did not find.
+    fn read_setting(dir: &Path) -> Result<ImportedSetting, IngestError> {
+        let files = Toolbox::music_files(dir)?;
+        let Some(file) = files.first() else {
+            return Err(IngestError::BadMusic("there is no MusicXML file".into()));
+        };
+        let xml = std::fs::read_to_string(file).map_err(|e| Self::io(file, e))?;
+        let path = dir.join(Self::OMR_LOG);
+        let log = std::fs::read_to_string(&path).map_err(|e| Self::io(&path, e))?;
+        MusicXml::setting_with_missing_clefs(&xml, &Toolbox::missing_clefs(&log))
+            .map_err(|e| IngestError::BadMusic(e.to_string()))
+    }
+
+    /// Write the drafts below `folder`. A file that is there already may hold a
+    /// person's corrections, so it stays as it is.
+    fn emit(drafts: &[Draft], folder: &Path) -> StageReport {
+        let mut report = StageReport::new(Stage::Emit);
+        for draft in drafts {
+            let number = draft.segment.number;
+            match Self::emit_one(draft, folder) {
+                Ok((reused, kept)) => {
+                    report.ok += 1;
+                    report.reused += usize::from(reused);
+                    report.flagged.extend(kept.into_iter().map(|path| {
+                        format!(
+                            "hymn {number}: {} is different from the new draft and was kept; \
+                             delete it to get the new one",
+                            path.display()
+                        )
+                    }));
+                }
+                Err(e) => report.flagged.push(format!("hymn {number}: {e}")),
+            }
+        }
+        report
+    }
+
+    /// Returns whether all files were there, and those that differ.
+    fn emit_one(draft: &Draft, folder: &Path) -> Result<(bool, Vec<PathBuf>), IngestError> {
+        let mut reused = true;
+        let mut kept = Vec::new();
+        for (path, yaml) in draft.files()? {
+            let path = folder.join(path);
+            if path.exists() {
+                let old = std::fs::read_to_string(&path).map_err(|e| Self::io(&path, e))?;
+                if old != yaml {
+                    kept.push(path);
+                }
+                continue;
+            }
+            reused = false;
+            if let Some(dir) = path.parent() {
+                Self::make_dir(dir)?;
+            }
+            Self::once(&path, |part| {
+                std::fs::write(part, &yaml).map_err(|e| Self::io(part, e))
+            })?;
+        }
+        Ok((reused, kept))
+    }
+
+    /// Make the review page of every draft, and the list of them.
+    fn review(
+        &self,
+        manifest: &HymnalManifest,
+        drafts: &[Draft],
+        folder: &Path,
+    ) -> Result<(StageReport, Option<PathBuf>), IngestError> {
+        let mut report = StageReport::new(Stage::Review);
+        let tool = &self.tools.lilypond;
+        let lilypond = match Lilypond::at(&tool.program) {
+            Ok(lilypond) => lilypond,
+            Err(e) => {
+                let missing = IngestError::ToolMissing {
+                    tool: tool.name,
+                    install: tool.install,
+                };
+                report.skipped = Some(match e {
+                    DiscoverError::NotFound { .. } => missing.to_string(),
+                    other => other.to_string(),
+                });
+                return Ok((report, None));
+            }
+        };
+        let review = Review {
+            lilypond: &lilypond,
+            folder: folder.join("review"),
+            scans: "../pages".to_owned(),
+        };
+        Self::make_dir(&review.folder)?;
+        let results = Self::side_by_side(drafts, |d| (d.segment.number, review.write(d)));
+        for (number, result) in results {
+            match result {
+                Ok(reused) => {
+                    report.ok += 1;
+                    report.reused += usize::from(reused);
+                }
+                Err(e) => report.flagged.push(format!("hymn {number}: {e}")),
+            }
+        }
+        let index = review.write_index(&manifest.title)?;
+        Ok((report, Some(index)))
     }
 
     /// Make `path` unless it is there. `make` works on a side path that takes
@@ -400,6 +620,7 @@ impl Pipeline {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    use crate::draft::tests::Fixture as DraftFixture;
     use crate::tool::Tool;
 
     /// A scan folder and stand-in programs, all in a fresh temporary folder.
@@ -472,8 +693,15 @@ mod tests {
                         &(version("Audiveris", "-version", "5.11.0")
                             + "cp \"${11}\" \"$9/music.xml\"; echo 'WARN Staff#2 no recognized header clef.'"),
                     ),
+                    // -dno-point-and-click --formats=svg -o BASE INPUT
+                    lilypond: self.tool(
+                        "lilypond",
+                        &(version("GNU LilyPond", "--version", "2.24.4")
+                            + "echo '<svg/>' > \"$4.svg\""),
+                    ),
                 },
                 work: self.dir.join("work"),
+                incoming: self.dir.join("incoming"),
                 pages: None,
                 through,
             }
@@ -536,8 +764,7 @@ mod tests {
         );
         let omr = &report.stages[3];
         assert_eq!((omr.stage, omr.ok, omr.reused), (Stage::Omr, 2, 0));
-        assert_eq!(omr.flagged.len(), 2, "one clef warning for each hymn");
-        assert!(!report.is_clean());
+        assert!(report.is_clean());
     }
 
     #[test]
@@ -620,8 +847,12 @@ mod tests {
         // Page 3 is verses. Page 5 does not look like verses: worth a look.
         let about_pages: Vec<_> = omr.flagged.iter().filter(|x| x.contains("page")).collect();
         assert_eq!(about_pages, ["hymn 8: Audiveris found no music on page 5"]);
-        // The first run's warnings are kept.
-        assert_eq!(omr.flagged.iter().filter(|x| x.contains("clef")).count(), 2);
+        // The first run's warnings are kept: Map needs them.
+        let log = f
+            .dir
+            .join("work/test-book/aaaaaaaaaaaa/omr-audiveris-5.11.0/007-p0002-0003");
+        let log = std::fs::read_to_string(log.join(Pipeline::OMR_LOG)).unwrap();
+        assert_eq!(Toolbox::missing_clefs(&log).len(), 1);
     }
 
     #[test]
@@ -641,6 +872,91 @@ mod tests {
             omr.flagged[0],
             "hymn 7: audiveris failed: Error processing stub: No regularly spaced lines found"
         );
+    }
+
+    impl Fixture {
+        /// Every stage, with a stand-in that reads the same music on every page.
+        fn whole(&self) -> Pipeline {
+            let mut pipeline = self.pipeline(Stage::Review);
+            std::fs::write(self.dir.join("any.xml"), DraftFixture::XML).unwrap();
+            pipeline.tools.audiveris = self.tool(
+                "audiveris",
+                &format!(
+                    "if [ \"$1\" = -version ]; then echo 5.11.0; exit 0; fi\n\
+                     cp '{}' \"$9/music.xml\"; echo 'WARN Staff#1 no recognized header clef.'",
+                    self.dir.join("any.xml").display()
+                ),
+            );
+            pipeline
+        }
+
+        fn draft_path(&self) -> PathBuf {
+            self.dir.join("incoming/test-book/tunes/test-book-007.yaml")
+        }
+    }
+
+    #[test]
+    fn run_ends_with_drafts_and_review_pages() {
+        let f = Fixture::new("drafts");
+        let report = f.run(&f.whole());
+        let stages: Vec<_> = report.stages.iter().map(|s| (s.stage, s.ok)).collect();
+        assert_eq!(
+            stages[4..],
+            [(Stage::Map, 2), (Stage::Emit, 2), (Stage::Review, 2)]
+        );
+        // A draft always needs a person.
+        assert_eq!(report.stages[4].flagged.len(), 2);
+        assert!(report.stages[4].flagged[0].starts_with("hymn 7: "));
+        assert!(report.stages[5].flagged.is_empty() && report.stages[6].flagged.is_empty());
+        let draft = std::fs::read_to_string(f.draft_path()).unwrap();
+        assert!(draft.contains("read-by: Audiveris 5.11.0\n"), "{draft}");
+        assert!(draft.contains("scan-pages: 2-3\n"), "{draft}");
+        // The clef warning went from the program's output into the draft.
+        assert!(draft.contains("clef of staff 1 not clear"), "{draft}");
+        let index = report.review.clone().unwrap();
+        assert!(index.ends_with("review/index.html"));
+        assert!(
+            f.read(&report, "review/007.html")
+                .contains("../pages/p0002.png")
+        );
+        assert!(f.read(&report, "review/index.html").contains("008.html"));
+    }
+
+    #[test]
+    fn a_draft_that_a_person_changed_is_never_overwritten() {
+        let f = Fixture::new("kept");
+        f.run(&f.whole());
+        std::fs::write(f.draft_path(), "corrected by hand\n").unwrap();
+        let report = f.run(&f.whole());
+        let emit = &report.stages[5];
+        assert_eq!((emit.ok, emit.reused), (2, 2));
+        assert_eq!(emit.flagged.len(), 1);
+        assert!(emit.flagged[0].contains("test-book-007.yaml is different"));
+        let kept = std::fs::read_to_string(f.draft_path()).unwrap();
+        assert_eq!(kept, "corrected by hand\n");
+        // Deleting it is the way to get a new one.
+        std::fs::remove_file(f.draft_path()).unwrap();
+        assert!(f.run(&f.whole()).stages[5].flagged.is_empty());
+        assert!(f.draft_path().exists());
+    }
+
+    #[test]
+    fn unusable_music_and_a_missing_lilypond_stop_only_their_own_work() {
+        let f = Fixture::new("unusable");
+        // The stand-in's "music" is no MusicXML.
+        let mut pipeline = f.pipeline(Stage::Review);
+        pipeline.tools.lilypond.program = f.dir.join("not-there");
+        let report = f.run(&pipeline);
+        let map = &report.stages[4];
+        assert_eq!((map.ok, map.flagged.len()), (0, 2));
+        assert!(
+            map.flagged[0].contains("the music is not usable"),
+            "{map:?}"
+        );
+        let why = report.stages[6].skipped.as_deref().unwrap();
+        assert!(why.contains("lilypond not found"), "{why}");
+        assert_eq!(report.review, None);
+        assert!(!f.dir.join("incoming").exists());
     }
 
     #[test]

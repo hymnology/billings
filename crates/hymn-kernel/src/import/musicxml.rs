@@ -9,7 +9,8 @@
 //!    and leaves a hole where two voices share a stem or a note.
 //! 3. [`Line`] joins the measures of one line and settles its ties and slurs.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::ops::Range;
 
 use roxmltree::{Document, Node, ParsingOptions};
 
@@ -17,7 +18,7 @@ use super::{ImportError, ImportIssue, ImportNote, ImportedSetting};
 use crate::tune::duration::{Dur, Key, Mode, TimeSig};
 use crate::tune::melody::{Event, Melody, Phrase, SlurFlag};
 use crate::tune::pitch::{Pitch, PitchClass, Step};
-use crate::tune::{Voice, Voicing};
+use crate::tune::{PrintedSystem, Voice, Voicing};
 
 /// The MusicXML side of the seam. Every function is an associated function, so
 /// call sites name the format: `MusicXml::setting_from_str(..)`.
@@ -37,6 +38,20 @@ impl MusicXml {
     /// not fit the kernel's. Everything else is a note in
     /// [`ImportedSetting::notes`].
     pub fn setting_from_str(xml: &str) -> Result<ImportedSetting, ImportError> {
+        Self::setting_with_missing_clefs(xml, &[])
+    }
+
+    /// Like [`MusicXml::setting_from_str`], for a file whose recognizer said on
+    /// which staves it found no clef. Their notes are renamed: the lowest staff
+    /// of a line gets a bass clef, every other staff keeps the treble clef.
+    ///
+    /// # Errors
+    ///
+    /// As [`MusicXml::setting_from_str`].
+    pub fn setting_with_missing_clefs(
+        xml: &str,
+        missing: &[MissingClef],
+    ) -> Result<ImportedSetting, ImportError> {
         // Audiveris writes a DOCTYPE line, which the parser refuses by default.
         // No external entity is ever fetched.
         let options = ParsingOptions {
@@ -60,7 +75,10 @@ impl MusicXml {
                 None,
             ));
         }
-        Reader::read(root)?.into_setting()
+        let mut reader = Reader::read(root)?;
+        reader.settle_key();
+        reader.assume_clefs(missing);
+        reader.into_setting()
     }
 
     /// The first child element with this name.
@@ -79,6 +97,17 @@ impl MusicXml {
     }
 }
 
+/// A staff on which the recognizer found no clef where the line starts. It
+/// names such notes as if the staff had a treble clef, and the MusicXML does
+/// not say so. Audiveris tells it only in its log.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub struct MissingClef {
+    /// The page (Audiveris: "sheet"), counted from 1.
+    pub page: u32,
+    /// The staff, counted from 1 at the top of the page.
+    pub staff: usize,
+}
+
 /// One staff of the score: part index, then staff number inside the part. The
 /// derived order is score order, top to bottom.
 type StaffId = (usize, u32);
@@ -87,6 +116,8 @@ type StaffId = (usize, u32);
 #[derive(Clone, Copy)]
 struct Head {
     pitch: Pitch,
+    /// The sharp, flat or natural printed before the note itself.
+    accidental: Option<i8>,
     tie: bool,
     slurs: SlurEnds,
 }
@@ -448,6 +479,45 @@ struct Measure {
     time: Option<TimeSig>,
     /// Marked in the file as not a full bar.
     implicit: bool,
+    /// A new printed line starts here.
+    new_system: bool,
+    /// A new page starts here.
+    new_page: bool,
+    /// The clefs that stand in this measure: staff, time, clef.
+    clefs: Vec<(StaffId, u64, Clef)>,
+}
+
+/// A clef, as the letter on the middle line of its staff: octave × 7 + letter.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct Clef(i32);
+
+impl Clef {
+    /// B4 on the middle line.
+    const TREBLE: Clef = Clef(34);
+    /// D3 on the middle line.
+    const BASS: Clef = Clef(22);
+
+    fn read(node: Node<'_, '_>) -> Option<Clef> {
+        let (sign, usual_line) = match MusicXml::text(node, "sign")? {
+            "G" => (32, 2),
+            "C" => (28, 3),
+            "F" => (24, 4),
+            _ => return None,
+        };
+        let line = MusicXml::number(node, "line").unwrap_or(usual_line);
+        (1..=5)
+            .contains(&line)
+            .then_some(Clef(sign + (3 - line) * 2))
+    }
+}
+
+/// Where one printed line of music is in the source.
+struct System {
+    page: u32,
+    /// Its place on the page, counted from 1.
+    place: usize,
+    /// Its measures, by index.
+    measures: Range<usize>,
 }
 
 impl Measure {
@@ -492,12 +562,31 @@ impl Measure {
     }
 }
 
+/// A key signature on the staves of one part.
+struct KeySign {
+    part: usize,
+    /// Measure, and time in it.
+    at: (usize, u64),
+    fifths: i8,
+    key: Key,
+}
+
 /// Everything read from the file. Time is counted in ticks, `whole` to a whole
 /// note, fine enough for every `<divisions>` in the file.
 struct Reader {
     whole: u64,
     measures: Vec<Measure>,
+    /// Page and place on the page of every printed line, where the file has a
+    /// list of them.
+    places: Vec<(u32, usize)>,
     key: Option<Key>,
+    /// The hymn's key signature as sharps, or as flats below zero.
+    fifths: i8,
+    /// Every key signature, part by part.
+    keys: Vec<KeySign>,
+    /// Some key signatures were read wrong, so notes under a key signature that
+    /// is not the hymn's have the wrong sharps and flats.
+    misread_keys: bool,
     time: Option<TimeSig>,
     notes: Vec<ImportNote>,
 }
@@ -510,7 +599,11 @@ impl Reader {
         let mut reader = Reader {
             whole: Self::grid(root)?,
             measures: Vec::new(),
+            places: Self::places(root),
             key: None,
+            fifths: 0,
+            keys: Vec::new(),
+            misread_keys: false,
             time: None,
             notes: Vec::new(),
         };
@@ -609,7 +702,20 @@ impl Reader {
                     if let Some(d) = MusicXml::number(child, "divisions") {
                         *divisions = d;
                     }
-                    self.attributes(index, child);
+                    self.attributes(part, (index, now), child);
+                    for clef in child.children().filter(|n| n.has_tag_name("clef")) {
+                        let staff = clef.attribute("number").and_then(|n| n.parse().ok());
+                        if let Some(clef) = Clef::read(clef) {
+                            let staff = (part, staff.unwrap_or(1));
+                            self.measures[index].clefs.push((staff, now, clef));
+                        }
+                    }
+                }
+                "print" => {
+                    let new = |what| child.attribute(what) == Some("yes");
+                    let measure = &mut self.measures[index];
+                    measure.new_page |= new("new-page");
+                    measure.new_system |= new("new-system") || new("new-page");
                 }
                 "backup" => now = now.saturating_sub(ticks.unwrap_or(0)),
                 "forward" => now = now.saturating_add(ticks.unwrap_or(0)),
@@ -670,6 +776,7 @@ impl Reader {
             (Some(_), _) => None,
             (None, Some(pitch)) => Some(Head {
                 pitch,
+                accidental: MusicXml::text(node, "accidental").and_then(Self::accidental),
                 tie: Self::starts_tie(node),
                 slurs: SlurEnds {
                     starts: slurs("start"),
@@ -751,10 +858,11 @@ impl Reader {
             .any(|n| n.attribute("type") == Some("start"))
     }
 
-    fn attributes(&mut self, index: usize, node: Node<'_, '_>) {
+    fn attributes(&mut self, part: usize, at: (usize, u64), node: Node<'_, '_>) {
+        let index = at.0;
         for child in node.children().filter(Node::is_element) {
             match child.tag_name().name() {
-                "key" => self.key(index, child),
+                "key" => self.key(part, at, child),
                 "time" => self.time(index, child),
                 "transpose" => self.note(Some(index), ImportIssue::TransposingPart),
                 _ => {}
@@ -762,7 +870,8 @@ impl Reader {
         }
     }
 
-    fn key(&mut self, index: usize, node: Node<'_, '_>) {
+    fn key(&mut self, part: usize, at: (usize, u64), node: Node<'_, '_>) {
+        let index = at.0;
         let Some(fifths) = MusicXml::number::<i8>(node, "fifths").filter(|f| (-7..=7).contains(f))
         else {
             return self.note(Some(index), ImportIssue::KeyUnreadable);
@@ -783,9 +892,16 @@ impl Reader {
             },
             mode,
         };
+        self.keys.push(KeySign {
+            part,
+            at,
+            fifths,
+            key,
+        });
         match self.key {
             None => {
                 self.key = Some(key);
+                self.fifths = fifths;
                 if named.is_none() {
                     self.note(Some(index), ImportIssue::ModeAssumed);
                 }
@@ -815,6 +931,273 @@ impl Reader {
                 self.note(Some(index), ImportIssue::TimeConflict { found });
             }
             Some(_) => {}
+        }
+    }
+
+    /// Audiveris lists the sheets of the scan and the lines it took from each:
+    /// `<miscellaneous-field name="source-sheet-2">1 2 3</miscellaneous-field>`.
+    fn places(root: Node<'_, '_>) -> Vec<(u32, usize)> {
+        let mut places = Vec::new();
+        for field in root
+            .descendants()
+            .filter(|n| n.has_tag_name("miscellaneous-field"))
+        {
+            let sheet = field
+                .attribute("name")
+                .and_then(|name| name.strip_prefix("source-sheet-")?.parse().ok());
+            let lines = field.text().unwrap_or("").split_whitespace();
+            if let Some(sheet) = sheet {
+                places.extend(lines.filter_map(|n| Some((sheet, n.parse().ok()?))));
+            }
+        }
+        places
+    }
+
+    /// The printed lines. Their places come from the file's own list if it fits,
+    /// else they are counted.
+    fn systems(&self) -> Vec<System> {
+        let starts: Vec<usize> = (0..self.measures.len())
+            .filter(|&i| i == 0 || self.measures[i].new_system)
+            .collect();
+        let (mut page, mut place) = (1, 0);
+        starts
+            .iter()
+            .enumerate()
+            .map(|(i, &start)| {
+                place += 1;
+                if start > 0 && self.measures[start].new_page {
+                    (page, place) = (page + 1, 1);
+                }
+                let listed = self
+                    .places
+                    .get(i)
+                    .filter(|_| self.places.len() == starts.len());
+                let (page, place) = listed.copied().unwrap_or((page, place));
+                System {
+                    page,
+                    place,
+                    measures: start..starts.get(i + 1).copied().unwrap_or(self.measures.len()),
+                }
+            })
+            .collect()
+    }
+
+    /// Every staff of the file, from the top.
+    fn staves(&self) -> Vec<StaffId> {
+        self.measures
+            .iter()
+            .flat_map(|m| m.staves.keys().copied())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect()
+    }
+
+    /// Find the hymn's key when the staves do not have the same key signatures.
+    /// Worn sharps and flats get lost, but none are made up, so the signature
+    /// with the most of them is the right one. Key changes that every staff has
+    /// are real and stay.
+    fn settle_key(&mut self) {
+        let mut parts: Vec<(usize, usize)> = Vec::new(); // Part, its first staff.
+        for (line, (part, _)) in self.staves().into_iter().enumerate() {
+            if parts.last().is_none_or(|(last, _)| *last != part) {
+                parts.push((part, line + 1));
+            }
+        }
+        // The changes of key in each part. No signature is the same as C major.
+        let changes: Vec<Vec<((usize, u64), i8)>> = parts
+            .iter()
+            .map(|&(part, _)| {
+                let mut signs = vec![((0, 0), 0)];
+                for sign in self.keys.iter().filter(|k| k.part == part) {
+                    if sign.at == (0, 0) {
+                        signs[0].1 = sign.fifths;
+                    } else {
+                        signs.push((sign.at, sign.fifths));
+                    }
+                }
+                signs.dedup_by_key(|(_, fifths)| *fifths);
+                signs
+            })
+            .collect();
+        let transposing = |n: &ImportNote| n.issue == ImportIssue::TransposingPart;
+        if changes.windows(2).all(|two| two[0] == two[1]) || self.notes.iter().any(transposing) {
+            return;
+        }
+        // The first of the longest ones.
+        let longest = self.keys.iter().rev().max_by_key(|k| k.fifths.abs());
+        let Some((fifths, key)) = longest.map(|k| (k.fifths, k.key)) else {
+            return;
+        };
+        self.fifths = fifths;
+        self.key = Some(key);
+        self.misread_keys = true;
+        self.notes.retain(|n| n.issue != ImportIssue::KeyConflict);
+        for ((_, staff), signs) in parts.into_iter().zip(changes) {
+            for ((index, _), _) in signs.into_iter().filter(|(_, f)| *f != fifths) {
+                self.note(Some(index), ImportIssue::KeyAssumed { staff });
+            }
+        }
+    }
+
+    /// Rename the notes that were read under no clef or under an unlikely one.
+    /// A hymn has a treble clef on its top staff and a bass clef on its lowest.
+    /// Old forms of the bass clef are easily missed, or taken for a C clef.
+    fn assume_clefs(&mut self, missing: &[MissingClef]) {
+        let staves = self.staves();
+        let systems = self.systems();
+        // The lines without a clef: staff, first measure.
+        let mut bare: HashSet<(usize, usize)> = HashSet::new();
+        for &MissingClef { page, staff } in missing {
+            let found = staff.checked_sub(1).filter(|_| !staves.is_empty());
+            let found = found.and_then(|at| {
+                let place = at / staves.len() + 1;
+                let system = systems
+                    .iter()
+                    .find(|s| (s.page, s.place) == (page, place))?;
+                Some((at % staves.len(), system.measures.start))
+            });
+            match found {
+                Some(line) => {
+                    bare.insert(line);
+                }
+                None => self.note(None, ImportIssue::ClefUnplaced { page, staff }),
+            }
+        }
+        for (line, &staff) in staves.iter().enumerate() {
+            let lowest = line > 0 && line + 1 == staves.len();
+            let likely = if lowest { Clef::BASS } else { Clef::TREBLE };
+            // An inner staff can have any clef.
+            let is_odd =
+                |clef| (lowest || line == 0) && ![Clef::TREBLE, Clef::BASS].contains(&clef);
+            let mut written: Option<Clef> = None;
+            for system in &systems {
+                let start = system.measures.start;
+                let is_bare = bare.contains(&(line, start));
+                // The clef that the notes were read with, if it is wrong.
+                let mut wrong = if is_bare {
+                    Some(Clef::TREBLE)
+                } else {
+                    written.filter(|clef| is_odd(*clef))
+                };
+                let mut assumed = is_bare || wrong.is_some();
+                for index in system.measures.clone() {
+                    let mut clefs: Vec<(u64, Clef)> = self.measures[index]
+                        .clefs
+                        .iter()
+                        .filter(|(id, ..)| *id == staff)
+                        .map(|(_, at, clef)| (*at, *clef))
+                        .collect();
+                    clefs.sort_by_key(|(at, _)| *at);
+                    let mut from = 0;
+                    let mut parts = Vec::new();
+                    for (at, clef) in clefs {
+                        parts.push((from..at, wrong));
+                        from = at;
+                        written = Some(clef);
+                        wrong = written.filter(|clef| is_odd(*clef));
+                        assumed |= wrong.is_some();
+                    }
+                    parts.push((from..u64::MAX, wrong));
+                    self.rename(index, staff, &parts, likely);
+                }
+                if assumed {
+                    let issue = ImportIssue::ClefAssumed {
+                        staff: line + 1,
+                        bass: lowest,
+                    };
+                    self.note(Some(start), issue);
+                }
+            }
+        }
+    }
+
+    /// Rename the notes of one staff in one measure to the `likely` clef.
+    /// `parts` are stretches of time with the wrong clef they were read with, if
+    /// it is wrong. The sharps and flats of a renamed note follow its new letter:
+    /// its own sign, else the last one before it in the measure, else the key.
+    /// Notes under a misread key signature get theirs in the same way.
+    fn rename(
+        &mut self,
+        index: usize,
+        staff: StaffId,
+        parts: &[(Range<u64>, Option<Clef>)],
+        likely: Clef,
+    ) {
+        let fifths = self.fifths;
+        let keys = &self.keys;
+        let misread_keys = self.misread_keys;
+        let has_wrong_key = |start: u64| {
+            let before = |k: &&KeySign| k.part == staff.0 && k.at <= (index, start);
+            misread_keys && keys.iter().rfind(before).map_or(0, |k| k.fifths) != fifths
+        };
+        let voices = self.measures[index].staves.get_mut(&staff);
+        let mut heads: Vec<(u64, &mut Head)> = voices
+            .into_iter()
+            .flatten()
+            .flat_map(|(_, track)| &mut track.entries)
+            .flat_map(|e| e.heads.iter_mut().map(|h| (e.start, h)))
+            .collect();
+        // A sign counts for both voices, so those of one moment come first.
+        heads.sort_by_key(|(start, head)| (*start, head.accidental.is_none()));
+        let mut signs: HashMap<i32, i8> = HashMap::new();
+        for (start, head) in heads {
+            let wrong = parts
+                .iter()
+                .find(|(part, _)| part.contains(&start))
+                .and_then(|(_, clef)| *clef);
+            let read = i32::from(head.pitch.octave) * 7 + i32::from(head.pitch.step.index());
+            let place = read + wrong.map_or(0, |clef| likely.0 - clef.0);
+            if let Some(sign) = head.accidental {
+                signs.insert(place, sign);
+            }
+            if wrong.is_none() && !has_wrong_key(start) {
+                continue;
+            }
+            // Below the range of any staff: leave the note as it was read.
+            let (Ok(octave), Ok(step)) = (
+                i8::try_from(place.div_euclid(7)),
+                i8::try_from(place.rem_euclid(7)),
+            ) else {
+                continue;
+            };
+            if octave < 0 {
+                continue;
+            }
+            let step = Step::from_index(step);
+            let alter = signs
+                .get(&place)
+                .copied()
+                .unwrap_or_else(|| Self::key_alter(fifths, step));
+            head.pitch = Pitch {
+                step,
+                alter,
+                octave,
+            };
+        }
+    }
+
+    /// What a key signature does to a letter. Sharps come in the order F C G D A
+    /// E B, flats the other way round.
+    fn key_alter(fifths: i8, step: Step) -> i8 {
+        // F is 0, C is 1, … B is 6: each fifth is four letters up.
+        let order = (step.index() * 2 + 1).rem_euclid(7);
+        if fifths > order {
+            1
+        } else if fifths < order - 6 {
+            -1
+        } else {
+            0
+        }
+    }
+
+    fn accidental(name: &str) -> Option<i8> {
+        match name {
+            "sharp" => Some(1),
+            "natural" => Some(0),
+            "flat" => Some(-1),
+            "double-sharp" | "sharp-sharp" => Some(2),
+            "flat-flat" => Some(-2),
+            _ => None,
         }
     }
 
@@ -894,6 +1277,17 @@ impl Reader {
             return Err(Self::too_long());
         }
         let pickup = self.pickup(&lengths);
+        let mut systems = Vec::new();
+        for system in self.systems() {
+            let measures: Option<_> = lengths[system.measures]
+                .iter()
+                .map(|(length, _)| Self::dur(*length, self.whole))
+                .collect();
+            systems.push(PrintedSystem {
+                page: system.page,
+                measures: measures.ok_or_else(Self::too_long)?,
+            });
+        }
 
         let mut lines: Vec<Line> = Vec::new();
         let mut lines_per_staff = Vec::new();
@@ -962,6 +1356,7 @@ impl Reader {
             key: self.key,
             time: self.time,
             pickup: pickup.and_then(|p| Self::dur(p, self.whole)),
+            systems,
             notes: self.notes,
         })
     }
@@ -1663,5 +2058,308 @@ mod tests {
             let err = MusicXml::setting_from_str(&xml).expect_err("does not fit");
             assert!(err.to_string().contains("too long"), "{err}");
         }
+    }
+
+    /// Two parts of one staff each, as Audiveris writes a hymn: `lines` printed
+    /// lines of one 4/4 bar, the same four quarters in each. `low` is the lower
+    /// staff's bar.
+    struct Lines;
+
+    impl Lines {
+        const PAGE: &str = "<print new-page=\"yes\"/>";
+        const LINE: &str = "<print new-system=\"yes\"/>";
+        const BASS: &str = "<attributes><clef><sign>F</sign><line>4</line></clef></attributes>";
+
+        fn key(fifths: i8) -> String {
+            format!(
+                "<key><fifths>{fifths}</fifths></key>\
+                 <time><beats>4</beats><beat-type>4</beat-type></time>"
+            )
+        }
+
+        fn quarters(pitches: &str) -> String {
+            pitches
+                .split(' ')
+                .map(|p| Xml::note(p, 2, "1/1", ""))
+                .collect()
+        }
+
+        /// The low staff's line, read back with the given clefs missing.
+        fn low(key: i8, low: &[&str], missing: &[(u32, usize)]) -> (String, ImportedSetting) {
+            let mut upper = Xml::first(&Lines::key(key), &Lines::quarters("C5 C5 C5 C5"));
+            let mut lower = Xml::first(&Lines::key(key), low[0]);
+            for bar in &low[1..] {
+                let print = if bar.starts_with(Lines::PAGE) {
+                    Lines::PAGE
+                } else {
+                    Lines::LINE
+                };
+                upper += &Xml::bar(&format!("{print}{}", Lines::quarters("C5 C5 C5 C5")));
+                lower += &Xml::bar(bar);
+            }
+            let missing: Vec<MissingClef> = missing
+                .iter()
+                .map(|&(page, staff)| MissingClef { page, staff })
+                .collect();
+            let s = MusicXml::setting_with_missing_clefs(&Xml::score(&[&upper, &lower]), &missing)
+                .unwrap();
+            (Show::voice(&s, Voice::Bass), s)
+        }
+    }
+
+    #[test]
+    fn a_missing_clef_on_the_low_staff_means_bass_clef() {
+        // Read as treble, the four notes sit twelve steps too high. In F major
+        // the third one is B flat, and the last has its own sharp.
+        let sharp = "<accidental>sharp</accidental>";
+        let line = Lines::quarters("A4 F4 G5") + &Xml::note("D5", 2, "1/1", sharp);
+        let line2 = format!("{}{line}", Lines::LINE);
+        let (bass, s) = Lines::low(-1, &[&line, &line2], &[(1, 4)]);
+        assert_eq!(
+            bass,
+            "A4:1/4 F4:1/4 G5:1/4 D5:1/4 C3:1/4 A2:1/4 Bb3:1/4 F#3:1/4"
+        );
+        assert_eq!(
+            Show::issues(&s),
+            [
+                (
+                    Some(2),
+                    ImportIssue::ClefAssumed {
+                        staff: 2,
+                        bass: true
+                    }
+                ),
+                (None, ImportIssue::VoiceNamesGuessed),
+            ]
+            .into_iter()
+            .rev()
+            .collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn a_clef_found_later_in_the_line_ends_the_correction() {
+        let line = Lines::quarters("A4 F4") + Lines::BASS + &Lines::quarters("C3 A2");
+        let next = format!("{}{}", Lines::LINE, Lines::quarters("C3 C3 C3 C3"));
+        let (bass, _) = Lines::low(0, &[&line, &next], &[(1, 2)]);
+        assert_eq!(
+            bass,
+            "C3:1/4 A2:1/4 C3:1/4 A2:1/4 C3:1/4 C3:1/4 C3:1/4 C3:1/4"
+        );
+    }
+
+    #[test]
+    fn an_odd_clef_on_the_low_staff_is_a_misread_bass_clef() {
+        // The old bass clef taken for a tenor clef: four letters too high.
+        let tenor = Lines::BASS.replace('F', "C");
+        let line = tenor + &Lines::quarters("G3 E3 G3 E3");
+        let next = format!("{}{}", Lines::LINE, Lines::quarters("G3 G3 G3 G3"));
+        let last = format!(
+            "{}{}{}",
+            Lines::LINE,
+            Lines::BASS,
+            Lines::quarters("C3 C3 C3 C3")
+        );
+        let (bass, s) = Lines::low(0, &[&line, &next, &last], &[]);
+        assert_eq!(
+            bass,
+            "C3:1/4 A2:1/4 C3:1/4 A2:1/4 C3:1/4 C3:1/4 C3:1/4 C3:1/4 \
+             C3:1/4 C3:1/4 C3:1/4 C3:1/4"
+        );
+        let issue = ImportIssue::ClefAssumed {
+            staff: 2,
+            bass: true,
+        };
+        assert!(Show::issues(&s).contains(&(Some(1), issue)));
+        // The same clef does not make the next line's missing one a tenor clef.
+        let missing = format!("{}{}", Lines::LINE, Lines::quarters("A4 A4 A4 A4"));
+        let (bass, _) = Lines::low(0, &[&line, &missing], &[(1, 4)]);
+        assert!(bass.ends_with("C3:1/4 C3:1/4 C3:1/4 C3:1/4"), "{bass}");
+    }
+
+    #[test]
+    fn a_treble_clef_on_the_low_staff_is_believed() {
+        let treble = Lines::BASS.replace('F', "G").replace('4', "2");
+        let line = treble + &Lines::quarters("E4 E4 E4 E4");
+        let (bass, s) = Lines::low(0, &[&line], &[]);
+        assert_eq!(bass, "E4:1/4 E4:1/4 E4:1/4 E4:1/4");
+        assert_eq!(Show::issues(&s), [(None, ImportIssue::VoiceNamesGuessed)]);
+    }
+
+    #[test]
+    fn an_accidental_lasts_for_its_measure_under_the_assumed_clef() {
+        let natural = "<accidental>natural</accidental>";
+        let line = Xml::note("G5", 2, "1/1", natural) + &Lines::quarters("G5 G4 G5");
+        let next = format!("{}{}", Lines::LINE, Lines::quarters("G5 G5 G5 G5"));
+        let (bass, _) = Lines::low(-1, &[&line, &next], &[(1, 2), (1, 4)]);
+        assert_eq!(
+            bass,
+            "B3:1/4 B3:1/4 Bb2:1/4 B3:1/4 Bb3:1/4 Bb3:1/4 Bb3:1/4 Bb3:1/4"
+        );
+    }
+
+    #[test]
+    fn staves_that_disagree_have_the_key_with_the_most_signs() {
+        // The top staff loses a flat in its second line. The low staff has no key
+        // at all, then one flat too few. The key is E flat major.
+        let key =
+            |fifths: i8| format!("<attributes><key><fifths>{fifths}</fifths></key></attributes>");
+        let natural = "<accidental>natural</accidental>";
+        let line = Lines::LINE;
+        let upper = Xml::first(&Lines::key(-3), &Lines::quarters("Eb5 Ab4 Bb4 C5"))
+            + &Xml::bar(&format!(
+                "{line}{}{}",
+                key(-2),
+                Lines::quarters("Eb5 A4 Bb4 C5")
+            ));
+        let lower = Xml::first("", &Lines::quarters("E3 A3 B3 F#3"))
+            + &Xml::bar(&format!(
+                "{line}{}{}{}{}",
+                key(-2),
+                Xml::note("A3", 2, "1/1", natural),
+                Lines::quarters("A3 A2"),
+                Lines::quarters("Bb2")
+            ));
+        let s = MusicXml::setting_from_str(&Xml::score(&[&upper, &lower])).unwrap();
+        assert_eq!(
+            Show::melody(&s.melody),
+            "Eb5:1/4 Ab4:1/4 Bb4:1/4 C5:1/4 Eb5:1/4 Ab4:1/4 Bb4:1/4 C5:1/4"
+        );
+        assert_eq!(
+            Show::voice(&s, Voice::Bass),
+            "Eb3:1/4 Ab3:1/4 Bb3:1/4 F3:1/4 A3:1/4 A3:1/4 Ab2:1/4 Bb2:1/4"
+        );
+        assert_eq!(
+            s.key.unwrap().tonic,
+            PitchClass {
+                step: Step::E,
+                alter: -1
+            }
+        );
+        let issues = Show::issues(&s);
+        for (measure, staff) in [(2, 1), (1, 2), (2, 2)] {
+            let wanted = (Some(measure), ImportIssue::KeyAssumed { staff });
+            assert!(issues.contains(&wanted), "{issues:?}");
+        }
+        assert!(!issues.contains(&(Some(2), ImportIssue::KeyConflict)));
+    }
+
+    #[test]
+    fn a_better_key_in_a_later_line_is_the_hymns_key() {
+        let key = "<attributes><key><fifths>3</fifths></key></attributes>";
+        let upper = Xml::first(&Lines::key(1), &Lines::quarters("C5 F#5 G5 A4"))
+            + &Xml::bar(&format!(
+                "{}{key}{}",
+                Lines::LINE,
+                Lines::quarters("C#5 F#5 G#5 A4")
+            ));
+        let lower = Xml::first("", &Lines::quarters("A3 A3 A3 A3"))
+            + &Xml::bar(&format!(
+                "{}{}",
+                Lines::LINE,
+                Lines::quarters("A3 A3 A3 A3")
+            ));
+        let s = MusicXml::setting_from_str(&Xml::score(&[&upper, &lower])).unwrap();
+        assert_eq!(
+            s.key.unwrap().tonic,
+            PitchClass {
+                step: Step::A,
+                alter: 0
+            }
+        );
+        assert_eq!(
+            Show::melody(&s.melody),
+            "C#5:1/4 F#5:1/4 G#5:1/4 A4:1/4 C#5:1/4 F#5:1/4 G#5:1/4 A4:1/4"
+        );
+    }
+
+    #[test]
+    fn a_key_change_on_every_staff_is_real() {
+        let change = "<attributes><key><fifths>1</fifths></key></attributes>";
+        let part = Xml::first(&Lines::key(-1), &Lines::quarters("Bb4 Bb4 Bb4 Bb4"))
+            + &Xml::bar(&format!("{change}{}", Lines::quarters("B4 B4 B4 F#4")));
+        let s = MusicXml::setting_from_str(&Xml::score(&[&part, &part])).unwrap();
+        assert_eq!(s.key.unwrap().tonic.step, Step::F);
+        assert_eq!(
+            Show::melody(&s.melody),
+            "Bb4:1/4 Bb4:1/4 Bb4:1/4 Bb4:1/4 B4:1/4 B4:1/4 B4:1/4 F#4:1/4"
+        );
+        assert!(Show::issues(&s).contains(&(Some(2), ImportIssue::KeyConflict)));
+    }
+
+    #[test]
+    fn a_missing_clef_on_the_top_staff_stays_treble_and_is_reported() {
+        let (_, s) = Lines::low(0, &[&Lines::quarters("C3 C3 C3 C3")], &[(1, 1)]);
+        assert_eq!(Show::melody(&s.melody), "C5:1/4 C5:1/4 C5:1/4 C5:1/4");
+        assert!(Show::issues(&s).contains(&(
+            Some(1),
+            ImportIssue::ClefAssumed {
+                staff: 1,
+                bass: false
+            }
+        )));
+    }
+
+    #[test]
+    fn a_key_signature_changes_the_right_letters() {
+        for (fifths, letters) in [
+            (1_i8, "F"),
+            (2, "FC"),
+            (7, "FCGDAEB"),
+            (-1, "B"),
+            (-3, "BEA"),
+            (0, ""),
+        ] {
+            for i in 0..7 {
+                let step = Step::from_index(i);
+                let changed = letters.contains(&format!("{step:?}"));
+                let expected = if changed { fifths.signum() } else { 0 };
+                assert_eq!(
+                    Reader::key_alter(fifths, step),
+                    expected,
+                    "{fifths} {step:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn printed_systems_carry_their_page_and_measures() {
+        let bar = Lines::quarters("C3 C3 C3 C3");
+        let line = format!("{}{bar}", Lines::LINE);
+        let page = format!("{}{bar}", Lines::PAGE);
+        let (bass, s) = Lines::low(0, &[&bar, &line, &page, &line], &[(2, 4), (3, 2)]);
+        let system = |page| PrintedSystem {
+            page,
+            measures: vec![Dur::whole()],
+        };
+        assert_eq!(s.systems, [1, 1, 2, 2].map(system));
+        // Page 2, staff 4 is the last line. There is no page 3.
+        assert!(bass.starts_with("C3:1/4"), "{bass}");
+        assert!(bass.ends_with("E1:1/4"), "{bass}");
+        assert!(
+            Show::issues(&s).contains(&(None, ImportIssue::ClefUnplaced { page: 3, staff: 2 }))
+        );
+    }
+
+    #[test]
+    fn audiveris_names_the_sheet_and_system_of_every_line() {
+        // Sheet 1 had no music, and the first system of sheet 2 went to another
+        // file. So staff 3 of sheet 2 is the top staff here.
+        let fields = "<identification><miscellaneous>\
+             <miscellaneous-field name=\"source-file\">x.pdf</miscellaneous-field>\
+             <miscellaneous-field name=\"source-sheet-2\">2</miscellaneous-field>\
+             <miscellaneous-field name=\"source-sheet-3\">1</miscellaneous-field>\
+             </miscellaneous></identification><part-list/>";
+        let bar = Lines::quarters("C5 C5 C5 C5");
+        let part = Xml::first(&Lines::key(0), &bar) + &Xml::bar(&format!("{}{bar}", Lines::PAGE));
+        let xml = Xml::score(&[&part, &part]).replace("<part-list/>", fields);
+        let missing = [MissingClef { page: 2, staff: 4 }];
+        let s = MusicXml::setting_with_missing_clefs(&xml, &missing).unwrap();
+        assert_eq!(s.systems.iter().map(|s| s.page).collect::<Vec<_>>(), [2, 3]);
+        assert_eq!(
+            Show::voice(&s, Voice::Bass),
+            "E3:1/4 E3:1/4 E3:1/4 E3:1/4 C5:1/4 C5:1/4 C5:1/4 C5:1/4"
+        );
     }
 }

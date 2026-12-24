@@ -9,7 +9,7 @@ use crate::tune::{Arrangement, Voice};
 use super::Lily;
 use super::LyricPlacement;
 
-const VOICES: [(Voice, &str); 4] = [
+pub(super) const VOICES: [(Voice, &str); 4] = [
     (Voice::Soprano, "soprano"),
     (Voice::Alto, "alto"),
     (Voice::Tenor, "tenor"),
@@ -20,7 +20,7 @@ impl Lily {
     /// Render one phrase's events, computing each slur's closing point from the
     /// following event (a `Continue` note closes the slur when the next event is
     /// not another `Continue`).
-    fn render_phrase(phrase: &Phrase) -> String {
+    pub(super) fn render_phrase(phrase: &Phrase) -> String {
         let events = &phrase.events;
         let mut tokens = Vec::with_capacity(events.len());
         for (i, ev) in events.iter().enumerate() {

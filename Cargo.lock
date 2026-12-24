@@ -150,6 +150,7 @@ name = "hymn-ingest"
 version = "0.0.1"
 dependencies = [
  "hymn-kernel",
+ "hymn-render",
  "serde",
  "serde_yaml_ng",
  "sha2",

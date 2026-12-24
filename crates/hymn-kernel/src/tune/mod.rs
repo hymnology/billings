@@ -193,6 +193,17 @@ impl Voicing {
     }
 }
 
+/// One printed line of music, all its staves together, as a source sets it. It
+/// says where the source breaks its lines and pages, not what the music is.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct PrintedSystem {
+    /// The page it is on, counted from 1.
+    pub page: u32,
+    /// How long each of its measures lasts. A measure that was read wrongly can
+    /// be shorter or longer than the time signature asks for.
+    pub measures: Vec<Dur>,
+}
+
 /// A way an [`Arrangement`] is not well-formed. A homophonic SATB setting is
 /// note-against-note, so every voice must agree on phrase count and total
 /// duration; a voicing must also be non-empty.
