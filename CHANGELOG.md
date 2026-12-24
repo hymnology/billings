@@ -5,6 +5,13 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — `hymn-ingest promote` (EPIC-07 Phase 5d)
+
+- `hymn-ingest promote <book>-<number>` says what is still to do before a draft
+  can go into `corpus/`. With `--reviewed-by <name>` it writes the text, tune,
+  arrangement and pairing there, each with an `x-reviewed` block. It never
+  overwrites a corpus file.
+
 ### Added — repair of misread note lengths (EPIC-07 Phase 5c)
 
 - Kernel: `MusicXml::setting_from_pages` corrects dots and lengths that keep the

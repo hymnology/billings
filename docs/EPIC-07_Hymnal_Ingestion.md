@@ -41,7 +41,7 @@ UI later), audio.
 | OCR stage (texts & hymnal indices) | Page words done (3a); indices planned (3c) |
 | Drafts with provenance; review pages (scan beside music) | **Done** (3b) |
 | Triage metric (`hymn-ingest score`) | **Done** (4a) |
-| `promote` command | Planned |
+| `promote` command | **Done** (5d) |
 | Golden set: 10 hand-verified hymns | Drafted and checked against the scan; awaits Christoph's review (1a) |
 
 ---
@@ -141,7 +141,7 @@ region), **Map** (kernel import + text assembly → candidate aggregates),
 **Emit** (EPIC-04 codec → `corpus-incoming/`, provenance attached, plus an
 EPIC-06 rendered PDF of the *recognized* music for side-by-side review),
 **Review** (triage list sorted by confidence; promotion tooling:
-`hymn-ingest promote <id> --reviewed-by cd`).
+`hymn-ingest promote <book>-<number> --reviewed-by cd`).
 
 Rationale for the side-by-side render: the fastest OMR check a musician can
 do is *look at the two scores*. The pipeline mass-produces that comparison —
@@ -289,8 +289,8 @@ the hymnal's own metadata system audits our recognition of it.
 >   codec skips `x-` keys, so a draft is a valid corpus file.
 > - **Drafts** go to `corpus-incoming/<hymnal>/`, laid out like `corpus/`. Emit
 >   never changes a file that is there: it may hold corrections. Delete a draft
->   to get a new one. Drafts have no pairing files (3c) and there is no
->   `promote` command yet; moving a file to `corpus/` is by hand.
+>   to get a new one. Drafts have no pairing files (3c) and `promote`
+>   (5d) makes one when it moves a hymn to `corpus/`.
 > - **The low staff:** Audiveris names on its output the staves whose clef it did
 >   not find. Those, and staves with a clef that no hymn has there, are renamed
 >   to the bass clef. When the staves have different key signatures, the one
@@ -493,6 +493,26 @@ the hymnal's own metadata system audits our recognition of it.
 >   wrong lengths. No. IX is still poor: its time signature is not read right.
 
 ---
+
+- [x] **5d.** `promote`: move a corrected draft into `corpus/`.
+
+> **5d corrigendum (2026-12-24).** `hymn-ingest promote christmas-carols-new-and-old-014`
+> says what is still to do and writes nothing. When nothing is left, add
+> `--reviewed-by <name>`.
+>
+> - **It holds a hymn back** while a `check:` list has entries (the person takes
+>   out what is done), while a verse line and its phrase differ in syllables, while
+>   the voices do not fit, or while the hymn or a file of that name is in `corpus/`.
+> - **The tune's melody is the arrangement's soprano**, so notes are corrected once,
+>   in the arrangement. The tune draft gives the name, composer and source.
+> - **Names** come from the incipit, the tune name and the arranger (or composer).
+>   A person can write another `id` in a draft.
+> - **The pairing** is made new. For splits or a forced meter, put a pairing file at
+>   `corpus-incoming/<book>/pairings/<book>-<number>.yaml`; its policy and splits
+>   are used, its ids are not.
+> - **The drafts stay**: without them the next `run` would make them again.
+> - **Tried on Nos. I–X**, put back through a copy of the corpus: all ten go in.
+>   No raw draft of Nos. 11–70 does.
 
 ## Test Plan
 

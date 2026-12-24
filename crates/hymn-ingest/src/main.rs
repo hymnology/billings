@@ -8,6 +8,9 @@
 //! hymn-ingest score <manifest.yaml> [--pages <a>-<b>]
 //!                 [--reader homr|audiveris] [--work <folder>]
 //!                 [--corpus <folder>]
+//! hymn-ingest promote <book>-<number> [--reviewed-by <name>]
+//!                 [--hymnals <folder>] [--incoming <folder>]
+//!                 [--corpus <folder>]
 //! ```
 //!
 //! Stages, in order: `inventory`, `ocr`, `segment`, `omr`, `map`, `emit`,
@@ -19,9 +22,13 @@
 //! book in `corpus/`. It writes no drafts, and it scores what the machine read,
 //! not the files in `corpus-incoming/`, which a person may have corrected.
 //!
+//! `promote` moves a corrected hymn into `corpus/`. Without `--reviewed-by` it
+//! only says what is still to do, and writes nothing.
+//!
 //! Exit codes: 0 all is well; 1 something needs a look (the scan does not match
 //! its manifest, a page failed, a program is missing, and every new draft; for
-//! `score`, no hymn could be compared or one has no draft); 2 the command could
+//! `score`, no hymn could be compared or one has no draft; for
+//! `promote`, the hymn is not ready); 2 the command could
 //! not run (bad arguments, bad manifest, unreadable file).
 
 use std::ops::RangeInclusive;
@@ -29,8 +36,10 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use hymn_ingest::{
-    Golden, HymnalManifest, IngestError, Inventory, MusicReader, Pipeline, Score, Stage, Toolbox,
+    Golden, HymnalManifest, IngestError, Inventory, MusicReader, Pipeline, Promotion, Score, Stage,
+    Toolbox,
 };
+use hymn_kernel::common::Slug;
 
 /// A parsed command line.
 #[derive(Debug, PartialEq)]
@@ -53,6 +62,14 @@ enum Cli {
         work: PathBuf,
         corpus: PathBuf,
     },
+    Promote {
+        book: String,
+        number: u32,
+        reviewed_by: Option<String>,
+        hymnals: PathBuf,
+        incoming: PathBuf,
+        corpus: PathBuf,
+    },
 }
 
 impl Cli {
@@ -63,6 +80,9 @@ impl Cli {
        hymn-ingest score <manifest.yaml> [--pages <first>-<last>]
                        [--reader homr|audiveris] [--work <folder>]
                        [--corpus <folder>]
+       hymn-ingest promote <book>-<number> [--reviewed-by <name>]
+                       [--hymnals <folder>] [--incoming <folder>]
+                       [--corpus <folder>]
 stages: inventory ocr segment omr map emit review";
     /// Where `run` puts its results, below the current folder.
     const WORK: &'static str = "ingest-work";
@@ -70,6 +90,8 @@ stages: inventory ocr segment omr map emit review";
     const INCOMING: &'static str = "corpus-incoming";
     /// Where `score` finds the reviewed hymns, below the current folder.
     const CORPUS: &'static str = "corpus";
+    /// Where `promote` finds the manifest of the book.
+    const HYMNALS: &'static str = "hymnals";
 
     fn parse(args: &[String]) -> Result<Cli, String> {
         match args {
@@ -129,8 +151,45 @@ stages: inventory ocr segment omr map emit review";
                     incoming,
                 })
             }
+            [cmd, id, options @ ..] if cmd == "promote" => Self::parse_promote(id, options),
             _ => Err(Self::USAGE.to_owned()),
         }
+    }
+
+    fn parse_promote(id: &str, options: &[String]) -> Result<Cli, String> {
+        let hymn = id
+            .rsplit_once('-')
+            .and_then(|(book, number)| Some((Slug::new(book).ok()?, number.parse().ok()?)));
+        let Some((book, number)) = hymn else {
+            return Err(format!(
+                "promote wants a book and a number, like a-book-014, not {id}\n{}",
+                Self::USAGE
+            ));
+        };
+        let mut reviewed_by = None;
+        let mut hymnals = PathBuf::from(Self::HYMNALS);
+        let mut incoming = PathBuf::from(Self::INCOMING);
+        let mut corpus = PathBuf::from(Self::CORPUS);
+        for option in options.chunks(2) {
+            let [name, value] = option else {
+                return Err(Self::USAGE.to_owned());
+            };
+            match name.as_str() {
+                "--reviewed-by" if !value.trim().is_empty() => reviewed_by = Some(value.clone()),
+                "--hymnals" => hymnals = PathBuf::from(value),
+                "--incoming" => incoming = PathBuf::from(value),
+                "--corpus" => corpus = PathBuf::from(value),
+                _ => return Err(Self::USAGE.to_owned()),
+            }
+        }
+        Ok(Cli::Promote {
+            book: book.as_str().to_owned(),
+            number,
+            reviewed_by,
+            hymnals,
+            incoming,
+            corpus,
+        })
     }
 
     /// `"22-25"` or `"22"`.
@@ -178,6 +237,18 @@ stages: inventory ocr segment omr map emit review";
                 };
                 Self::score(&pipeline, &manifest, &corpus)
             }
+            Cli::Promote {
+                book,
+                number,
+                reviewed_by,
+                hymnals,
+                incoming,
+                corpus,
+            } => {
+                let manifest = HymnalManifest::load(&hymnals.join(book).join("manifest.yaml"))?;
+                let plan = Promotion::plan(&manifest, number, &incoming, &corpus)?;
+                Self::promote(&plan, reviewed_by.as_deref())
+            }
         }
     }
 
@@ -202,6 +273,25 @@ stages: inventory ocr segment omr map emit review";
         println!("{} — {} hymns compared\n", m.title, score.hymns.len());
         print!("{score}");
         Ok(score.hymns.iter().all(|h| h.has_draft))
+    }
+
+    fn promote(plan: &Promotion, reviewed_by: Option<&str>) -> Result<bool, IngestError> {
+        if !plan.problems().is_empty() {
+            println!("not ready, nothing written. Still to do:");
+            for problem in plan.problems() {
+                println!("  - {problem}");
+            }
+            println!("Correct the draft files, and take what is done out of their check: lists.");
+            return Ok(false);
+        }
+        let Some(reviewed_by) = reviewed_by else {
+            println!("ready, nothing written. To put it into the corpus, add --reviewed-by <name>");
+            return Ok(true);
+        };
+        for path in plan.write(reviewed_by, &Promotion::today())? {
+            println!("wrote {}", path.display());
+        }
+        Ok(true)
     }
 
     fn inventory(manifest: &Path) -> Result<bool, IngestError> {
@@ -345,6 +435,48 @@ mod tests {
                 corpus: "c".into(),
             })
         );
+    }
+
+    #[test]
+    fn parses_the_promote_command() {
+        assert_eq!(
+            Cli::parse(&Fixture::args(&["promote", "a-book-014"])),
+            Ok(Cli::Promote {
+                book: "a-book".into(),
+                number: 14,
+                reviewed_by: None,
+                hymnals: "hymnals".into(),
+                incoming: "corpus-incoming".into(),
+                corpus: "corpus".into(),
+            })
+        );
+        let all = "promote a-book-7 --reviewed-by cd --hymnals h --incoming i --corpus c";
+        assert_eq!(
+            Cli::parse(&Fixture::args(&all.split(' ').collect::<Vec<_>>())),
+            Ok(Cli::Promote {
+                book: "a-book".into(),
+                number: 7,
+                reviewed_by: Some("cd".into()),
+                hymnals: "h".into(),
+                incoming: "i".into(),
+                corpus: "c".into(),
+            })
+        );
+    }
+
+    #[test]
+    fn refuses_bad_promote_options() {
+        for bad in [
+            &["promote"][..],
+            &["promote", "a-book"],
+            &["promote", "014"],
+            &["promote", "../a-book-014"],
+            &["promote", "a-book-014", "--reviewed-by"],
+            &["promote", "a-book-014", "--reviewed-by", " "],
+            &["promote", "a-book-014", "--pages", "3"],
+        ] {
+            assert!(Cli::parse(&Fixture::args(bad)).is_err(), "{bad:?}");
+        }
     }
 
     #[test]
