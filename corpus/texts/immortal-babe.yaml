@@ -1,0 +1,40 @@
+id: immortal-babe
+incipit: Immortal Babe, who this dear day
+title: For Christmas Day
+language: en
+meter: LM
+stanzas:
+- - Im-mor-tal Babe, who this dear day
+  - Didst change Thine Hea-ven for our clay,
+  - And didst with flesh Thy God-head veil,
+  - E-ter-nal Son of God, all hail!
+- - 'Shine, hap-py Star: ye An-gels sing'
+  - 'Glo-ry on high to Heav-en''s King:'
+  - Run, Shep-herds, leave your night-ly watch,
+  - See Heaven come down to Beth-lehem's cratch.
+- - Wor-ship, ye Sa-ges of the East,
+  - 'The King of gods in mean-ness dressed:'
+  - O bless-ed Maid, with smiles a-dore
+  - The God thine arms, thy bo-som bore.
+- - Star, An-gels, Shep-herds, Sa-ges wise,
+  - Thou Vir-gin glo-ry of all eyes,
+  - Re-stor-ed frame of Heaven and Earth,
+  - Re-joice in your Re-deem-er's Birth!
+attribution:
+  authors:
+  - name: Joseph Hall
+    years: 1574-1656
+origin:
+- collection: Christmas Carols New and Old
+  year: 1871
+  page: No. LXX, p. 180
+rights:
+  public-domain: pre-1931
+x-reviewed:
+  reviewed-by: Christoph
+  date: 2026-12-24
+  hymnal: christmas-carols-new-and-old
+  number: 70
+  scan-sha256: e954e516a8bba4438c3c57999f36b8272ecef6adf3068ad90da0db8e5821fe79
+  scan-pages: 186-186
+  read-by: tesseract 5.5.6

@@ -1,0 +1,88 @@
+id: immortal-babe
+name: IMMORTAL BABE
+melody:
+- - pitch: G4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: G4
+    dur: '4'
+  - pitch: E4
+    dur: '4'
+  - pitch: D4
+    dur: '4'
+  - pitch: E4
+    dur: '4'
+  - pitch: G4
+    dur: '4'
+- - pitch: B4
+    dur: '4'
+  - pitch: D5
+    dur: '4'
+  - pitch: E5
+    dur: '4'
+  - pitch: D5
+    dur: '4'
+  - pitch: B4
+    dur: '8'
+    slur: start
+  - pitch: A4
+    dur: '8'
+    slur: continue
+  - pitch: G4
+    dur: '4'
+  - pitch: E4
+    dur: '4'
+  - pitch: G4
+    dur: '4'
+- - pitch: B4
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: G4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+- - pitch: G4
+    dur: '4'
+  - pitch: E4
+    dur: '4'
+  - pitch: D4
+    dur: '4'
+  - pitch: E4
+    dur: '4.'
+  - pitch: F#4
+    dur: '8'
+  - pitch: G4
+    dur: '4'
+  - pitch: G4
+    dur: '4'
+  - pitch: G4
+    dur: '4'
+    fermata: true
+composer:
+- name: Traditional
+origin:
+- collection: Christmas Carols New and Old
+  year: 1871
+  page: No. LXX, p. 180
+rights:
+  public-domain: pre-1931
+x-reviewed:
+  reviewed-by: Christoph
+  date: 2026-12-24
+  hymnal: christmas-carols-new-and-old
+  number: 70
+  scan-sha256: e954e516a8bba4438c3c57999f36b8272ecef6adf3068ad90da0db8e5821fe79
+  scan-pages: 186-186
+  read-by: homr 1.0.0
