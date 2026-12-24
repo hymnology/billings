@@ -132,7 +132,7 @@ voices:
       dur: '8'
     - pitch: F4
       dur: '4.'
-    - rest: '8'
+    - rest: '4'
   alto:
   - - pitch: C4
       dur: '8'
@@ -265,7 +265,7 @@ voices:
       dur: '8'
     - pitch: F4
       dur: '4.'
-    - rest: '8'
+    - rest: '4'
   tenor:
   - - pitch: A3
       dur: '8'
@@ -399,7 +399,7 @@ voices:
       dur: '8'
     - pitch: A3
       dur: '4.'
-    - rest: '8'
+    - rest: '4'
   bass:
   - - pitch: F3
       dur: '8'
@@ -521,7 +521,7 @@ voices:
       dur: '8'
     - pitch: F3
       dur: '4.'
-    - rest: '8'
+    - rest: '4'
 arranger:
 - name: John Stainer
   years: 1840-1901

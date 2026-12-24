@@ -128,7 +128,7 @@ melody:
     dur: '8'
   - pitch: F4
     dur: '4.'
-  - rest: '8'
+  - rest: '4'
 composer:
 - name: Old German
 origin:
