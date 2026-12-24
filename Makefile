@@ -98,7 +98,7 @@ FULL := --features hymn-kernel/full
 BANNED := serde_yaml|serde_yaml_ng|serde_yaml_bw|roxmltree|tokio|reqwest|hyper|tonic|axum|rusqlite|sqlx
 
 # Kernel features checked one at a time by check-features.
-KERNEL_FEATURES := serde codec-yaml full
+KERNEL_FEATURES := serde codec-yaml import-musicxml full
 
 # Run tests with cargo-nextest (offers to install it if missing)
 nextest:

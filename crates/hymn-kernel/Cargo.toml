@@ -14,21 +14,24 @@ default = []
 # Opt-in features (added by their EPICs, never to `default`):
 #   serde           — the serde dependency, enabling the codec's schema structs
 #   codec-yaml      — EPIC-04: YAML text<->types codec (opaque CodecError)
-#   full            — umbrella for examples/tests (currently == codec-yaml)
-#   import-musicxml — EPIC-07: pure MusicXML -> tune/arrangement mapping, on
-#                     `roxmltree` (chosen in EPIC-07 Phase 0a; added in 2a)
+#   import-musicxml — EPIC-07: pure MusicXML string -> melody/voices mapping
+#   full            — umbrella for examples/tests: codec-yaml + import-musicxml
 serde = ["dep:serde"]
 codec-yaml = ["serde", "dep:serde_yaml_ng"]
-full = ["codec-yaml"]
+import-musicxml = ["dep:roxmltree"]
+full = ["codec-yaml", "import-musicxml"]
 
 [dependencies]
 # The pure DEFAULT graph must stay free of these — they are optional and never
-# in `default`, so `cargo tree --no-default-features` shows neither (enforced by
+# in `default`, so `cargo tree --no-default-features` shows none of them (enforced by
 # ../../deny.toml and .github/workflows/kernel-purity.yml). `serde` is the trait
 # crate (allowed); `serde_yaml_ng` is the concrete YAML FORMAT (banned from the
 # default graph — chosen in EPIC-04 Phase 0a; serde_yaml is archived upstream).
 serde = { version = "1", features = ["derive"], optional = true }
 serde_yaml_ng = { version = "0.10", optional = true }
+# Read-only XML tree for the import-musicxml feature (EPIC-07 Phase 0a). Same
+# rule: banned from the default graph.
+roxmltree = { version = "0.21", optional = true }
 
 [dev-dependencies]
 # Test-only. Dev-deps are excluded from the pure graph (`cargo tree --edges

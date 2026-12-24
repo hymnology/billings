@@ -5,6 +5,22 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — MusicXML import (EPIC-07 Phase 2a)
+
+- New opt-in kernel feature `import-musicxml`, also part of `full`.
+  `import::MusicXml::setting_from_str` turns a MusicXML string into an
+  `ImportedSetting`: melody, voices, key, time and pickup. It is built for the
+  files that Audiveris writes.
+- Everything the mapper assumed, repaired or left out is an `ImportNote` with
+  its measure. `ImportError` is only for files with no usable music.
+- `roxmltree` is now an optional dependency of `hymn-kernel`. The default build
+  stays free of it.
+
+### Fixed — the last rest of carol VIII
+
+- "Good Christian men, rejoice" ends with a quarter rest, as printed on p. 17,
+  not an eighth rest. The last bar and the upbeat now make one full bar.
+
 ### Fixed — the two seed hymns have their punctuation
 
 - "While shepherds watched" has the marks of the hymnal page its setting was

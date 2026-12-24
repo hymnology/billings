@@ -34,7 +34,7 @@ UI later), audio.
 | Component | Status |
 |---|---|
 | XML-crate decision | **Done** (`roxmltree`, Phase 0a) |
-| Kernel `import-musicxml` feature (pure mapping) | Planned |
+| Kernel `import-musicxml` feature (pure mapping) | **Done** (2a) |
 | hymn-ingest crate + pipeline skeleton | Crate + `inventory` command (0a, 0b); later stages planned |
 | Hymnal inventory manifest format | **Done** (0b; first hymnal: `christmas-carols-new-and-old`) |
 | OMR stage (Audiveris orchestration) | Planned |
@@ -210,9 +210,31 @@ the hymnal's own metadata system audits our recognition of it.
 
 ### Phase 2 — Pure mapper
 
-- [ ] **2a.** `tune_from_musicxml` against MusicXML fixtures (checked-in
-      strings, including Audiveris-flavored quirks). Tests: melody, SATB
-      voicing, key/time; ambiguity lands in `ImportNotes`, not errors.
+- [x] **2a.** `MusicXml::setting_from_str` against MusicXML fixtures
+      (checked-in strings, including Audiveris-flavored quirks). Tests: melody,
+      SATB voicing, key/time; ambiguity lands in `ImportedSetting::notes`, not
+      errors.
+
+> **2a corrigendum (2026-12-23).** Where the build differs from the sketch:
+> - The function is `MusicXml::setting_from_str`, not a free
+>   `tune_from_musicxml` (project rule: no free functions). `confidence:
+>   ImportNotes` became `notes: Vec<ImportNote>`: each note has a measure and
+>   an `ImportIssue`. `ImportedSetting` also has `pickup`, because arrangements
+>   gained one in 1a.
+> - **Phrases:** MusicXML does not mark where a line of the hymn ends, so each
+>   voice is one phrase. Emit (3b) or the reviewer must split it.
+> - **Mode:** Audiveris writes the key signature but never major or minor.
+>   Major is assumed and `ModeAssumed` says so.
+> - **Voices:** Audiveris' voice numbers are not reliable. Lines are found by
+>   stem direction, then height. A shared stem goes to both lines, and so does
+>   a lone note on a two-line staff (`UnisonAssumed`).
+> - **Lyrics** in the file are not read (`LyricsIgnored`); words come from Ocr.
+>   Repeats are not modeled in the kernel (`RepeatIgnored`).
+> - **Checked against:** all 12 four-voice corpus arrangements, written as
+>   Audiveris-style MusicXML and read back note for note
+>   (`tests/musicxml_import.rs`), plus five public Audiveris files read by hand
+>   (3.0, 5.9 and 5.11; not checked in). No page of *our* hymnal has gone
+>   through Audiveris yet; that is 3a.
 
 ### Phase 3 — Pipeline stages
 
@@ -268,7 +290,7 @@ the hymnal's own metadata system audits our recognition of it.
 ## Verification
 
 ```bash
-cargo test --features import-musicxml          # pure mapper
+cargo test -p hymn-kernel --features full       # pure mapper + corpus round trip
 cargo check --no-default-features --lib        # feature stays out of default
 cargo test -p hymn-ingest
 cargo run -p hymn-ingest -- run hymnals/<first>/manifest.yaml --through map
