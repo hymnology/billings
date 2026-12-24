@@ -114,6 +114,17 @@ pub enum ImportIssue {
         /// The page, counted from 1.
         page: u32,
     },
+    /// The hymn has an accompaniment beside the voices. A setting holds only
+    /// voices, so it was left out.
+    AccompanimentLeftOut,
+    /// Nobody sings in this printed line: a prelude or an interlude, or the
+    /// singers' staves were not found. It was left out.
+    UnsungLineLeftOut {
+        /// The page, counted from 1.
+        page: u32,
+        /// Its place among the lines of the page, counted from 1.
+        line: usize,
+    },
     /// The measure does not fill its bar, or overfills it.
     MeasureLength {
         /// The length of a full bar.
@@ -201,6 +212,10 @@ impl fmt::Display for ImportNote {
                 f,
                 "the music of page {page} has another number of staves; left out"
             ),
+            ImportIssue::AccompanimentLeftOut => f.write_str("the accompaniment was left out"),
+            ImportIssue::UnsungLineLeftOut { page, line } => {
+                write!(f, "page {page}, line {line} has no singers; left out")
+            }
             ImportIssue::MeasureLength { expected, found } => write!(
                 f,
                 "measure lasts {}/{}, but a bar is {}/{}",
@@ -325,6 +340,16 @@ mod tests {
                 None,
                 ImportIssue::PageLeftOut { page: 2 },
                 "the music of page 2 has another number of staves; left out",
+            ),
+            (
+                None,
+                ImportIssue::AccompanimentLeftOut,
+                "the accompaniment was left out",
+            ),
+            (
+                None,
+                ImportIssue::UnsungLineLeftOut { page: 2, line: 3 },
+                "page 2, line 3 has no singers; left out",
             ),
             (
                 Some(7),

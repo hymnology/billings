@@ -27,6 +27,9 @@ pub struct Review<'a> {
 }
 
 impl Review<'_> {
+    /// Marks the page of an alpha hymn for the list.
+    const ALPHA: &'static str = " data-alpha=\"yes\"";
+
     /// Draw a hymn's music and write its page, `008.html`. Returns whether all
     /// its drawings were there from an earlier run.
     ///
@@ -90,7 +93,8 @@ impl Review<'_> {
         Ok(false)
     }
 
-    /// The list of all hymns that have a page, `index.html`, by number. Pages of
+    /// The list of all hymns that have a page, `index.html`, by number; alpha
+    /// hymns come last. Pages of
     /// earlier runs are in it too.
     ///
     /// # Errors
@@ -111,6 +115,7 @@ impl Review<'_> {
                     Some(rest.split_once(close)?.0.to_owned())
                 };
                 rows.push((
+                    html.contains(Self::ALPHA),
                     name.to_string(),
                     between("<title>", "</title>").unwrap_or_default(),
                     between("data-checks=\"", "\"").unwrap_or_default(),
@@ -118,16 +123,24 @@ impl Review<'_> {
             }
         }
         rows.sort();
-        let mut list = String::new();
-        for (file, title, checks) in rows {
+        let mut lists = [String::new(), String::new()];
+        for (is_alpha, file, title, checks) in rows {
             // The title comes from a page, so it is escaped already.
             let _ = writeln!(
-                list,
+                lists[usize::from(is_alpha)],
                 "<li><a href=\"{file}\">{title}</a> — {checks} things to check</li>"
             );
         }
         let book = Self::escaped(book);
-        let body = format!("<h1>{book}</h1>\n<ul class=\"hymns\">\n{list}</ul>\n");
+        let [plain, alpha] = lists;
+        let mut body = format!("<h1>{book}</h1>\n<ul class=\"hymns\">\n{plain}</ul>\n");
+        if !alpha.is_empty() {
+            let _ = write!(
+                body,
+                "<h2>ALPHA: with a piano or organ part, low priority</h2>\n\
+                 <ul class=\"hymns\">\n{alpha}</ul>\n"
+            );
+        }
         let path = self.folder.join("index.html");
         std::fs::write(&path, Self::html(&book, "", &body)).map_err(|e| Self::io(&path, e))?;
         Ok(path)
@@ -137,6 +150,13 @@ impl Review<'_> {
         let segment = &draft.segment;
         let title = Self::escaped(&format!("No. {} {}", segment.number, segment.title));
         let mut body = format!("<p><a href=\"index.html\">All hymns</a></p>\n<h1>{title}</h1>\n");
+        if draft.is_alpha {
+            let _ = writeln!(
+                body,
+                "<p><strong>ALPHA</strong>: this hymn has a piano or organ part. \
+                 The draft is rough; it can wait.</p>"
+            );
+        }
         // The verses go beside the first page without music, where they stand.
         let verses_at = pages
             .iter()
@@ -178,7 +198,10 @@ impl Review<'_> {
             }
             body.push_str("</ul>\n");
         }
-        let data = format!(" data-checks=\"{}\"", draft.checks());
+        let mut data = format!(" data-checks=\"{}\"", draft.checks());
+        if draft.is_alpha {
+            data.push_str(Self::ALPHA);
+        }
         Self::html(&title, &data, &body)
     }
 
@@ -331,5 +354,23 @@ mod tests {
         );
         assert!(html.contains(&row), "{html}");
         assert!(html.find("008.html") < html.find("010.html"));
+        assert!(!html.contains("ALPHA"));
+    }
+
+    #[test]
+    fn alpha_hymns_come_last_in_a_list_of_their_own() {
+        let f = Fixture::new("alpha");
+        let mut draft = DraftFixture::draft(&PAGES);
+        draft.is_alpha = true;
+        f.review().write(&draft).unwrap();
+        draft.is_alpha = false;
+        draft.segment.number = 10;
+        f.review().write(&draft).unwrap();
+        f.review().write_index("A Book").unwrap();
+        let html = f.read("index.html");
+        let places = ["010.html", "<h2>ALPHA", "008.html"].map(|part| html.find(part).unwrap());
+        assert!(places.is_sorted(), "{html}");
+        assert!(f.read("008.html").contains("<p><strong>ALPHA</strong>"));
+        assert!(!f.read("010.html").contains("ALPHA"));
     }
 }

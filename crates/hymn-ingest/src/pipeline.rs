@@ -524,9 +524,11 @@ impl Pipeline {
             match draft {
                 Ok(draft) => {
                     report.ok += 1;
+                    let alpha = if draft.is_alpha { "ALPHA, " } else { "" };
+                    let checks = draft.checks();
                     report
                         .flagged
-                        .push(format!("hymn {number}: {} things to check", draft.checks()));
+                        .push(format!("hymn {number}: {alpha}{checks} things to check"));
                     drafts.push(draft);
                 }
                 Err(e) => report.flagged.push(format!("hymn {number}: {e}")),
@@ -971,10 +973,28 @@ mod tests {
         let files = report.drafts[1].files().unwrap();
         assert!(files[1].1.contains("read-by: homr 1.0.0\n"));
 
+        assert!(!report.stages[4].flagged[0].contains("ALPHA"));
+
         assert_eq!(f.run(&pipeline).stages[3].reused, 2);
         // The other reader has its own results.
         pipeline.reader = MusicReader::Audiveris;
         assert_eq!(f.run(&pipeline).stages[3].reused, 0);
+    }
+
+    #[test]
+    fn a_hymn_with_a_piano_is_marked_alpha() {
+        let f = Fixture::new("alpha");
+        std::fs::write(f.dir.join("any.xml"), DraftFixture::xml_with_piano()).unwrap();
+        let mut pipeline = f.pipeline(Stage::Map);
+        pipeline.reader = MusicReader::Homr;
+        pipeline.tools.homr = f.homr(&format!(
+            "cp '{}' \"${{2%.png}}.musicxml\"",
+            f.dir.join("any.xml").display()
+        ));
+        let report = f.run(&pipeline);
+        assert!(report.drafts.iter().all(|draft| draft.is_alpha));
+        let flagged = &report.stages[4].flagged;
+        assert!(flagged[0].starts_with("hymn 7: ALPHA, "), "{flagged:?}");
     }
 
     #[test]

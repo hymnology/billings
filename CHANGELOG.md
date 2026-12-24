@@ -5,6 +5,16 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — hymns with an accompaniment, ALPHA (EPIC-07 Phase 5b)
+
+- Kernel: `MusicXml::setting_from_pages` leaves out a piano or organ part and the
+  lines in which nobody sings. It puts a solo, a choir on two staves and an open
+  score together on two staves. New notes `AccompanimentLeftOut` and
+  `UnsungLineLeftOut`.
+- Drafts of such hymns are rough and have low priority. `Draft::is_alpha` says so,
+  and so do the draft files (`status: alpha`), the run's output and the review
+  pages.
+
 ### Added — homr reads the music (EPIC-07 Phase 5a)
 
 - `hymn-ingest run` and `score` read the music with homr. `--reader audiveris`

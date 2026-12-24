@@ -37,7 +37,7 @@ UI later), audio.
 | Kernel `import-musicxml` feature (pure mapping) | **Done** (2a) |
 | hymn-ingest crate + pipeline skeleton | **Done** (0a, 0b, 3a): `inventory` and `run` commands |
 | Hymnal inventory manifest format | **Done** (0b; first hymnal: `christmas-carols-new-and-old`) |
-| OMR stage | **Done**: homr (5a) or Audiveris (3a) |
+| OMR stage | **Done**: homr (5a) or Audiveris (3a); carols with a piano are **alpha** (5b) |
 | OCR stage (texts & hymnal indices) | Page words done (3a); indices planned (3c) |
 | Drafts with provenance; review pages (scan beside music) | **Done** (3b) |
 | Triage metric (`hymn-ingest score`) | **Done** (4a) |
@@ -433,6 +433,34 @@ the hymnal's own metadata system audits our recognition of it.
 > - oemer was not tried: homr is built on it, and oemer's own page calls homr an
 >   improved version.
 > - The limits of the measure in 4a hold here too: ten hymns of one book.
+
+- [x] **5b (ALPHA).** Read hymns that have an accompaniment, or that change between a
+      solo, a choir and an open score.
+
+> **5b is ALPHA and has low priority** (decided by Christoph, 2026-12-24): plain
+> four-voice hymns come first. A hymn with a piano or organ part gets
+> `status: alpha` in its `x-draft` block, "ALPHA" in the output of the run, and a
+> place in a list of its own at the end of the review pages.
+>
+> **5b corrigendum (2026-12-24).** The first run over the whole book (70 carols)
+> gave poor drafts for 13. Twelve of them have a piano part: Nos. XI, XXII, XXX,
+> XLII, XLIX, LI, LIII, LV, LX, LXII, LXIII and LXV. The other is No. IX.
+>
+> - homr writes a piano as one part with two staves. In this book only those
+>   twelve carols have such parts, so the other 58 drafts did not change, and
+>   neither did the score of Nos. I–X.
+> - The accompaniment and lines without singers are left out, each with a note.
+>   The voices go on two staves: high and low. A lone bass staff is the low one.
+>   A solo is given to both voices of its staff, with a note.
+> - Four voices on four staves: a tenor on a treble staff sounds an octave lower
+>   than it is written. The piano part of No. XXII shows that this book means it so.
+> - Where homr did not bracket the staves of a page, they are put together again:
+>   a line ends below its piano, and before a treble staff that follows a bass staff.
+> - **Not solved:** a choir line that homr takes for a piano is lost (No. XXII,
+>   third line, without a note beside a line that has singers). Staves in old chant
+>   notation are not read (No. XLIX). No. IX changes its time in the middle.
+> - There is no golden set for these twelve. Three were compared with the scan by
+>   eye: Nos. XXII, XXX and XLIX.
 
 ---
 

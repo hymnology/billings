@@ -45,7 +45,7 @@ Legend: ✅ done · ▶ unblocked, ready · ⏳ blocked on a prerequisite · �
 | 04 | [YAML Codec & Corpus Schema](docs/EPIC-04_YAML_Codec.md) | hymn-kernel (feature) | ✅ Done | — | — |
 | 05 | [LilyPond Transformation](docs/EPIC-05_LilyPond_Transformation.md) | hymn-kernel | ✅ Done | — | — |
 | 06 | [Render Adapter (PDF/SVG/MIDI)](docs/EPIC-06_Render_Adapter.md) | hymn-render | ✅ Done | — | — |
-| 07 | [Hymnal Ingestion (scan/OMR)](docs/EPIC-07_Hymnal_Ingestion.md) | hymn-ingest | ▶ In progress (0a, 0b, 2a, 3a, 3b, 4a, 5a done; 1a drafted, in review — see above) | 6 | — (04 done) |
+| 07 | [Hymnal Ingestion (scan/OMR)](docs/EPIC-07_Hymnal_Ingestion.md) | hymn-ingest | ▶ In progress (0a, 0b, 2a, 3a, 3b, 4a, 5a done, 5b ALPHA; 1a drafted, in review — see above) | 6 | — (04 done) |
 | 08 | [Persistence & Search](docs/EPIC-08_Persistence.md) | hymn-store | ▶ Ready | 6 | — (04 done) |
 | 09 | [Hymnal Composition & Indices](docs/EPIC-09_Hymnal_Composition.md) | hymn-kernel | ✅ Done | — | — |
 | 10 | [WIT Boundary & WASM Component](docs/EPIC-10_WIT_Boundary.md) | hymn-component | ▶ Ready | 6 | — (09 done) |
@@ -80,6 +80,11 @@ None open. (EPIC-13, the no-free-functions refactor, is done and guarded by
 
 ## Chore / deferred phases
 
+- [ ] **ALPHA, low priority: hymns beyond plain SATB.** Decided by Christoph on
+  2026-12-24. The 12 carols with a piano part (XI, XXII, XXX, XLII, XLIX, LI,
+  LIII, LV, LX, LXII, LXIII, LXV) have rough drafts, marked `status: alpha`.
+  They wait until the plain four-voice carols are done.
+  ([EPIC-07 5b](docs/EPIC-07_Hymnal_Ingestion.md))
 - [ ] **EPIC-12 Phase 5 — classification backlog (5a–5r):** further tune
   classification methods from the 2026-12-18 survey (catalogue IDs, mode, form,
   kinship, contour grouping, …). ([EPIC-12 Phase 5](docs/EPIC-12_Classification_And_Identity.md))
@@ -119,6 +124,7 @@ None open. No open PRs.
 - Every hymn ends with a final bar line (`593c52f`).
 - Pickup (upbeat) in arrangements; four carols use it (`39b2f80`).
 - Per-line note splits; God rest you merry pairs strict (`bf5dfcb`).
+- 2026-12-24: EPIC-07 5b (ALPHA) — carols with a piano part or a changing layout give a draft of all voices (12 of the 70).
 - 2026-12-24: EPIC-07 5a — homr reads the music (Audiveris stays as `--reader audiveris`): 93% of the notes right on Nos. I–X, about 16 corrections a hymn.
 - 2026-12-23: EPIC-07 4a — `hymn-ingest score` measures the drafts against `corpus/`: 59% of the notes right on Nos. I–X, about 100 corrections a hymn.
 - 2026-12-23: EPIC-07 3b — `hymn-ingest run` writes drafts to `corpus-incoming/` and review pages with the scan beside the music; low-staff clefs and keys are corrected.

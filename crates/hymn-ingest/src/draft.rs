@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use hymn_kernel::codec::Yaml;
 use hymn_kernel::common::{Rights, SourceRef};
-use hymn_kernel::import::{ImportNote, ImportedSetting};
+use hymn_kernel::import::{ImportIssue, ImportNote, ImportedSetting};
 use hymn_kernel::text::meter::Meter;
 use hymn_kernel::text::{HymnText, Language, Line, Stanza, Syllable, TextAttribution, TextId};
 use hymn_kernel::tune::duration::{Dur, Key, Mode, TimeSig};
@@ -43,6 +43,9 @@ pub struct Draft {
     pub music_checks: Vec<String>,
     /// What to check in the words.
     pub word_checks: Vec<String>,
+    /// The hymn has a piano or organ part, so it is more than four voices. Such
+    /// drafts are rough, and checking them can wait.
+    pub is_alpha: bool,
     source: Source,
 }
 
@@ -63,6 +66,8 @@ pub struct Source {
 #[derive(Serialize)]
 #[serde(rename_all = "kebab-case")]
 struct DraftNote<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    status: Option<&'a str>,
     hymnal: &'a str,
     number: u32,
     scan_sha256: &'a str,
@@ -107,6 +112,7 @@ impl Draft {
         // the hymn anyway.
         let slug = format!("{}-{:03}", manifest.slug.as_str(), segment.number);
 
+        let is_alpha = Self::has_accompaniment(&setting);
         let mut music_checks = Vec::new();
         let time = setting.time.unwrap_or_else(|| {
             let time = Self::likely_time(&setting.systems);
@@ -185,6 +191,7 @@ impl Draft {
             verses,
             music_checks,
             word_checks,
+            is_alpha,
             source: source.clone(),
         })
     }
@@ -203,6 +210,7 @@ impl Draft {
         let mut add = |folder: PathBuf, yaml: String, read_by: &str, check: &[String]| {
             let block = DraftBlock {
                 x_draft: DraftNote {
+                    status: self.is_alpha.then_some("alpha"),
                     hymnal: &self.source.hymnal,
                     number: self.segment.number,
                     scan_sha256: &self.source.scan_sha256,
@@ -231,6 +239,13 @@ impl Draft {
         let folder = PathBuf::from("arrangements").join(slug);
         add(folder, yaml, music_by, &self.music_checks)?;
         Ok(files)
+    }
+
+    fn has_accompaniment(setting: &ImportedSetting) -> bool {
+        setting
+            .notes
+            .iter()
+            .any(|note| note.issue == ImportIssue::AccompanimentLeftOut)
     }
 
     /// How many things there are to check.
@@ -373,6 +388,23 @@ pub(crate) mod tests {
             let verses = Verses::read(pages);
             Draft::new(&manifest, &source, &Self::segment(), setting, verses).unwrap()
         }
+
+        /// A page as homr reads it: a singer above a piano.
+        pub(crate) fn xml_with_piano() -> String {
+            let note = |staff| {
+                format!(
+                    "<note><pitch><step>G</step><octave>4</octave></pitch>\
+                     <duration>3</duration><staff>{staff}</staff></note>"
+                )
+            };
+            let part = |body: &str| format!("<part id=\"P\"><measure>{body}</measure></part>");
+            let back = "<backup><duration>3</duration></backup>";
+            format!(
+                "<score-partwise>{}{}</score-partwise>",
+                part(&note(1)),
+                part(&(note(1) + back + &note(2)))
+            )
+        }
     }
 
     const PAGES: [&str; 2] = [
@@ -416,6 +448,24 @@ pub(crate) mod tests {
         }
         assert!(files[0].1.contains("read-by: tesseract 5.5.6\n"));
         assert!(files[2].1.contains("read-by: Audiveris 5.11.0\n"));
+    }
+
+    #[test]
+    fn a_hymn_with_a_piano_is_alpha() {
+        let plain = Fixture::draft(&PAGES);
+        assert!(!plain.is_alpha);
+        assert!(!plain.files().unwrap()[1].1.contains("status:"));
+        let xml = Fixture::xml_with_piano();
+        let setting = MusicXml::setting_from_pages(&[(1, &xml)]).unwrap();
+        assert!(Draft::has_accompaniment(&setting));
+        let alpha = Draft {
+            is_alpha: true,
+            ..plain
+        };
+        for (path, yaml) in alpha.files().unwrap() {
+            let start = "\nx-draft:\n  status: alpha\n  hymnal: test-book\n";
+            assert!(yaml.contains(start), "{}: {yaml}", path.display());
+        }
     }
 
     #[test]
