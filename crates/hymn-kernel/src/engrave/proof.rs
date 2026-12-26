@@ -2,14 +2,15 @@
 //!
 //! A reviewer compares it with the scan, so it keeps the source's lines, pages
 //! and bars, also where a bar was read too short or too long, and it numbers
-//! every bar. It has no words. It is a working copy, not a hymn plate; that is
+//! every bar. A beam or a slur shows which notes were read as one syllable. It has
+//! no words. It is a working copy, not a hymn plate; that is
 //! [`Lily::engrave`].
 
 use crate::tune::duration::Dur;
 use crate::tune::melody::{Event, Melody, Phrase, SlurFlag};
 use crate::tune::{Arrangement, PrintedSystem};
 
-use super::beams::Marks;
+use super::beams::Beams;
 use super::{EngraveOptions, Lily, LilySource, LyricPlacement, Paper};
 
 impl Lily {
@@ -49,8 +50,9 @@ impl Lily {
         for (voice, name) in super::score::VOICES {
             if let Some(melody) = arr.part(voice) {
                 let events = Self::events_between(melody, from, to)?;
-                let phrase = Phrase::new(events);
-                let line = Self::render_phrase(&phrase, &Marks::slurs(&phrase));
+                let melody = Melody::new(vec![Phrase::new(events)]);
+                let marks = Beams::as_read().marks(&melody);
+                let line = Self::render_phrase(&melody.phrases[0], &marks[0]);
                 out.push_str(&format!("{name} = {{\n    {line}\n}}\n\n"));
             }
         }
@@ -75,6 +77,7 @@ impl Lily {
         let mut out = format!(
             "global = {{\n  \\key {}\n\
              \x20 \\set Score.barNumberVisibility = #all-bar-numbers-visible\n\
+             \x20 \\set Score.autoBeaming = ##f\n\
              \x20 \\override Score.BarNumber.break-visibility = ##(#f #t #t)\n\
              \x20 \\override Score.NonMusicalPaperColumn.line-break-permission = ##f\n\
              \x20 \\bar \"\"\n\
@@ -246,6 +249,23 @@ mod tests {
         assert!(last.contains("currentBarNumber = #3"), "{last}");
         assert!(last.contains("\\bar \"|.\""), "{last}");
         assert_eq!(Lily::proof(&arr, &systems, 3), None);
+    }
+
+    #[test]
+    fn engrave_proof_lily_proof_beams_what_was_read_as_one_syllable() {
+        use SlurFlag::{Continue, None as N, Start};
+        // The upbeat of the setting does not cut the beam.
+        let arr = Fixture::melody(&[
+            (Step::C, (1, 8), N),
+            (Step::D, (1, 8), N),
+            (Step::E, (1, 8), Start),
+            (Step::F, (1, 8), Continue),
+            (Step::G, (1, 4), N),
+        ]);
+        let systems = [Fixture::system(1, &[(3, 4)])];
+        let src = Lily::proof(&arr, &systems, 1).unwrap().into_string();
+        assert!(src.contains("{\n    c'8 d'8 e'8[ f'8] g'4\n}"), "{src}");
+        assert!(src.contains("\\set Score.autoBeaming = ##f\n"), "{src}");
     }
 
     #[test]

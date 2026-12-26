@@ -21,7 +21,7 @@ pub(super) struct Marks {
 impl Marks {
     /// The slurs of a phrase as its notes give them, and no beams. A `Continue`
     /// note closes the slur when the next event is not another `Continue`.
-    pub(super) fn slurs(phrase: &Phrase) -> Vec<Marks> {
+    fn slurs(phrase: &Phrase) -> Vec<Marks> {
         let goes_on = |event: Option<&Event>| {
             matches!(
                 event,
@@ -52,13 +52,24 @@ impl Marks {
 /// which notes share a beam.
 pub(super) struct Beams {
     /// The start of each syllable in the highest voice, which carries the words.
-    syllables: Vec<Dur>,
+    /// `None`: only a voice's own slurs and ties hold a syllable.
+    syllables: Option<Vec<Dur>>,
     pickup: Dur,
     /// The longest stretch one beam may cover, `None` for no limit.
     stretch: Option<Dur>,
 }
 
 impl Beams {
+    /// The beams a page was read with, for the proof sheet: they show what the
+    /// recognizer saw, so neither the tune nor the bar decides.
+    pub(super) fn as_read() -> Beams {
+        Beams {
+            syllables: None,
+            pickup: Dur::zero(),
+            stretch: None,
+        }
+    }
+
     pub(super) fn new(arr: &Arrangement) -> Beams {
         let carrier = super::score::VOICES.iter().find_map(|(v, _)| arr.part(*v));
         let mut syllables = Vec::new();
@@ -71,7 +82,7 @@ impl Beams {
             }
         }
         Beams {
-            syllables,
+            syllables: Some(syllables),
             pickup: arr.pickup.unwrap_or_else(Dur::zero),
             stretch: Self::stretch(arr.time),
         }
@@ -127,7 +138,11 @@ impl Beams {
             Event::Rest { .. } => false,
             Event::Note { slur, .. } => {
                 Self::is_held(phrase, i)
-                    || (slur == SlurFlag::None && self.syllables.binary_search(&at).is_err())
+                    || (slur == SlurFlag::None
+                        && self
+                            .syllables
+                            .as_ref()
+                            .is_some_and(|starts| starts.binary_search(&at).is_err()))
             }
         }
     }

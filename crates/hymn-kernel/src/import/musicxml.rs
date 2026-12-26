@@ -7,7 +7,7 @@
 //! 2. [`StaffBar`] turns the voices of one staff in one measure into its lines.
 //!    Voice numbers are not reliable: OMR opens a new voice whenever stems part,
 //!    and leaves a hole where two voices share a stem or a note.
-//! 3. [`Line`] joins the measures of one line and settles its ties and slurs.
+//! 3. [`Line`] joins the measures of one line and settles its ties, slurs and beams.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ops::Range;
@@ -166,6 +166,31 @@ struct SlurEnds {
     stops: usize,
 }
 
+/// The place of a stem in the longest beam it hangs on.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Beam {
+    /// The first stem.
+    Begin,
+    /// A later stem.
+    Joined,
+}
+
+impl Beam {
+    /// `None` for a note without a beam. Shorter beams of the same group and
+    /// hooks have higher numbers.
+    fn of(note: Node<'_, '_>) -> Option<Beam> {
+        let beam = note
+            .children()
+            .filter(|n| n.has_tag_name("beam"))
+            .find(|n| n.attribute("number").is_none_or(|number| number == "1"))?;
+        match beam.text()?.trim() {
+            "begin" => Some(Beam::Begin),
+            "continue" | "end" => Some(Beam::Joined),
+            _ => None,
+        }
+    }
+}
+
 impl Head {
     /// Sounding height in semitones, then the letter, so B# is below C.
     fn height(&self) -> (i32, i8) {
@@ -187,6 +212,7 @@ struct Entry {
     whole_measure: bool,
     stem_up: Option<bool>,
     fermata: bool,
+    beam: Option<Beam>,
 }
 
 impl Entry {
@@ -239,6 +265,7 @@ impl Track {
                 for other in &stem[1..] {
                     entry.heads.extend(&other.heads);
                     entry.fermata |= other.fermata;
+                    entry.beam = entry.beam.or(other.beam);
                 }
                 Some(entry)
             })
@@ -427,6 +454,7 @@ impl LineBar {
             ticks: entry.end - entry.start,
             head,
             fermata: entry.fermata,
+            beam: entry.beam,
             slurs: entry.slurs(head),
         });
     }
@@ -454,19 +482,21 @@ impl LineBar {
                 ticks: to - from,
                 head: None,
                 fermata: false,
+                beam: None,
                 slurs: SlurEnds::default(),
             });
         }
     }
 }
 
-/// One event of one line, before ties and slurs are settled.
+/// One event of one line, before ties, slurs and beams are settled.
 struct Item {
     start: u64,
     ticks: u64,
     /// `None` for a rest.
     head: Option<Head>,
     fermata: bool,
+    beam: Option<Beam>,
     slurs: SlurEnds,
 }
 
@@ -477,7 +507,7 @@ struct Line {
 }
 
 impl Line {
-    /// Slur roles, with every slur that has lost an end removed. Slurs inside a
+    /// Which notes share a syllable, from slurs and beams, with every slur that has lost an end removed. Slurs inside a
     /// longer slur change nothing: the longest one is the syllable.
     fn slurs(&self, number: usize, notes: &mut Vec<ImportNote>) -> Vec<SlurFlag> {
         let mut flags = vec![SlurFlag::None; self.items.len()];
@@ -502,7 +532,23 @@ impl Line {
             measure: Some(self.items[i].0 + 1),
             issue: ImportIssue::SlurDropped { line: number },
         }));
+        self.join_beams(&mut flags);
         flags
+    }
+
+    /// Vocal music has one beam for each syllable, so the notes of a beam are
+    /// one syllable, as if they had a slur. A slur that meets the beam goes on.
+    fn join_beams(&self, flags: &mut [SlurFlag]) {
+        let mut is_open = false;
+        for (i, (_, item)) in self.items.iter().enumerate() {
+            if item.beam == Some(Beam::Joined) && is_open {
+                if flags[i - 1] == SlurFlag::None {
+                    flags[i - 1] = SlurFlag::Start;
+                }
+                flags[i] = SlurFlag::Continue;
+            }
+            is_open = item.beam.is_some() && (is_open || item.beam == Some(Beam::Begin));
+        }
     }
 
     /// The finished melody. `number` is the line's place from the top.
@@ -1041,6 +1087,7 @@ impl Reader {
                     whole_measure: true,
                     stem_up: None,
                     fermata: false,
+                    beam: None,
                 };
                 let track = Track {
                     entries: vec![rest],
@@ -1297,6 +1344,7 @@ impl Reader {
                 _ => None,
             }),
             fermata: marks("fermata").next().is_some(),
+            beam: Beam::of(node),
         };
 
         let staff = (seat.part, MusicXml::number(node, "staff").unwrap_or(1));
@@ -1322,6 +1370,7 @@ impl Reader {
             {
                 last.heads.extend(entry.heads);
                 last.fermata |= entry.fermata;
+                last.beam = last.beam.or(entry.beam);
             }
             _ => entries.push(entry),
         }
@@ -2413,6 +2462,71 @@ mod tests {
                 (Some(1), ImportIssue::SlurDropped { line: 1 }),
             ]
         );
+    }
+
+    #[test]
+    fn a_beam_holds_one_syllable() {
+        let beam = |t: &str| format!("<beam number=\"1\">{t}</beam>");
+        let cases = [
+            // Two beams, and two notes with a flag each.
+            (
+                vec!["begin", "end", "begin", "continue", "end", "", ""],
+                "(A4:1/8 -A4:1/8 (A4:1/8 -A4:1/8 -A4:1/8 A4:1/8 A4:1/8",
+            ),
+            // The start of one beam and the end of another were not read.
+            (
+                vec!["end", "", "begin", "", "end", "begin", "begin"],
+                "A4:1/8 A4:1/8 A4:1/8 A4:1/8 A4:1/8 A4:1/8 A4:1/8",
+            ),
+        ];
+        for (beams, expected) in cases {
+            let body: String = beams
+                .iter()
+                .map(|t| {
+                    let extra = if t.is_empty() { String::new() } else { beam(t) };
+                    Xml::note("A4", 1, "1/1", &extra)
+                })
+                .collect();
+            let s = Show::read(&[&Xml::first(Xml::FOUR_FOUR, &body)]);
+            assert_eq!(Show::melody(&s.melody), expected);
+        }
+    }
+
+    #[test]
+    fn a_beam_and_a_slur_that_meet_are_one_syllable() {
+        let slur = |t: &str| format!("<notations><slur type=\"{t}\"/></notations>");
+        let beam = |t: &str| format!("<beam number=\"1\">{t}</beam>");
+        let body = [
+            Xml::note("A4", 2, "1/1", &slur("start")),
+            Xml::note("G4", 1, "1/1", &(beam("begin") + &slur("stop"))),
+            Xml::note("F4", 1, "1/1", &beam("end")),
+            // The other way round.
+            Xml::note("G4", 1, "1/1", &beam("begin")),
+            Xml::note("A4", 1, "1/1", &(beam("end") + &slur("start"))),
+            Xml::note("F4", 2, "1/1", &slur("stop")),
+        ]
+        .concat();
+        let s = Show::read(&[&Xml::first(Xml::FOUR_FOUR, &body)]);
+        assert_eq!(
+            Show::melody(&s.melody),
+            "(A4:1/4 -G4:1/8 -F4:1/8 (G4:1/8 -A4:1/8 -F4:1/4"
+        );
+        assert_eq!(Show::issues(&s), []);
+    }
+
+    #[test]
+    fn a_beam_counts_for_every_head_on_its_stems() {
+        let beam = |t: &str| format!("<beam number=\"1\">{t}</beam>");
+        let body = [
+            Xml::note("A4", 1, "1/1", &beam("begin")),
+            Xml::chord("F4", 1, "1/1"),
+            Xml::note("G4", 1, "1/1", &beam("end")),
+            Xml::chord("E4", 1, "1/1"),
+        ]
+        .concat();
+        let s = Show::read(&[&Xml::first(Xml::FOUR_FOUR, &body)]);
+        assert_eq!(Show::voice(&s, Voice::Soprano), "(A4:1/8 -G4:1/8");
+        assert_eq!(Show::voice(&s, Voice::Alto), "(F4:1/8 -E4:1/8");
     }
 
     #[test]

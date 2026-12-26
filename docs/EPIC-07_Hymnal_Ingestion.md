@@ -569,6 +569,20 @@ the hymnal's own metadata system audits our recognition of it.
 > - **Still open:** the end of a line that starts with a capital (No. 40, "One.")
 >   stays a line of its own.
 
+- [x] **5g.** Take from the beams which notes share a syllable.
+
+> **5g corrigendum (2026-12-26).** homr reads beams, and the importer did not use
+> them. The book has one beam for each syllable, so a beam now counts as a slur.
+>
+> - **Result**, tunes of the 14 hymns in the corpus: of 73 notes that go on with a
+>   syllable, 66 are marked, 22 before. Wrongly marked: 5, all of them before too.
+>   The corpus slurs of No. LVII were set by hand from the same page.
+> - **Lines:** a note without a syllable now costs 8, not 4 (`phrases.rs`). Line
+>   ends found in the music: 64 of 82, 62 before; too many: 19, 21 before.
+> - **Still open:** the other 7 are slurs over longer notes that homr did not read.
+>   Beams of the alto, tenor and bass were not measured: the corpus does not mark
+>   all of their syllables.
+
 ## Test Plan
 
 - Pure mapper: fixture-driven, always-on, in the kernel's suite.

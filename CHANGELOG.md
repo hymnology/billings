@@ -5,6 +5,13 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — beams show the syllables (EPIC-07 Phase 5g)
+
+- The MusicXML importer reads beams. The notes of one beam are one syllable, as if
+  they had a slur, so drafts mark them (`slur: start` / `continue`).
+- The proof sheet prints the beams that were read. LilyPond adds none.
+- The lines of a tune are cut with less room for lost slurs, because fewer are lost.
+
 ### Changed — one line for a composer who is also the arranger
 
 - The page leaves out the "arr." line when it would name the composer again. The

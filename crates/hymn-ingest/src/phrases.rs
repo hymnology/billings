@@ -3,7 +3,7 @@
 //! homr reads a hymn as one long phrase. The words say how many lines there are
 //! and how many syllables each has; a long note or a rest, and the same place in
 //! the bar, show where a phrase can end. No single hint is enough: homr loses
-//! slurs, so there are more notes than syllables, and OCR loses words.
+//! some slurs, so there can be more notes than syllables, and OCR loses words.
 
 use hymn_kernel::tune::duration::Dur;
 use hymn_kernel::tune::melody::{Event, Melody, Phrase, SlurFlag};
@@ -24,9 +24,9 @@ impl PhraseCutter {
     /// Ticks in a whole note. Every length that hymns use is a whole number.
     const WHOLE: u64 = 5760;
     /// A syllable for which there is no note, and a note without a syllable. The
-    /// second one is likely: a slur was not read.
+    /// second one is a little more likely: a slur was not read.
     const NOTE_MISSING: u32 = 10;
-    const NOTE_LEFT: u32 = 4;
+    const NOTE_LEFT: u32 = 8;
     /// The most that a wrong number of notes costs.
     const MOST_FOR_NOTES: u32 = 80;
     /// The last note is no longer than usual, or only a little.
