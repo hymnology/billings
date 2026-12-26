@@ -210,6 +210,8 @@ the hymnal's own metadata system audits our recognition of it.
       irregular. A split count of `0` lets two syllables share a note. All
       ten have now been read against the scan note by note. I, III, IV, VII
       and X had errors in the lower voices only; the tunes were right.
+      **Review (2026-12-26):** Christoph passed X. I–IX are
+      still to do.
 
 ### Phase 2 — Pure mapper
 
