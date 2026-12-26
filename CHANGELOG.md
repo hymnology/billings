@@ -5,6 +5,11 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Changed — one line for a composer who is also the arranger
+
+- The page leaves out the "arr." line when it would name the composer again. The
+  corpus files keep both credits.
+
 ### Changed — beams and slurs follow the syllables
 
 - A beam joins only notes of one syllable. Short notes with a syllable each print
