@@ -202,6 +202,22 @@ mod tests {
     }
 
     #[test]
+    fn codec_yaml_arrangement_double_bars_round_trip() {
+        let original = Arrangement {
+            double_bars: vec![2, 3],
+            ..Arrangement::azmon_satb()
+        };
+        let yaml = Yaml::arrangement_to_string(&original).unwrap();
+        assert!(
+            yaml.contains("time: 4/4\ndouble-bars:\n- 2\n- 3\n"),
+            "{yaml}"
+        );
+        assert_eq!(Yaml::arrangement_from_str(&yaml).unwrap(), original);
+        let without = Yaml::arrangement_to_string(&Arrangement::azmon_satb()).unwrap();
+        assert!(!without.contains("double-bars"), "{without}");
+    }
+
+    #[test]
     fn codec_yaml_arrangement_without_pickup_does_not_emit_the_key() {
         let yaml = Yaml::arrangement_to_string(&Arrangement::azmon_satb()).unwrap();
         assert!(!yaml.contains("pickup"), "got: {yaml}");

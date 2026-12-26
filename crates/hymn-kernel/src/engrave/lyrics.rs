@@ -8,8 +8,8 @@
 //! an extender `__`. Syllables that share one note (an empty span) join the
 //! syllable before them in a single token. One `\lyricmode` variable per
 //! selected stanza.
-//! When the verses do not all fit under the notes of one page, only the first is
-//! a `\lyricmode` variable; the others print as text after the music.
+//! The verses under the notes are `\lyricmode` variables; the others, when there
+//! are more, print as text after the music.
 //! A refrain the tune carries is sung once, after the first selected stanza,
 //! as most hymnals print it.
 
@@ -66,13 +66,9 @@ impl Lily {
 
     /// Settle where each selected stanza prints.
     pub(super) fn verses(hymn: &Hymn, opts: &EngraveOptions) -> Verses {
-        let placement = Self::placement(hymn, opts);
+        let (placement, count) = Self::placement(hymn, opts);
         let mut under_notes = Self::selected(hymn, opts);
-        let after = if placement == LyricPlacement::VersesAfter && !under_notes.is_empty() {
-            under_notes.split_off(1)
-        } else {
-            Vec::new()
-        };
+        let after = under_notes.split_off(count.min(under_notes.len()));
         Verses {
             placement,
             under_notes,
@@ -91,7 +87,8 @@ impl Lily {
         let refrain = hymn.alignment().refrain.is_some();
         let mut out = String::from("\n\\markup \\fill-line {\n  \"\"\n");
         for column in verses.after.chunks(verses.after.len().div_ceil(2)) {
-            out.push_str("  \\column {\n    \\vspace #1\n");
+            // The padding keeps long lines of the two columns apart.
+            out.push_str("  \\pad-x #2 \\column {\n    \\vspace #1\n");
             for &stanza in column {
                 let Some(lines) = hymn.text().stanzas.get(stanza).map(|s| &s.lines) else {
                     continue;

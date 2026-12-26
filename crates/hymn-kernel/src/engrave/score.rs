@@ -31,17 +31,19 @@ impl Lily {
 
     /// Render a voice, one phrase per source line. The printed line ends
     /// before each phrase in `line_starts` (see [`Lily::global_definition`]).
-    /// A thin double bar and a label open the phrase `chorus`.
+    /// A thin double bar and a label open the phrase `chorus`. The same bar
+    /// stands after as many phrases as each of `double_bars` says.
     fn render_melody(
         m: &Melody,
         beams: &Beams,
         line_starts: &[usize],
         chorus: Option<usize>,
+        double_bars: &[usize],
     ) -> String {
         let mut out = String::new();
         for (i, (phrase, marks)) in m.phrases.iter().zip(beams.marks(m)).enumerate() {
             if i > 0 {
-                if chorus == Some(i) {
+                if chorus == Some(i) || double_bars.contains(&i) {
                     out.push_str(" \\bar \"||\"");
                 }
                 if line_starts.contains(&i) {
@@ -103,6 +105,7 @@ impl Lily {
         // so one voice carries them.
         let beams = Beams::new(arr);
         let mut chorus = chorus;
+        let mut double_bars = arr.double_bars.as_slice();
         let mut line_starts: Vec<usize> = Self::printed_lines(arr)
             .unwrap_or_default()
             .iter()
@@ -112,10 +115,11 @@ impl Lily {
             if let Some(m) = arr.part(voice) {
                 out.push_str(&format!(
                     "{name}{suffix} = {{\n    {}\n    \\bar \"|.\"\n}}\n\n",
-                    Self::render_melody(m, &beams, &line_starts, chorus)
+                    Self::render_melody(m, &beams, &line_starts, chorus, double_bars)
                 ));
                 line_starts.clear();
                 chorus = None;
+                double_bars = &[];
             }
         }
         out
@@ -297,6 +301,21 @@ mod tests {
         assert_eq!(s.matches("\\break").count(), 1, "{s}");
         let soprano: Vec<&str> = s.split("\n}").next().unwrap().lines().collect();
         assert!(soprano[2].ends_with(" \\break"), "{s}");
+    }
+
+    #[test]
+    fn engrave_score_lily_voice_definitions_print_a_double_bar_after_a_phrase_once() {
+        let arr = Arrangement {
+            double_bars: vec![2],
+            ..Arrangement::azmon_satb()
+        };
+        // The chorus may start at the same place: still one double bar.
+        for chorus in [None, Some(2)] {
+            let s = Lily::voice_definitions(&arr, chorus, "");
+            assert_eq!(s.matches("\\bar \"||\"").count(), 1, "{s}");
+            let soprano: Vec<&str> = s.lines().collect();
+            assert!(soprano[2].ends_with(" \\bar \"||\" \\break"), "{s}");
+        }
     }
 
     #[test]

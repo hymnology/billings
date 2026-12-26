@@ -71,7 +71,7 @@ impl Corpus {
 }
 
 #[test]
-fn every_verse_is_under_the_notes_exactly_when_that_fits_one_page() {
+fn hymns_take_one_page_whenever_the_five_verse_limit_allows_it() {
     let ly = match Lilypond::discover() {
         Ok(ly) => ly,
         Err(e) => {
@@ -90,9 +90,21 @@ fn every_verse_is_under_the_notes_exactly_when_that_fits_one_page() {
             threads.spawn(move || {
                 for hymn in chunk {
                     let chosen = Lily::engrave(hymn, &EngraveOptions::default()).unwrap();
-                    let under_notes = !chosen.as_str().contains("\\markup");
-                    let fits = Corpus::is_one_page(ly, hymn, LyricPlacement::Interlinear, out_dir);
-                    assert_eq!(under_notes, fits, "{}", hymn.id());
+                    let under_notes = chosen.as_str().matches("\\lyricsto").count();
+                    let verses = hymn.text().stanzas.len();
+                    let fits = |lyrics| Corpus::is_one_page(ly, hymn, lyrics, out_dir);
+                    let id = hymn.id();
+                    assert!((1..=5).contains(&under_notes), "{id}: {under_notes}");
+                    if verses <= 5 {
+                        let all_fit = fits(LyricPlacement::Interlinear);
+                        assert_eq!(under_notes == verses, all_fit, "{id}");
+                    }
+                    // A second page only when one verse under the notes needs
+                    // it too.
+                    assert!(
+                        fits(LyricPlacement::OnePage) || !fits(LyricPlacement::VersesAfter),
+                        "{id}"
+                    );
                 }
             });
         }

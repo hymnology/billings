@@ -103,9 +103,9 @@ pub enum StanzaSelection {
 /// Where the verses print.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum LyricPlacement {
-    /// Every verse under the notes when that fits one page, as
-    /// [`LyricPlacement::Interlinear`]; otherwise as
-    /// [`LyricPlacement::VersesAfter`].
+    /// Up to five verses under the notes and the others as numbered text after
+    /// the music. Only the first is under the notes when that is what it takes
+    /// to put the hymn, or at least its music, on one page.
     #[default]
     OnePage,
     /// Between the upper and lower staff (the classic hymn plate).
@@ -352,6 +352,7 @@ mod tests {
                 time: TimeSig { beats: 4, unit: 4 },
                 pickup: None,
                 voices: Voicing::new().with(Voice::Soprano, melody),
+                double_bars: vec![],
                 arranger: vec![],
                 rights: crate::common::Rights::PublicDomain {
                     basis: crate::common::PdBasis::PublishedBefore(1900),
@@ -646,7 +647,7 @@ mod tests {
 
     #[test]
     fn engrave_lily_engrave_prints_later_verses_after_the_music_when_they_overflow() {
-        // Forty verses do not fit under two lines of notes on one page.
+        // Forty verses do not fit on one page, but the music does.
         let mut text = HymnText::amazing_grace();
         text.stanzas = vec![text.stanzas[0].clone(); 2];
         text.stanzas[1].lines[0].syllables[0].text = "Se\"cond".to_owned();
@@ -676,13 +677,19 @@ mod tests {
         let long = pair(text);
 
         let src = engrave(&long, LyricPlacement::OnePage);
-        assert_eq!(src.matches("\\lyricsto").count(), 1, "{src}");
+        assert_eq!(src.matches("\\lyricsto").count(), 5, "{src}");
         assert!(src.contains("verseA = \\lyricmode { \\set stanza = \"1.\" A --"));
+        let src = engrave(&long, LyricPlacement::VersesAfter);
+        assert_eq!(src.matches("\\lyricsto").count(), 1, "{src}");
         let (_, after) = src
             .split_once("\n}\n\n\\markup")
             .expect("text after the score");
         assert_eq!(after.matches("\\line { \\bold ").count(), 39, "{after}");
-        assert_eq!(after.matches("\n  \\column {").count(), 2, "{after}");
+        assert_eq!(
+            after.matches("\n  \\pad-x #2 \\column {").count(),
+            2,
+            "{after}"
+        );
         assert!(after.contains(
             "\\line { \\bold \"2.\" \\column {\n      \"Se\\\"condmazing grace how sweet the sound\"\n"
         ), "{after}");
@@ -698,6 +705,38 @@ mod tests {
         assert!(!engrave(&short, LyricPlacement::OnePage).contains("\\markup"));
         assert!(engrave(&short, LyricPlacement::VersesAfter).contains("\\bold \"2.\""));
         assert!(!engrave(&long, LyricPlacement::Interlinear).contains("\\markup"));
+    }
+
+    #[test]
+    fn engrave_lily_engrave_prints_at_most_five_verses_under_the_notes() {
+        let engrave = |verses: usize, lyrics| {
+            let mut text = HymnText::amazing_grace();
+            text.stanzas = vec![text.stanzas[0].clone(); verses];
+            let hymn = Hymn::pair(
+                crate::hymn::HymnId::new("verses").unwrap(),
+                text,
+                Tune::azmon(),
+                Arrangement::azmon_satb(),
+                PairingPolicy::Strict,
+            );
+            let opts = EngraveOptions {
+                lyrics,
+                ..Default::default()
+            };
+            let src = Lily::engrave(&hymn.unwrap(), &opts).unwrap().into_string();
+            (
+                src.matches("\\lyricsto").count(),
+                src.matches("\\line { \\bold ").count(),
+                src.matches("\\set stanza").count(),
+            )
+        };
+        // Under the notes, after the music, numbers under the notes.
+        assert_eq!(engrave(5, LyricPlacement::OnePage), (5, 0, 0));
+        assert_eq!(engrave(6, LyricPlacement::OnePage), (5, 1, 5));
+        assert_eq!(engrave(15, LyricPlacement::OnePage), (5, 10, 5));
+        // The caller's own choice has no such limit.
+        assert_eq!(engrave(6, LyricPlacement::Interlinear), (6, 0, 0));
+        assert_eq!(engrave(6, LyricPlacement::VersesAfter), (1, 5, 1));
     }
 
     #[test]

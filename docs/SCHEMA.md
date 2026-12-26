@@ -155,6 +155,10 @@ anacrusis), as a duration token. Leave it out when the setting starts on beat
 one. It must be shorter than one bar. In *God rest you merry*, "God" is the
 pickup and "rest" is beat one, so its file has `pickup: '4'`.
 
+`double-bars` lists where the book prints a thin double bar inside the music:
+`2` is after the second phrase. Leave it out when there is none. The double bar
+before a chorus and the final bar print by themselves.
+
 Phrases also set the printed lines: a line ends only where a phrase ends, as
 near to four bars as the phrases allow, so the next line opens with its own
 upbeat.
@@ -165,6 +169,7 @@ tune: azmon                    # the tune this sets, by id
 key: A major
 time: 3/2
 pickup: '2'                    # optional; music before the first bar line
+double-bars: [2]               # optional; a thin double bar after phrase 2
 voices:
   soprano:
   - - { pitch: E4, dur: '2' }

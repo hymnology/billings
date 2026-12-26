@@ -5,6 +5,20 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Changed — at most five verses under the notes
+
+- A page prints up to five verses under the notes, with numbers when there are
+  more, and the others as text after the music. Only verse 1 is under the notes
+  when the music does not fit one page otherwise, as before.
+- *God rest you merry* has seven verses and now takes two pages.
+
+### Added — double bars inside the music
+
+- An arrangement can say where the book prints a thin double bar: `double-bars`
+  lists after which phrases. No. 66 has one.
+- **Breaking:** `Arrangement` has the new field `double_bars`, and
+  `ArrangementViolation` the new case `DoubleBarOutOfRange`.
+
 ### Added — beams show the syllables (EPIC-07 Phase 5g)
 
 - The MusicXML importer reads beams. The notes of one beam are one syllable, as if

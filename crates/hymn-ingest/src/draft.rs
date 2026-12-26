@@ -196,6 +196,7 @@ impl Draft {
                 time,
                 pickup: setting.pickup,
                 voices,
+                double_bars: Vec::new(),
                 arranger: Vec::new(),
                 rights,
             },

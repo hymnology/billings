@@ -535,6 +535,9 @@ impl Promotion {
                 time.beats,
                 time.unit
             ),
+            ArrangementViolation::DoubleBarOutOfRange { after, phrases } => format!(
+                "a double bar after phrase {after} is not between two of the {phrases} phrases"
+            ),
         }
     }
 

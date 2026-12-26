@@ -3,6 +3,8 @@ tune: luthers-carol
 key: C major
 time: 4/4
 pickup: '4'
+double-bars:
+- 2
 voices:
   soprano:
   - - pitch: G4

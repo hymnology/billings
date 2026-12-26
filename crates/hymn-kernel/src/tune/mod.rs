@@ -242,6 +242,13 @@ pub enum ArrangementViolation {
         /// The time signature that sets the bar length.
         time: TimeSig,
     },
+    /// A double bar does not stand between two phrases.
+    DoubleBarOutOfRange {
+        /// How many phrases come before it.
+        after: usize,
+        /// How many phrases the setting has.
+        phrases: usize,
+    },
 }
 
 /// The **Arrangement** aggregate: one concrete setting of a tune — a
@@ -262,6 +269,9 @@ pub struct Arrangement {
     pub pickup: Option<Dur>,
     /// The voices.
     pub voices: Voicing,
+    /// Where a thin double bar stands inside the music: each number is how many
+    /// phrases come before it.
+    pub double_bars: Vec<usize>,
     /// Who arranged it.
     pub arranger: Vec<Credit>,
     /// Rights state.
@@ -297,6 +307,7 @@ impl Arrangement {
             time: self.time,
             pickup: self.pickup,
             voices,
+            double_bars: self.double_bars.clone(),
             arranger: self.arranger.clone(),
             rights: self.rights.clone(),
         })
@@ -305,7 +316,7 @@ impl Arrangement {
     /// Check well-formedness: the voicing is non-empty and every voice agrees
     /// with the top (reference) voice on phrase count and total duration. A
     /// pickup, when there is one, is longer than nothing and shorter than a bar.
-    /// Returns every violation found; an empty vec means well-formed.
+    /// A double bar stands between two phrases. Returns every violation found; an empty vec means well-formed.
     pub fn check(&self) -> Vec<ArrangementViolation> {
         let mut violations = Vec::new();
         if let Some(pickup) = self.pickup
@@ -322,6 +333,13 @@ impl Arrangement {
             return violations;
         };
         let ref_phrases = reference.phrases.len();
+        let is_outside = |after: &&usize| **after == 0 || **after >= ref_phrases;
+        for &after in self.double_bars.iter().filter(is_outside) {
+            violations.push(ArrangementViolation::DoubleBarOutOfRange {
+                after,
+                phrases: ref_phrases,
+            });
+        }
         let ref_dur = reference.duration();
         if ref_dur.is_none() {
             violations.push(ArrangementViolation::DurationOverflow { voice: ref_voice });
@@ -555,6 +573,37 @@ mod tests {
                 }]
             );
         }
+    }
+
+    #[test]
+    fn tune_arrangement_check_wants_double_bars_between_phrases() {
+        let check = |double_bars: Vec<usize>| {
+            Arrangement {
+                double_bars,
+                ..Arrangement::azmon_satb()
+            }
+            .check()
+        };
+        assert_eq!(check(vec![1, 3]), []);
+        for after in [0, 4] {
+            assert_eq!(
+                check(vec![2, after]),
+                [ArrangementViolation::DoubleBarOutOfRange { after, phrases: 4 }]
+            );
+        }
+    }
+
+    #[test]
+    fn tune_arrangement_transpose_keeps_the_double_bars() {
+        let arr = Arrangement {
+            double_bars: vec![2],
+            ..Arrangement::azmon_satb()
+        };
+        let up = Interval {
+            generic: 1,
+            chroma: 2,
+        };
+        assert_eq!(arr.transpose(up).unwrap().double_bars, [2]);
     }
 
     #[test]
