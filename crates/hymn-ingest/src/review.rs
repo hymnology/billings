@@ -3,17 +3,25 @@
 //!
 //! Looking at two scores is the fastest check a musician can do. The music on the
 //! right is drawn by LilyPond from the draft itself, line for line as in the
-//! book. The pages are plain files; nothing runs in them.
+//! book. Hearing it is faster still, so each page can play its music ([`Player`]).
+//!
+//! Hymns that are in the corpus already have such pages too, with the music as it
+//! prints.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use hymn_kernel::engrave::Lily;
+use hymn_kernel::engrave::{EngraveOptions, Lily, LilySource};
+use hymn_kernel::hymn::Hymn;
 use hymn_kernel::text::Line;
 use hymn_render::{Formats, Lilypond, RenderError, RenderRequest};
 
 use crate::draft::Draft;
 use crate::error::IngestError;
+use crate::inventory::Pdfinfo;
+use crate::player::Player;
+use crate::segment::Segment;
+use crate::toolbox::Toolbox;
 
 /// Makes the review pages of one hymnal.
 #[derive(Debug)]
@@ -62,19 +70,27 @@ impl Review<'_> {
     }
 
     /// Draw `source` as `file.svg`, unless the drawing there has the same source.
-    fn draw(
-        &self,
-        dir: &Path,
-        file: &str,
-        source: &hymn_kernel::engrave::LilySource,
-    ) -> Result<bool, IngestError> {
+    fn draw(&self, dir: &Path, file: &str, source: &LilySource) -> Result<bool, IngestError> {
         let ly = dir.join(format!("{file}.ly"));
         let svg = dir.join(format!("{file}.svg"));
         if svg.exists() && std::fs::read_to_string(&ly).is_ok_and(|old| old == source.as_str()) {
             return Ok(true);
         }
+        self.render(dir, file, source, Formats::SVG)?;
+        // Last, so that a stopped run draws again.
+        std::fs::write(&ly, source.as_str()).map_err(|e| Self::io(&ly, e))?;
+        Ok(false)
+    }
+
+    fn render(
+        &self,
+        dir: &Path,
+        file: &str,
+        source: &LilySource,
+        formats: Formats,
+    ) -> Result<(), IngestError> {
         let request = RenderRequest {
-            formats: Formats::SVG,
+            formats,
             out_dir: dir.to_owned(),
             basename: file.to_owned(),
             cache: None,
@@ -82,16 +98,86 @@ impl Review<'_> {
         };
         self.lilypond
             .render(source, &request)
+            .map(|_| ())
             .map_err(|e| IngestError::ToolFailed {
                 tool: "LilyPond",
                 detail: match e {
                     RenderError::Compile { raw_stderr, .. } => crate::tool::Tool::tail(&raw_stderr),
                     other => other.to_string(),
                 },
-            })?;
-        // Last, so that a stopped run draws again.
-        std::fs::write(&ly, source.as_str()).map_err(|e| Self::io(&ly, e))?;
-        Ok(false)
+            })
+    }
+
+    /// Draw a hymn of the corpus as it prints and write its page, `008.html`.
+    /// Returns whether its drawings were there from an earlier run.
+    ///
+    /// # Errors
+    ///
+    /// A file cannot be written, or an outside program fails.
+    pub fn write_finished(
+        &self,
+        segment: &Segment,
+        hymn: &Hymn,
+        tools: &Toolbox,
+    ) -> Result<bool, IngestError> {
+        let name = format!("{:03}", segment.number);
+        let dir = self.folder.join(&name);
+        std::fs::create_dir_all(&dir).map_err(|e| Self::io(&dir, e))?;
+        let source = Lily::engrave(hymn, &EngraveOptions::default())
+            .map_err(|e| IngestError::BadMusic(e.to_string()))?;
+        let ly = dir.join("print.ly");
+        let pdf = dir.join("print.pdf");
+        let is_reused =
+            pdf.exists() && std::fs::read_to_string(&ly).is_ok_and(|old| old == source.as_str());
+        if !is_reused {
+            // The PDF, because LilyPond's SVG has a file for each page.
+            self.render(&dir, "print", &source, Formats::PDF)?;
+        }
+        let mut pictures = Vec::new();
+        for page in 1..=Pdfinfo::page_count(&pdf)? {
+            let file = format!("print-{page}.png");
+            if !is_reused {
+                tools.draw_page(&pdf, page, &dir.join(&file))?;
+            }
+            pictures.push(format!("{name}/{file}"));
+        }
+        if !is_reused {
+            // Last, so that a stopped run draws again.
+            std::fs::write(&ly, source.as_str()).map_err(|e| Self::io(&ly, e))?;
+        }
+        let path = self.folder.join(format!("{name}.html"));
+        let html = self.finished_page(segment, hymn, &pictures);
+        std::fs::write(&path, html).map_err(|e| Self::io(&path, e))?;
+        Ok(is_reused)
+    }
+
+    /// The scan's pages on the left, the printed pages on the right.
+    fn finished_page(&self, segment: &Segment, hymn: &Hymn, pictures: &[String]) -> String {
+        let text = hymn.text();
+        let name = text.title.as_ref().unwrap_or(&text.incipit);
+        let title = Self::escaped(&format!("No. {} {name}", segment.number));
+        let mut body = format!(
+            "<p><a href=\"index.html\">All hymns</a></p>\n<h1>{title}</h1>\n{}<section>\n<div>",
+            Player::html(hymn.arrangement())
+        );
+        for page in segment.first..=segment.last {
+            let _ = write!(
+                body,
+                "<figure><figcaption>Scan, page {page}</figcaption>\
+                 <img src=\"{}/p{page:04}.png\" alt=\"Page {page} of the scan\"></figure>",
+                Self::escaped(&self.scans)
+            );
+        }
+        body.push_str("</div>\n<div>");
+        for (page, picture) in (1..).zip(pictures) {
+            let _ = write!(
+                body,
+                "<figure><figcaption>In the corpus, page {page}</figcaption>\
+                 <img src=\"{picture}\" alt=\"Page {page} as it prints\"></figure>"
+            );
+        }
+        body.push_str("</div>\n</section>\n");
+        Self::html(&title, "", &body)
     }
 
     /// The list of all hymns that have a page, `index.html`, by number; alpha
@@ -126,10 +212,15 @@ impl Review<'_> {
         rows.sort();
         let mut lists = [String::new(), String::new()];
         for (is_alpha, file, title, checks) in rows {
+            // A hymn of the corpus has no list of checks.
+            let checks = match checks.as_str() {
+                "" => String::new(),
+                n => format!(" — {n} things to check"),
+            };
             // The title comes from a page, so it is escaped already.
             let _ = writeln!(
                 lists[usize::from(is_alpha)],
-                "<li><a href=\"{file}\">{title}</a> — {checks} things to check</li>"
+                "<li><a href=\"{file}\">{title}</a>{checks}</li>"
             );
         }
         let book = Self::escaped(book);
@@ -158,6 +249,7 @@ impl Review<'_> {
                  The draft is rough; it can wait.</p>"
             );
         }
+        body.push_str(&Player::html(&draft.arrangement));
         // The verses go beside the first page without music, where they stand.
         let verses_at = pages
             .iter()
@@ -256,6 +348,8 @@ impl Review<'_> {
              figure {{ margin: 0; }}\n\
              figcaption {{ color: #666; }}\n\
              img {{ width: 100%; border: 1px solid #ccc; box-sizing: border-box; }}\n\
+             .player {{ position: sticky; top: 0; background: #fff; padding: .5rem 0; }}\n\
+             .player button, .player label {{ font-size: 1.1rem; margin-right: .5rem; }}\n\
              .hymns li {{ margin: .3rem 0; }}\n\
              </style>\n</head>\n<body{body_attributes}>\n{body}</body>\n</html>\n"
         )
@@ -347,6 +441,8 @@ mod tests {
         let place = |what: &str| html.find(what).unwrap_or_else(|| panic!("{what}: {html}"));
         // The scan, then its music; the verses beside the page without music.
         let order = [
+            "class=\"play\"",
+            "\"notes\":[[0,0.75,67],[0.75,0.75,69]]",
             "../pages/p0022.png",
             "008/p0022.svg",
             "1.<br>Good Chris-tian men, re-joice<br>With heart &amp; soul",
@@ -408,6 +504,36 @@ mod tests {
         assert!(html.contains(&row), "{html}");
         assert!(html.find("008.html") < html.find("010.html"));
         assert!(!html.contains("ALPHA"));
+    }
+
+    #[test]
+    fn a_page_of_a_finished_hymn_plays_and_shows_every_printed_page() {
+        let f = Fixture::new("finished");
+        let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus");
+        let hymns = crate::score::Golden::hymns(&corpus, "Christmas Carols New and Old").unwrap();
+        let (number, hymn) = hymns.into_iter().find(|(n, _)| *n == 3).unwrap();
+        let segment = Segment {
+            number,
+            title: "as OCR read it".into(),
+            first: 12,
+            last: 13,
+        };
+        let pictures = ["003/print-1.png", "003/print-2.png"].map(String::from);
+        let html = f.review().finished_page(&segment, &hymn, &pictures);
+        assert!(html.contains("<title>No. 3 A Virgin unspotted"), "{html}");
+        for part in ["../pages/p0012.png", "../pages/p0013.png", "class=\"play\""] {
+            assert!(html.contains(part), "{part}");
+        }
+        for picture in &pictures {
+            assert!(html.contains(picture.as_str()), "{picture}");
+        }
+        // The list names it, and has nothing to check.
+        std::fs::create_dir_all(f.dir.join("review")).unwrap();
+        std::fs::write(f.dir.join("review/003.html"), html).unwrap();
+        f.review().write_index("A Book").unwrap();
+        let index = f.read("index.html");
+        assert!(index.contains("No. 3 A Virgin"), "{index}");
+        assert!(!index.contains("to check"), "{index}");
     }
 
     #[test]

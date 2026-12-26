@@ -25,7 +25,7 @@ Split of concerns (the purity seam inside this EPIC):
 Not in scope: copyright *clearance tooling* (policy lives in EPIC-00 2b;
 this EPIC records provenance and PD basis per item), a review web UI
 (v1 review is filesystem + rendered PDFs side-by-side; EPIC-11 may grow a
-UI later), audio.
+UI later), audio files (5h plays the notes in the page).
 
 ---
 
@@ -582,6 +582,10 @@ the hymnal's own metadata system audits our recognition of it.
 > - **Still open:** the other 7 are slurs over longer notes that homr did not read.
 >   Beams of the alto, tenor and bass were not measured: the corpus does not mark
 >   all of their syllables.
+
+- [x] **5h.** Hear a hymn on its review page, one voice at a time if wanted, for
+      drafts (`run`) and for hymns in `corpus/` (`review`). See
+      [the design](superpowers/specs/2026-12-26-hear-the-hymn-design.md).
 
 ## Test Plan
 

@@ -5,6 +5,13 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — hear a hymn on its review page (EPIC-07 Phase 5h)
+
+- Every review page has a player: Play, Stop, a switch for each voice, and a
+  slow speed. The notes come from the same data as the drawing.
+- `hymn-ingest review <manifest.yaml>` makes such pages for the hymns of a book
+  that are in `corpus/` already.
+
 ### Changed — at most five verses under the notes
 
 - A page prints up to five verses under the notes, with numbers when there are

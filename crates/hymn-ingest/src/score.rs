@@ -8,14 +8,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::ops::Range;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use hymn_kernel::codec::{CodecError, Yaml};
+use hymn_kernel::hymn::{Hymn, PairingRecord};
 use hymn_kernel::text::{HymnText, Line, Syllable};
 use hymn_kernel::tune::duration::{Dur, Mode};
 use hymn_kernel::tune::melody::{Event, Melody, Phrase};
 use hymn_kernel::tune::pitch::Pitch;
-use hymn_kernel::tune::{Arrangement, Voice};
+use hymn_kernel::tune::{Arrangement, Tune, Voice};
 
 use crate::draft::Draft;
 use crate::error::IngestError;
@@ -32,6 +33,17 @@ pub struct Golden {
     pub arrangement: Arrangement,
 }
 
+/// The corpus files of one hymn.
+struct Entry {
+    number: u32,
+    text: HymnText,
+    tune: Tune,
+    arrangement: Arrangement,
+    pairing: PairingRecord,
+    /// The pairing's file.
+    path: PathBuf,
+}
+
 impl Golden {
     /// The hymns in the corpus folder whose tune comes from `book`, by number.
     ///
@@ -39,6 +51,44 @@ impl Golden {
     ///
     /// A corpus file cannot be read.
     pub fn load(corpus: &Path, book: &str) -> Result<Vec<Golden>, IngestError> {
+        let entries = Self::entries(corpus, book)?.into_iter();
+        Ok(entries
+            .map(|entry| Golden {
+                number: entry.number,
+                text: entry.text,
+                arrangement: entry.arrangement,
+            })
+            .collect())
+    }
+
+    /// The same hymns, each with its words laid under its notes.
+    ///
+    /// # Errors
+    ///
+    /// A corpus file cannot be read, or the parts of a hymn do not fit.
+    pub fn hymns(corpus: &Path, book: &str) -> Result<Vec<(u32, Hymn)>, IngestError> {
+        let entries = Self::entries(corpus, book)?.into_iter();
+        entries
+            .map(|entry| {
+                let pairing = entry.pairing;
+                let hymn = Hymn::pair_with_splits(
+                    pairing.id,
+                    entry.text,
+                    entry.tune,
+                    entry.arrangement,
+                    pairing.policy,
+                    pairing.splits,
+                );
+                let hymn = hymn.map_err(|e| IngestError::BadCorpusFile {
+                    path: entry.path,
+                    why: e.to_string(),
+                })?;
+                Ok((entry.number, hymn))
+            })
+            .collect()
+    }
+
+    fn entries(corpus: &Path, book: &str) -> Result<Vec<Entry>, IngestError> {
         let folder = corpus.join("pairings");
         let mut found = Vec::new();
         for entry in std::fs::read_dir(&folder).map_err(|e| Self::io(&folder, e))? {
@@ -47,9 +97,10 @@ impl Golden {
                 continue;
             }
             let pairing = Self::read(&path, Yaml::pairing_from_str)?;
-            let tune = pairing.tune.as_str();
-            let path = corpus.join("tunes").join(format!("{tune}.yaml"));
-            let number = Self::read(&path, Yaml::tune_from_str)?
+            let id = pairing.tune.as_str();
+            let file = corpus.join("tunes").join(format!("{id}.yaml"));
+            let tune = Self::read(&file, Yaml::tune_from_str)?;
+            let number = tune
                 .origin
                 .iter()
                 .filter(|source| source.collection == book)
@@ -59,12 +110,15 @@ impl Golden {
             };
             let file = format!("{}.yaml", pairing.text.as_str());
             let text = Self::read(&corpus.join("texts").join(file), Yaml::text_from_str)?;
-            let file = format!("{tune}/{}.yaml", pairing.arrangement.as_str());
-            let path = corpus.join("arrangements").join(file);
-            found.push(Golden {
+            let file = format!("{id}/{}.yaml", pairing.arrangement.as_str());
+            let file = corpus.join("arrangements").join(file);
+            found.push(Entry {
                 number,
                 text,
-                arrangement: Self::read(&path, Yaml::arrangement_from_str)?,
+                arrangement: Self::read(&file, Yaml::arrangement_from_str)?,
+                tune,
+                pairing,
+                path,
             });
         }
         found.sort_by_key(|g| g.number);

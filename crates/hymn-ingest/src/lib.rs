@@ -15,6 +15,8 @@
 //! pages with the scan beside the music. Run it with
 //! `hymn-ingest run <manifest.yaml>`. When a person has corrected a draft,
 //! `hymn-ingest promote <book>-<number>` moves it into `corpus/` ([`Promotion`]).
+//! `hymn-ingest review <manifest.yaml>` makes the same pages for hymns that are in
+//! `corpus/`. Each page plays its music ([`Player`]).
 //! `hymn-ingest score <manifest.yaml>` compares what was read with the hymns of
 //! the book that are in `corpus/` already ([`Score`]).
 
@@ -28,6 +30,7 @@ pub mod manifest;
 pub mod phrases;
 pub mod picture;
 pub mod pipeline;
+pub mod player;
 pub mod promote;
 pub mod review;
 pub mod roman;
@@ -48,6 +51,7 @@ pub use manifest::{HymnalManifest, IndexPages, ScanInfo};
 pub use phrases::PhraseCutter;
 pub use picture::{Picture, Turn};
 pub use pipeline::{Pipeline, RunReport, Stage, StageReport};
+pub use player::Player;
 pub use promote::Promotion;
 pub use review::Review;
 pub use roman::Roman;

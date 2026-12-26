@@ -8,6 +8,7 @@
 //! hymn-ingest score <manifest.yaml> [--pages <a>-<b>]
 //!                 [--reader homr|audiveris] [--work <folder>]
 //!                 [--corpus <folder>]
+//! hymn-ingest review <manifest.yaml> [--work <folder>] [--corpus <folder>]
 //! hymn-ingest promote <book>-<number> [--reviewed-by <name>]
 //!                 [--hymnals <folder>] [--incoming <folder>]
 //!                 [--corpus <folder>]
@@ -21,6 +22,9 @@
 //! `score` reads the same pages and compares the result with the hymns of this
 //! book in `corpus/`. It writes no drafts, and it scores what the machine read,
 //! not the files in `corpus-incoming/`, which a person may have corrected.
+//!
+//! `review` makes pages to see and hear the hymns of this book that are in
+//! `corpus/` already.
 //!
 //! `promote` moves a corrected hymn into `corpus/`. Without `--reviewed-by` it
 //! only says what is still to do, and writes nothing.
@@ -36,8 +40,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use hymn_ingest::{
-    Golden, HymnalManifest, IngestError, Inventory, MusicReader, Pipeline, Promotion, Score, Stage,
-    Toolbox,
+    Golden, HymnalManifest, IngestError, Inventory, MusicReader, Pipeline, Promotion, RunReport,
+    Score, Stage, Toolbox,
 };
 use hymn_kernel::common::Slug;
 
@@ -62,6 +66,11 @@ enum Cli {
         work: PathBuf,
         corpus: PathBuf,
     },
+    Review {
+        manifest: PathBuf,
+        work: PathBuf,
+        corpus: PathBuf,
+    },
     Promote {
         book: String,
         number: u32,
@@ -80,6 +89,7 @@ impl Cli {
        hymn-ingest score <manifest.yaml> [--pages <first>-<last>]
                        [--reader homr|audiveris] [--work <folder>]
                        [--corpus <folder>]
+       hymn-ingest review <manifest.yaml> [--work <folder>] [--corpus <folder>]
        hymn-ingest promote <book>-<number> [--reviewed-by <name>]
                        [--hymnals <folder>] [--incoming <folder>]
                        [--corpus <folder>]
@@ -149,6 +159,22 @@ stages: inventory ocr segment index omr map emit review";
                     pages,
                     work,
                     incoming,
+                })
+            }
+            [cmd, manifest, options @ ..] if cmd == "review" && !manifest.starts_with("--") => {
+                let mut work = PathBuf::from(Self::WORK);
+                let mut corpus = PathBuf::from(Self::CORPUS);
+                for option in options.chunks(2) {
+                    match option {
+                        [name, value] if name == "--work" => work = PathBuf::from(value),
+                        [name, value] if name == "--corpus" => corpus = PathBuf::from(value),
+                        _ => return Err(Self::USAGE.to_owned()),
+                    }
+                }
+                Ok(Cli::Review {
+                    manifest: PathBuf::from(manifest),
+                    work,
+                    corpus,
                 })
             }
             [cmd, id, options @ ..] if cmd == "promote" => Self::parse_promote(id, options),
@@ -237,6 +263,24 @@ stages: inventory ocr segment index omr map emit review";
                 };
                 Self::score(&pipeline, &manifest, &corpus)
             }
+            Cli::Review {
+                manifest,
+                work,
+                corpus,
+            } => {
+                let pipeline = Pipeline {
+                    tools: Toolbox::discover(),
+                    reader: MusicReader::default(),
+                    work,
+                    incoming: PathBuf::new(), // Not used: the run ends at Segment.
+                    pages: None,
+                    through: Stage::Segment,
+                };
+                let m = HymnalManifest::load(&manifest)?;
+                let dir = manifest.parent().unwrap_or(Path::new("."));
+                let report = pipeline.review_finished(&m, dir, &corpus)?;
+                Ok(Self::print(&m, &report))
+            }
             Cli::Promote {
                 book,
                 number,
@@ -315,6 +359,11 @@ stages: inventory ocr segment index omr map emit review";
         let m = HymnalManifest::load(manifest)?;
         let dir = manifest.parent().unwrap_or(Path::new("."));
         let report = pipeline.run(&m, dir)?;
+        Ok(Self::print(&m, &report))
+    }
+
+    /// Say what a run did. Returns whether all is well.
+    fn print(m: &HymnalManifest, report: &RunReport) -> bool {
         println!("{} — {} ({})", m.slug.as_str(), m.title, m.year);
         for s in &report.stages {
             match &s.skipped {
@@ -341,7 +390,7 @@ stages: inventory ocr segment index omr map emit review";
         if let Some(page) = &report.review {
             println!("  review:  {}", page.display());
         }
-        Ok(report.is_clean())
+        report.is_clean()
     }
 }
 
@@ -435,6 +484,36 @@ mod tests {
                 corpus: "c".into(),
             })
         );
+    }
+
+    #[test]
+    fn parses_the_review_command() {
+        assert_eq!(
+            Cli::parse(&Fixture::args(&["review", "m.yaml"])),
+            Ok(Cli::Review {
+                manifest: "m.yaml".into(),
+                work: "ingest-work".into(),
+                corpus: "corpus".into(),
+            })
+        );
+        assert_eq!(
+            Cli::parse(&Fixture::args(&[
+                "review", "m.yaml", "--corpus", "c", "--work", "w"
+            ])),
+            Ok(Cli::Review {
+                manifest: "m.yaml".into(),
+                work: "w".into(),
+                corpus: "c".into(),
+            })
+        );
+        for bad in [
+            &["review"][..],
+            &["review", "--work", "w"],
+            &["review", "m.yaml", "--work"],
+            &["review", "m.yaml", "--pages", "3"],
+        ] {
+            assert!(Cli::parse(&Fixture::args(bad)).is_err(), "{bad:?}");
+        }
     }
 
     #[test]

@@ -22,6 +22,7 @@ use crate::inventory::{Inventory, ScanFacts};
 use crate::manifest::{HymnalManifest, IndexPages};
 use crate::picture::Picture;
 use crate::review::Review;
+use crate::score::Golden;
 use crate::segment::{PageLook, Segment, SegmentOverride, SegmentPlan};
 use crate::toolbox::{MusicReader, Toolbox};
 use crate::verses::Verses;
@@ -748,18 +749,10 @@ impl Pipeline {
         folder: &Path,
     ) -> Result<(StageReport, Option<PathBuf>), IngestError> {
         let mut report = StageReport::new(Stage::Review);
-        let tool = &self.tools.lilypond;
-        let lilypond = match Lilypond::at(&tool.program) {
+        let lilypond = match self.lilypond() {
             Ok(lilypond) => lilypond,
-            Err(e) => {
-                let missing = IngestError::ToolMissing {
-                    tool: tool.name,
-                    install: tool.install,
-                };
-                report.skipped = Some(match e {
-                    DiscoverError::NotFound { .. } => missing.to_string(),
-                    other => other.to_string(),
-                });
+            Err(why) => {
+                report.skipped = Some(why);
                 return Ok((report, None));
             }
         };
@@ -770,6 +763,59 @@ impl Pipeline {
         };
         Self::make_dir(&review.folder)?;
         let results = Self::side_by_side(drafts, |d| (d.segment.number, review.write(d)));
+        Self::count_pages(&mut report, results);
+        let index = review.write_index(&manifest.title)?;
+        Ok((report, Some(index)))
+    }
+
+    /// Make the review pages of the hymns of this book that are in `corpus`
+    /// already. The run must go through Segment, which finds their pages.
+    ///
+    /// # Errors
+    ///
+    /// The scan is not the one the manifest pins, the corpus is not valid, or
+    /// files cannot be read or written.
+    pub fn review_finished(
+        &self,
+        manifest: &HymnalManifest,
+        manifest_dir: &Path,
+        corpus: &Path,
+    ) -> Result<RunReport, IngestError> {
+        let hymns = Golden::hymns(corpus, &manifest.title)?;
+        let mut run = self.run(manifest, manifest_dir)?;
+        let mut report = StageReport::new(Stage::Review);
+        let lilypond = match self.lilypond() {
+            Ok(lilypond) => lilypond,
+            Err(why) => {
+                report.skipped = Some(why);
+                run.stages.push(report);
+                return Ok(run);
+            }
+        };
+        let review = Review {
+            lilypond: &lilypond,
+            folder: run.folder.join("review-corpus"),
+            scans: "../pages".to_owned(),
+        };
+        Self::make_dir(&review.folder)?;
+        let numbers: BTreeSet<u32> = hymns.iter().map(|(number, _)| *number).collect();
+        run.plan.segments.retain(|s| numbers.contains(&s.number));
+        let segments = &run.plan.segments;
+        let results = Self::side_by_side(hymns, |(number, hymn)| {
+            let segment = segments.iter().find(|s| s.number == number);
+            let result = match segment {
+                Some(segment) => review.write_finished(segment, &hymn, &self.tools),
+                None => Err(IngestError::BadDraft("its pages were not found".to_owned())),
+            };
+            (number, result)
+        });
+        Self::count_pages(&mut report, results);
+        run.review = Some(review.write_index(&manifest.title)?);
+        run.stages.push(report);
+        Ok(run)
+    }
+
+    fn count_pages(report: &mut StageReport, results: Vec<(u32, Result<bool, IngestError>)>) {
         for (number, result) in results {
             match result {
                 Ok(reused) => {
@@ -779,8 +825,19 @@ impl Pipeline {
                 Err(e) => report.flagged.push(format!("hymn {number}: {e}")),
             }
         }
-        let index = review.write_index(&manifest.title)?;
-        Ok((report, Some(index)))
+    }
+
+    /// LilyPond, or why it cannot be used.
+    fn lilypond(&self) -> Result<Lilypond, String> {
+        let tool = &self.tools.lilypond;
+        Lilypond::at(&tool.program).map_err(|e| match e {
+            DiscoverError::NotFound { .. } => IngestError::ToolMissing {
+                tool: tool.name,
+                install: tool.install,
+            }
+            .to_string(),
+            other => other.to_string(),
+        })
     }
 
     /// Make `path` unless it is there. `make` works on a side path that takes
