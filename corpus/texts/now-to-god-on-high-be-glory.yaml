@@ -1,0 +1,53 @@
+id: now-to-god-on-high-be-glory
+incipit: Now to God on high be glory
+title: The Christmas Celebration
+language: en
+meter: 8.7.8.7.8.7
+stanzas:
+- - “Now to God on high be glo-ry,
+  - And to men on earth be peace.”
+  - '''Tis the Eu-char-ist-ic an-them,'
+  - Mu-sic that shall nev-er cease,
+  - To a ran-som'd world pro-claim-ing
+  - Je-su's ad-vent, men's re-lease.
+- - Chris-ten-dom at all her Al-tars
+  - Once a-gain the tale doth tell
+  - Of His Birth, Who came to van-quish
+  - Sin and Sa-tan, Death and Hell,
+  - Vir-gin\--born, and Man-ger\--cra-dled,
+  - Je-sus our Em-ma-nu-el.
+- - See the shep-herds, heav-en\--greet-ed,
+  - Wor-ship, while the An-gels sing;
+  - See the Ma-gi, star\--di-rect-ed,
+  - Their most cost-ly trea-sures bring;
+  - See earth's sim-ple ones and wise ones
+  - Bend-ing o'er their Ba-by\--King.
+- - Hap-py Mo-ther, ev-er Vir-gin,
+  - Ma-ry clasps Him to her breast,
+  - All suc-ceed-ing gen-er-a-tions
+  - Speak-ing of her call her blest,
+  - And Saint Jo-seph joins with won-der
+  - In the hom-age of the rest.
+- - Now, dear Lord, Thy Birth-day keep-ing,
+  - As we bend be-fore the shrine,
+  - Find Thee life and health be-stow-ing
+  - Veiled be-neath the Bread and Wine.
+  - Make us like Thee, child\--like, God\--like,
+  - Keep, O keep us ev-er Thine.
+attribution:
+  authors:
+  - name: Arthur Gurney
+origin:
+- collection: Christmas Carols New and Old
+  year: 1871
+  page: No. LVII, p. 132
+rights:
+  public-domain: pre-1931
+x-reviewed:
+  reviewed-by: Christoph
+  date: 2026-12-26
+  hymnal: christmas-carols-new-and-old
+  number: 57
+  scan-sha256: e954e516a8bba4438c3c57999f36b8272ecef6adf3068ad90da0db8e5821fe79
+  scan-pages: 138-139
+  read-by: tesseract 5.5.6
