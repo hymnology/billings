@@ -1,0 +1,88 @@
+id: luthers-carol
+name: LUTHER'S CAROL
+melody:
+- - pitch: G4
+    dur: '4'
+  - pitch: E5
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: C5
+    dur: '4.'
+  - pitch: E4
+    dur: '8'
+  - pitch: G4
+    dur: '4.'
+  - pitch: F4
+    dur: '8'
+  - pitch: E4
+    dur: '4'
+- - pitch: G4
+    dur: '4'
+  - pitch: C5
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: D5
+    dur: '4'
+  - pitch: G4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: B4
+    dur: '8'
+    slur: start
+  - pitch: A4
+    dur: '8'
+    slur: continue
+  - pitch: G4
+    dur: '4'
+- - pitch: A4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: D5
+    dur: '4'
+  - pitch: G4
+    dur: '4.'
+  - pitch: G4
+    dur: '8'
+  - pitch: C5
+    dur: '4.'
+  - pitch: D5
+    dur: '8'
+  - pitch: E5
+    dur: '4'
+- - pitch: E5
+    dur: '4'
+  - pitch: F5
+    dur: '4'
+  - pitch: D5
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: C5
+    dur: '4'
+  - pitch: C5
+    dur: '4'
+  - pitch: B4
+    dur: '4'
+  - pitch: C5
+    dur: '4'
+composer:
+- name: James Higgs
+  years: 1829-1902
+origin:
+- collection: Christmas Carols New and Old
+  year: 1871
+  page: No. LXVI, p. 170
+rights:
+  public-domain: pre-1931
+x-reviewed:
+  reviewed-by: Christoph
+  date: 2026-12-26
+  hymnal: christmas-carols-new-and-old
+  number: 66
+  scan-sha256: e954e516a8bba4438c3c57999f36b8272ecef6adf3068ad90da0db8e5821fe79
+  scan-pages: 176-177
+  read-by: homr 1.0.0
