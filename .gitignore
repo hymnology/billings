@@ -166,3 +166,4 @@ cython_debug/
 
 # EPIC-07 ingestion pipeline: work folder, can be made again
 /ingest-work/
+corpus-incoming/
