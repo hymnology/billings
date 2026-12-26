@@ -8,21 +8,16 @@
 
 **Shape of the repo:** the pure kernel is feature-complete through composition,
 and `hymn-render` turns hymns and the seed booklet into real PDFs. What remains
-is (a) the **adapter/boundary** EPICs (07 in progress; 08, 10, 11), (b) the
-review of ten drafted carols, and (c) a few deferred phases. There are no source
+is (a) the **adapter/boundary** EPICs (08, 10, 11), (b) the
+review of the other 55 drafts of the first book, and (c) a few deferred phases. There are no source
 `TODO`/`FIXME` markers and no open GitHub issues or PRs. `CHANGELOG.md`
 `[Unreleased]` records shipped work only.
 
-## In progress — EPIC-07 Phase 1a (the golden set)
+## Follow-ups of EPIC-07 (closed 2026-12-26)
 
-- [ ] **Review carols I–X against the 1871 scan.** Drafted 2026-12-20,
-  awaiting Christoph's review. IX (Sleep, Holy Babe) was re-read note by note
-  on 2026-12-22: 7 wrong pitches and one wrong length per voice, now fixed.
-  II, V, VI and VIII were re-read on 2026-12-23: 2 wrong pitches and 2 missing
-  upbeats, now fixed. I, III, IV, VII and X were re-read the same day: wrong
-  notes or lengths in the lower voices of all five, now fixed. Every carol has
-  been checked against the scan; what is left is Christoph's own look.
-  ([EPIC-07:191](docs/EPIC-07_Hymnal_Ingestion.md))
+- [ ] **Review the other 43 plain carols.** Their drafts are in
+  `corpus-incoming/`. Correct a draft, then run `hymn-ingest promote`. The 12
+  with a piano part wait (see ALPHA below).
 - [ ] 🤖 **The Manger Throne: second setting for stanzas 2 and 3.** The book
   (p. 5) prints one, almost equal to the first. One pairing holds one
   arrangement, so all stanzas take the first setting; "Ne-ver" in stanza 2 then
@@ -45,7 +40,7 @@ Legend: ✅ done · ▶ unblocked, ready · ⏳ blocked on a prerequisite · �
 | 04 | [YAML Codec & Corpus Schema](docs/EPIC-04_YAML_Codec.md) | hymn-kernel (feature) | ✅ Done | — | — |
 | 05 | [LilyPond Transformation](docs/EPIC-05_LilyPond_Transformation.md) | hymn-kernel | ✅ Done | — | — |
 | 06 | [Render Adapter (PDF/SVG/MIDI)](docs/EPIC-06_Render_Adapter.md) | hymn-render | ✅ Done | — | — |
-| 07 | [Hymnal Ingestion (scan/OMR)](docs/EPIC-07_Hymnal_Ingestion.md) | hymn-ingest | ▶ In progress (0a, 0b, 2a, 3a, 3b, 3c, 4a, 5a, 5c, 5d, 5e, 5f, 5g done, 5b ALPHA; 1a drafted, in review — see above) | 6 | — (04 done) |
+| 07 | [Hymnal Ingestion (scan/OMR)](docs/EPIC-07_Hymnal_Ingestion.md) | hymn-ingest | ✅ Done (2026-12-26; 5b ALPHA) | — | — |
 | 08 | [Persistence & Search](docs/EPIC-08_Persistence.md) | hymn-store | ▶ Ready | 6 | — (04 done) |
 | 09 | [Hymnal Composition & Indices](docs/EPIC-09_Hymnal_Composition.md) | hymn-kernel | ✅ Done | — | — |
 | 10 | [WIT Boundary & WASM Component](docs/EPIC-10_WIT_Boundary.md) | hymn-component | ▶ Ready | 6 | — (09 done) |
@@ -69,9 +64,8 @@ With 05, 06 and 09 shipped, **EPIC-11's only remaining gate is EPIC-10.**
 
 ### Suggested order
 
-1. **EPIC-07 1a** — already started; finish the golden set first.
-2. **EPIC-10** — unblocks EPIC-11 (the songbook reborn), the project's heritage goal.
-3. **EPIC-08**, then the rest of **EPIC-07** — 08 absorbs EPIC-12 ripple 4a; 07 absorbs 4b.
+1. **EPIC-10** — unblocks EPIC-11 (the songbook reborn), the project's heritage goal.
+2. **EPIC-08** — absorbs EPIC-12 ripple 4a. Ripple 4b goes into `hymn-ingest`.
 
 ## Refactor
 
@@ -89,7 +83,7 @@ None open. (EPIC-13, the no-free-functions refactor, is done and guarded by
   classification methods from the 2026-12-18 survey (catalogue IDs, mode, form,
   kinship, contour grouping, …). ([EPIC-12 Phase 5](docs/EPIC-12_Classification_And_Identity.md))
 - [ ] **EPIC-12 4a / 4b — ripples** into EPIC-08 (texture/incipit columns) and
-  EPIC-07 (`match_tune` in the review queue). Do inside those EPICs.
+  `hymn-ingest` (`match_tune` in the review queue). EPIC-07 closed without 4b.
   ([EPIC-12:268–269](docs/EPIC-12_Classification_And_Identity.md))
 - [ ] **EPIC-01 1c — refrain-metre scanning.** `MeterSignature.refrain` + "with
   refrain" parse/display/scan. Still deferred; pairing already handles refrains
@@ -124,6 +118,8 @@ None open. No open PRs.
 - Every hymn ends with a final bar line (`593c52f`).
 - Pickup (upbeat) in arrangements; four carols use it (`39b2f80`).
 - Per-line note splits; God rest you merry pairs strict (`bf5dfcb`).
+- 2026-12-26: **EPIC-07 closed.** Carols I–X are reviewed; `hymn-ingest score` on 15 hymns: 94% of the notes right.
+- 2026-12-26: EPIC-07 5h — review pages play their music, one voice at a time if wanted.
 - 2026-12-26: EPIC-07 5g — `hymn-ingest run` takes from the beams which notes share a syllable: 66 of 73 right in the tunes, 22 before.
 - 2026-12-24: EPIC-07 5f — `hymn-ingest run` reads verses that stand in two columns: 17 pages in the first book, the verses of 18 carols are better.
 - 2026-12-24: EPIC-07 3c — `hymn-ingest run` reads the index of the book: all 70 rows, 88% of the cells right, the rest corrected in `index.yaml`. Drafts now have first line, title, page and names.

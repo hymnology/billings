@@ -31,6 +31,8 @@ UI later), audio files (5h plays the notes in the page).
 
 ## Status
 
+**Closed 2026-12-26.** See [Closing](#closing).
+
 | Component | Status |
 |---|---|
 | XML-crate decision | **Done** (`roxmltree`, Phase 0a) |
@@ -42,7 +44,7 @@ UI later), audio files (5h plays the notes in the page).
 | Drafts with provenance; review pages (scan beside music) | **Done** (3b) |
 | Triage metric (`hymn-ingest score`) | **Done** (4a) |
 | `promote` command | **Done** (5d) |
-| Golden set: 10 hand-verified hymns | Drafted and checked against the scan; awaits Christoph's review (1a) |
+| Golden set: 10 hand-verified hymns | **Done** (1a): all ten reviewed by Christoph, 2026-12-26 |
 
 ---
 
@@ -191,7 +193,7 @@ the hymnal's own metadata system audits our recognition of it.
 
 ### Phase 1 — The golden set (by hand)
 
-- [ ] **1a.** Hand-author 10 hymns from that hymnal into `corpus/` (schema
+- [x] **1a.** Hand-author 10 hymns from that hymnal into `corpus/` (schema
       from EPIC-04), full provenance. These are the benchmark and the demo
       corpus.
       **Progress (2026-12-20):** Nos. I–X drafted into `corpus/` (texts,
@@ -210,8 +212,8 @@ the hymnal's own metadata system audits our recognition of it.
       irregular. A split count of `0` lets two syllables share a note. All
       ten have now been read against the scan note by note. I, III, IV, VII
       and X had errors in the lower voices only; the tunes were right.
-      **Review (2026-12-26):** Christoph passed X. I–IX are
-      still to do.
+      **Review (2026-12-26):** Christoph passed all ten. Their files
+      have an `x-reviewed` block.
 
 ### Phase 2 — Pure mapper
 
@@ -638,3 +640,22 @@ Exit criteria:
 1. Golden set: 10 reviewed hymns in `corpus/`, validating clean.
 2. Pipeline runs end-to-end on the first hymnal; triage metric published.
 3. Every `corpus/` file names its page, scan hash, PD basis, and reviewer.
+
+### Closing
+
+Checked on 2026-12-26:
+
+1. **Met, with known warnings.** 15 reviewed hymns, the golden ten and five
+   promoted drafts. Ten validate with no warning. I, III and IX (`strict`) and
+   II and VI (`!force`) report lines whose syllable count is not the meter's.
+   The book prints them so, and each line that does not fit its notes has a
+   split.
+2. **Met.** `run` goes through all 70 hymns. `score` on the 15 reviewed ones:
+   94% of the notes right (2957 of 3147), 94% of the words (2173 of 2318), about
+   14 note corrections a hymn.
+3. **Met for this book.** The seed hymns *Amazing Grace* and *While Shepherds
+   Watched* do not come from a scan, so they have no page, hash or reviewer.
+
+Not part of this EPIC, and still open: the other 55 drafts (12 of them alpha), a
+second setting for II, repeats and last-verse endings in the kernel, and
+`match_tune` in the review queue (EPIC-12 4b). `BACKLOG.md` lists them.

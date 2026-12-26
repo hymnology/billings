@@ -3,3 +3,10 @@ text: jesu-hail-o-god-most-holy
 tune: jesu-hail-o-god-most-holy
 arrangement: jesu-hail-o-god-most-holy-stainer
 policy: strict
+x-reviewed:
+  reviewed-by: Christoph
+  date: 2026-12-26
+  hymnal: christmas-carols-new-and-old
+  number: 7
+  scan-sha256: e954e516a8bba4438c3c57999f36b8272ecef6adf3068ad90da0db8e5821fe79
+  scan-pages: 20-21
