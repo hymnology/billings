@@ -15,15 +15,16 @@
 //! return at all.
 
 mod musicxml;
+mod rhythm;
 
-pub use musicxml::MusicXml;
+pub use musicxml::{MissingClef, MusicXml};
 
 use core::fmt;
 
-use crate::tune::Voicing;
 use crate::tune::duration::{Dur, Key, TimeSig};
 use crate::tune::melody::Melody;
 use crate::tune::pitch::Pitch;
+use crate::tune::{PrintedSystem, Voicing};
 
 /// What one recognized score holds. It is a *candidate*: it has no name, no
 /// credits and no rights, and a person must review it before it becomes a
@@ -45,6 +46,9 @@ pub struct ImportedSetting {
     pub time: Option<TimeSig>,
     /// The upbeat, when the first measure is shorter than a full bar.
     pub pickup: Option<Dur>,
+    /// The printed lines of the source, in order. Their measures are all the
+    /// measures of the music.
+    pub systems: Vec<PrintedSystem>,
     /// Everything the mapper assumed, repaired or left out, in measure order.
     /// Notes about the whole piece come first.
     pub notes: Vec<ImportNote>,
@@ -72,6 +76,12 @@ pub enum ImportIssue {
     KeyUnreadable,
     /// A later or parallel key signature differs from the first, which is kept.
     KeyConflict,
+    /// The key signature that starts here on one staff is missing or has too few
+    /// signs. The notes have the sharps and flats of the hymn's key.
+    KeyAssumed {
+        /// The staff.
+        staff: usize,
+    },
     /// A time signature could not be read and was skipped.
     TimeUnreadable,
     /// A later or parallel time signature differs from the first, which is kept.
@@ -82,6 +92,40 @@ pub enum ImportIssue {
     /// The first measure is short but not marked as an upbeat; it was taken as
     /// one. A note may be missing instead.
     PickupAssumed,
+    /// The printed line that starts here has a staff with no readable clef, or
+    /// with one that a hymn does not use there. The notes are named after the
+    /// clef that this staff most likely has.
+    ClefAssumed {
+        /// The staff.
+        staff: usize,
+        /// Bass clef; otherwise treble clef.
+        bass: bool,
+    },
+    /// A clef is missing on a staff that this file does not hold, so nothing was
+    /// corrected.
+    ClefUnplaced {
+        /// The page, counted from 1.
+        page: u32,
+        /// The staff on that page, counted from 1 at the top.
+        staff: usize,
+    },
+    /// The page has another number of staves than the first page with music, so
+    /// it is not known which voice goes on where. Its music was left out.
+    PageLeftOut {
+        /// The page, counted from 1.
+        page: u32,
+    },
+    /// The hymn has an accompaniment beside the voices. A setting holds only
+    /// voices, so it was left out.
+    AccompanimentLeftOut,
+    /// Nobody sings in this printed line: a prelude or an interlude, or the
+    /// singers' staves were not found. It was left out.
+    UnsungLineLeftOut {
+        /// The page, counted from 1.
+        page: u32,
+        /// Its place among the lines of the page, counted from 1.
+        line: usize,
+    },
     /// The measure does not fill its bar, or overfills it.
     MeasureLength {
         /// The length of a full bar.
@@ -94,6 +138,9 @@ pub enum ImportIssue {
         /// The staff.
         staff: usize,
     },
+    /// Notes of the measure had lengths that did not fit together. Dots were
+    /// added or taken away, or lengths halved or doubled, until they did.
+    LengthsAssumed,
     /// A line had no music for part of the measure; a rest fills the hole.
     GapFilled {
         /// The line.
@@ -144,6 +191,10 @@ impl fmt::Display for ImportNote {
             ImportIssue::ModeAssumed => f.write_str("major assumed; the key may be minor"),
             ImportIssue::KeyUnreadable => f.write_str("key signature not readable"),
             ImportIssue::KeyConflict => f.write_str("different key signature; first one kept"),
+            ImportIssue::KeyAssumed { staff } => write!(
+                f,
+                "key signature of staff {staff} not clear; the hymn's key used"
+            ),
             ImportIssue::TimeUnreadable => f.write_str("time signature not readable"),
             ImportIssue::TimeConflict { found } => write!(
                 f,
@@ -152,6 +203,22 @@ impl fmt::Display for ImportNote {
             ),
             ImportIssue::PickupAssumed => {
                 f.write_str("short first measure taken as an upbeat; a note may be missing")
+            }
+            ImportIssue::ClefAssumed { staff, bass } => write!(
+                f,
+                "clef of staff {staff} not clear; {} clef assumed for this line",
+                if bass { "bass" } else { "treble" }
+            ),
+            ImportIssue::ClefUnplaced { page, staff } => {
+                write!(f, "no clef on page {page}, staff {staff}; not corrected")
+            }
+            ImportIssue::PageLeftOut { page } => write!(
+                f,
+                "the music of page {page} has another number of staves; left out"
+            ),
+            ImportIssue::AccompanimentLeftOut => f.write_str("the accompaniment was left out"),
+            ImportIssue::UnsungLineLeftOut { page, line } => {
+                write!(f, "page {page}, line {line} has no singers; left out")
             }
             ImportIssue::MeasureLength { expected, found } => write!(
                 f,
@@ -163,6 +230,9 @@ impl fmt::Display for ImportNote {
             ),
             ImportIssue::UnisonAssumed { staff } => {
                 write!(f, "one note on staff {staff} given to both lines")
+            }
+            ImportIssue::LengthsAssumed => {
+                f.write_str("note lengths did not fit the bar; the likely ones used")
             }
             ImportIssue::GapFilled { line } => write!(f, "hole in line {line} filled with a rest"),
             ImportIssue::NoteDropped { pitch } => write!(
@@ -264,6 +334,39 @@ mod tests {
                 None,
                 ImportIssue::VoicingUnclear { lines: 5 },
                 "5 lines found; only the melody is returned",
+            ),
+            (
+                Some(6),
+                ImportIssue::ClefAssumed {
+                    staff: 2,
+                    bass: true,
+                },
+                "measure 6: clef of staff 2 not clear; bass clef assumed for this line",
+            ),
+            (
+                None,
+                ImportIssue::PageLeftOut { page: 2 },
+                "the music of page 2 has another number of staves; left out",
+            ),
+            (
+                Some(4),
+                ImportIssue::LengthsAssumed,
+                "measure 4: note lengths did not fit the bar; the likely ones used",
+            ),
+            (
+                None,
+                ImportIssue::AccompanimentLeftOut,
+                "the accompaniment was left out",
+            ),
+            (
+                None,
+                ImportIssue::UnsungLineLeftOut { page: 2, line: 3 },
+                "page 2, line 3 has no singers; left out",
+            ),
+            (
+                Some(7),
+                ImportIssue::KeyAssumed { staff: 2 },
+                "measure 7: key signature of staff 2 not clear; the hymn's key used",
             ),
         ];
         for (measure, issue, expected) in cases {

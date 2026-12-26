@@ -4,8 +4,37 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use hymn_kernel::import::MissingClef;
+
 use crate::error::IngestError;
 use crate::tool::Tool;
+
+/// The program that reads the music.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum MusicReader {
+    /// homr, a neural network. It reads the picture of a page.
+    #[default]
+    Homr,
+    /// Audiveris. It reads a PDF of the whole hymn.
+    Audiveris,
+}
+
+impl MusicReader {
+    /// The reader with this name, as the command line has it.
+    pub fn from_name(name: &str) -> Option<MusicReader> {
+        [MusicReader::Homr, MusicReader::Audiveris]
+            .into_iter()
+            .find(|reader| reader.name().eq_ignore_ascii_case(name))
+    }
+
+    /// Its own spelling of its name.
+    pub fn name(self) -> &'static str {
+        match self {
+            MusicReader::Homr => "homr",
+            MusicReader::Audiveris => "Audiveris",
+        }
+    }
+}
 
 /// Every outside program, each replaceable (tests put stand-ins here).
 #[derive(Clone, Debug)]
@@ -18,22 +47,29 @@ pub struct Toolbox {
     pub pdfunite: Tool,
     /// Reads words from a picture.
     pub tesseract: Tool,
+    /// Reads music from the picture of a page and writes MusicXML.
+    pub homr: Tool,
     /// Reads music from a PDF and writes MusicXML.
     pub audiveris: Tool,
+    /// Draws the music that was read.
+    pub lilypond: Tool,
 }
 
 impl Toolbox {
     /// Enough for tesseract to read hymnal print.
     const DPI: &'static str = "300";
+    /// An index is in smaller print.
+    const INDEX_DPI: &'static str = "450";
     /// The longest that one page may take in poppler or tesseract.
     const PAGE_LIMIT: Duration = Duration::from_secs(5 * 60);
     /// The longest that one step may take inside Audiveris, in seconds. Its own
     /// default, 120, is too short on a busy machine.
     const OMR_STEP_SECONDS: u32 = 900;
-    /// The longest that Audiveris may take for one page of a hymn.
+    /// The longest that a music reader may take for one page of a hymn.
     const OMR_LIMIT_PER_PAGE: Duration = Duration::from_secs(30 * 60);
 
-    /// The programs on `PATH`; Audiveris also where its Mac installer puts it.
+    /// The programs on `PATH`; homr and Audiveris also where their installers put
+    /// them.
     pub fn discover() -> Toolbox {
         let poppler = |name| Tool {
             name,
@@ -45,7 +81,14 @@ impl Toolbox {
             program: "audiveris".into(),
             install: "https://github.com/Audiveris/audiveris/releases",
         };
+        let homr = Tool {
+            name: "homr",
+            program: "homr".into(),
+            install: "uv tool install --python 3.12 'homr[cpu]' && homr --init",
+        };
+        let home = std::env::home_dir().unwrap_or_default();
         Toolbox {
+            homr: homr.first_installed(&[Path::new("homr"), &home.join(".local/bin/homr")]),
             pdftoppm: poppler("pdftoppm"),
             pdfseparate: poppler("pdfseparate"),
             pdfunite: poppler("pdfunite"),
@@ -59,6 +102,11 @@ impl Toolbox {
                 Path::new("Audiveris"),
                 Path::new("/Applications/Audiveris.app/Contents/MacOS/Audiveris"),
             ]),
+            lilypond: Tool {
+                name: "LilyPond",
+                program: "lilypond".into(),
+                install: "brew install lilypond",
+            },
         }
     }
 
@@ -83,6 +131,45 @@ impl Toolbox {
             })
     }
 
+    /// The version of the installed music reader.
+    pub fn music_version(&self, reader: MusicReader) -> Result<String, IngestError> {
+        match reader {
+            MusicReader::Audiveris => Self::version(&self.audiveris, "-version"),
+            MusicReader::Homr => Self::python_version(&self.homr),
+        }
+    }
+
+    /// The version of a Python program that cannot tell it. The installer leaves
+    /// a folder `lib/python3.12/site-packages/homr-1.0.0.dist-info` beside the
+    /// `bin` folder with the program.
+    fn python_version(tool: &Tool) -> Result<String, IngestError> {
+        let missing = || IngestError::ToolMissing {
+            tool: tool.name,
+            install: tool.install,
+        };
+        let names = |dir: &Path| -> Vec<PathBuf> {
+            let entries = std::fs::read_dir(dir).into_iter().flatten().flatten();
+            entries.map(|entry| entry.path()).collect()
+        };
+        // The name on `PATH` is a link to the real place.
+        let program = tool.installed_at().ok_or_else(missing)?;
+        let program = program.canonicalize().map_err(|_| missing())?;
+        let root = program.parent().and_then(Path::parent);
+        let start = format!("{}-", tool.name);
+        root.into_iter()
+            .flat_map(|root| names(&root.join("lib")))
+            .flat_map(|python| names(&python.join("site-packages")))
+            .find_map(|path| {
+                let name = path.file_name()?.to_str()?;
+                let version = name.strip_prefix(&start)?.strip_suffix(".dist-info")?;
+                Some(version.to_owned())
+            })
+            .ok_or_else(|| IngestError::ToolFailed {
+                tool: tool.name,
+                detail: format!("no version found beside {}", program.display()),
+            })
+    }
+
     /// Draw one page as a gray PNG at `png`.
     pub fn draw_page(&self, pdf: &Path, page: u32, png: &Path) -> Result<(), IngestError> {
         let page = page.to_string();
@@ -95,16 +182,31 @@ impl Toolbox {
         self.pdftoppm.run(&args, Self::PAGE_LIMIT).map(|_| ())
     }
 
-    /// Read the words on a picture. Mode 6 takes the page as one block, which
-    /// keeps the verses in order.
-    pub fn read_words(&self, png: &Path) -> Result<String, IngestError> {
-        let args: [OsString; 6] = [
-            png.into(),
+    /// Draw one page as a gray PGM at `pgm`, fine enough for the small print of
+    /// an index.
+    pub fn draw_index_page(&self, pdf: &Path, page: u32, pgm: &Path) -> Result<(), IngestError> {
+        let page = page.to_string();
+        let mut args: Vec<OsString> = ["-r", Self::INDEX_DPI, "-gray", "-singlefile", "-f"]
+            .map(OsString::from)
+            .to_vec();
+        args.extend([(&*page).into(), "-l".into(), (&*page).into(), pdf.into()]);
+        // pdftoppm adds ".pgm" to the name it is given.
+        args.push(pgm.with_extension("").into());
+        self.pdftoppm.run(&args, Self::PAGE_LIMIT).map(|_| ())
+    }
+
+    /// Read the words on a picture with their places, as tesseract's table: one
+    /// row for each word, cells divided by tabs. Mode 6 takes the page as one block,
+    /// so its lines stay in order.
+    pub fn read_places(&self, picture: &Path) -> Result<String, IngestError> {
+        let args: [OsString; 7] = [
+            picture.into(),
             "-".into(),
             "-l".into(),
             "eng".into(),
             "--psm".into(),
             "6".into(),
+            "tsv".into(),
         ];
         Ok(self.tesseract.run(&args, Self::PAGE_LIMIT)?.stdout)
     }
@@ -134,7 +236,28 @@ impl Toolbox {
         self.pdfunite.run(&args, Self::PAGE_LIMIT).map(|_| ())
     }
 
-    /// Read the music in a PDF. Writes MusicXML files into `out_dir`: one, or
+    /// Read the music in the picture of a page with homr. It writes a MusicXML
+    /// file of the same name beside the picture. Returns what it printed, and
+    /// whether there was music on the page.
+    pub fn read_page_music(&self, png: &Path) -> Result<(String, bool), IngestError> {
+        // Without the option it also looks for a title, which costs time.
+        let args: [OsString; 2] = ["--no-title".into(), png.into()];
+        let (status, out) = self.homr.run_to_end(&args, Self::OMR_LIMIT_PER_PAGE)?;
+        let log = out.stdout + &out.stderr;
+        let has_music = png.with_extension("musicxml").is_file();
+        if status.success() && has_music {
+            return Ok((log, true));
+        }
+        if log.contains("No staffs found") {
+            return Ok((log, false));
+        }
+        Err(IngestError::ToolFailed {
+            tool: self.homr.name,
+            detail: format!("{status}: {}", Tool::tail(log.trim())),
+        })
+    }
+
+    /// Read the music in a PDF with Audiveris. Writes MusicXML files into `out_dir`: one, or
     /// one for each movement that Audiveris saw. Returns what it printed.
     pub fn read_music(
         &self,
@@ -211,12 +334,24 @@ impl Toolbox {
             .collect()
     }
 
-    /// How many staves Audiveris found no clef for. It then names the notes as
-    /// if the staff had a treble clef, and the MusicXML does not say so.
-    pub fn staves_without_clef(log: &str) -> usize {
+    /// The staves that Audiveris found no clef for. It then names the notes as if
+    /// the staff had a treble clef, and only its output says so:
+    /// `WARN  [008#1]  ClefBuilder 658  | Staff#2 no recognized header clef.` The
+    /// part `#1` is the page; a hymn of one page has none.
+    pub fn missing_clefs(log: &str) -> Vec<MissingClef> {
         log.lines()
-            .filter(|l| l.contains("no recognized header clef"))
-            .count()
+            .filter_map(|l| {
+                let (before, _) = l.split_once(" no recognized header clef")?;
+                let (before, staff) = before.rsplit_once("Staff#")?;
+                let page = before
+                    .split_once('#')
+                    .and_then(|(_, after)| after.split_once(']')?.0.parse().ok());
+                Some(MissingClef {
+                    page: page.unwrap_or(1),
+                    staff: staff.parse().ok()?,
+                })
+            })
+            .collect()
     }
 
     /// The MusicXML files in a folder, by name.
@@ -245,6 +380,31 @@ impl Toolbox {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn music_readers_have_names() {
+        for reader in [MusicReader::Homr, MusicReader::Audiveris] {
+            assert_eq!(MusicReader::from_name(reader.name()), Some(reader));
+        }
+        assert_eq!(
+            MusicReader::from_name("audiveris"),
+            Some(MusicReader::Audiveris)
+        );
+        assert_eq!(MusicReader::from_name("homer"), None);
+    }
+
+    #[test]
+    fn missing_clefs_reads_page_and_staff() {
+        let log = "WARN  [008#1]               ClefBuilder 658  | Staff#2 no recognized header clef.\n\
+             INFO  [008#2]  Sheet 008#2 flagged as invalid.\n\
+             WARN  [008#2]               ClefBuilder 658  | Staff#10 no recognized header clef.\n\
+             WARN  [008]                 ClefBuilder 658  | Staff#4 no recognized header clef.\n";
+        let clef = |page, staff| MissingClef { page, staff };
+        assert_eq!(
+            Toolbox::missing_clefs(log),
+            [clef(1, 2), clef(2, 10), clef(1, 4)]
+        );
+    }
 
     #[test]
     fn version_in_reads_what_the_programs_print() {

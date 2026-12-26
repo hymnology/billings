@@ -1,0 +1,289 @@
+id: luthers-carol-higgs
+tune: luthers-carol
+key: C major
+time: 4/4
+pickup: '4'
+double-bars:
+- 2
+voices:
+  soprano:
+  - - pitch: G4
+      dur: '4'
+    - pitch: E5
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: C5
+      dur: '4.'
+    - pitch: E4
+      dur: '8'
+    - pitch: G4
+      dur: '4.'
+    - pitch: F4
+      dur: '8'
+    - pitch: E4
+      dur: '4'
+  - - pitch: G4
+      dur: '4'
+    - pitch: C5
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: D5
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: B4
+      dur: '8'
+      slur: start
+    - pitch: A4
+      dur: '8'
+      slur: continue
+    - pitch: G4
+      dur: '4'
+  - - pitch: A4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: D5
+      dur: '4'
+    - pitch: G4
+      dur: '4.'
+    - pitch: G4
+      dur: '8'
+    - pitch: C5
+      dur: '4.'
+    - pitch: D5
+      dur: '8'
+    - pitch: E5
+      dur: '4'
+  - - pitch: E5
+      dur: '4'
+    - pitch: F5
+      dur: '4'
+    - pitch: D5
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: C5
+      dur: '4'
+    - pitch: C5
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: C5
+      dur: '4'
+  alto:
+  - - pitch: E4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+  - - pitch: D4
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+  - - pitch: E4
+      dur: '4'
+    - pitch: F4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: G#4
+      dur: '4'
+  - - pitch: G4
+      dur: '4'
+    - pitch: F4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: G4
+      dur: '8'
+      slur: start
+    - pitch: F4
+      dur: '8'
+      slur: continue
+    - pitch: E4
+      dur: '4'
+  tenor:
+  - - pitch: C4
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+  - - pitch: G3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: F#3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+  - - pitch: C#4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+  - - pitch: C#4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+  bass:
+  - - pitch: C3
+      dur: '4'
+    - pitch: C3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+    - pitch: E3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+    - pitch: G2
+      dur: '4'
+    - pitch: C3
+      dur: '4'
+  - - pitch: B2
+      dur: '4'
+    - pitch: A2
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: B2
+      dur: '4'
+    - pitch: E3
+      dur: '4'
+    - pitch: C3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+  - - pitch: G3
+      dur: '4'
+    - pitch: F3
+      dur: '4'
+    - pitch: F3
+      dur: '4'
+    - pitch: F3
+      dur: '4'
+    - pitch: E3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: F3
+      dur: '4'
+    - pitch: E3
+      dur: '4'
+  - - pitch: A3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: F3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: F3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+    - pitch: C3
+      dur: '4'
+arranger:
+- name: James Higgs
+  years: 1829-1902
+rights:
+  public-domain: pre-1931
+x-reviewed:
+  reviewed-by: Christoph
+  date: 2026-12-26
+  hymnal: christmas-carols-new-and-old
+  number: 66
+  scan-sha256: e954e516a8bba4438c3c57999f36b8272ecef6adf3068ad90da0db8e5821fe79
+  scan-pages: 176-177
+  read-by: homr 1.0.0

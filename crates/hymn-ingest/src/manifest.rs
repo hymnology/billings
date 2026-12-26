@@ -10,6 +10,7 @@ use hymn_kernel::common::Slug;
 use serde::Deserialize;
 
 use crate::error::IngestError;
+use crate::picture::Turn;
 
 /// A scanned hymnal and its attestation.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -27,6 +28,21 @@ pub struct HymnalManifest {
     pub pd_basis: String,
     /// The scan these pages come from.
     pub scan: ScanInfo,
+    /// Where the book's own index is, if it has one.
+    pub index: Option<IndexPages>,
+}
+
+/// The pages of the index of first lines.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IndexPages {
+    /// Its first page in the scan, counted from 1.
+    pub first: u32,
+    /// Its last page.
+    pub last: u32,
+    /// How its pages must be turned to stand upright.
+    #[serde(default)]
+    pub turn: Turn,
 }
 
 /// Where the scan is and what it must hash to.
@@ -56,6 +72,7 @@ struct ManifestForm {
     #[serde(rename = "pd-basis")]
     pd_basis: String,
     scan: ScanForm,
+    index: Option<IndexPages>,
 }
 
 #[derive(Deserialize)]
@@ -98,6 +115,11 @@ impl HymnalManifest {
                 "must be 64 lowercase hex digits",
             ));
         }
+        if let Some(index) = form.index
+            && (index.first == 0 || index.last < index.first || index.last > form.scan.pages)
+        {
+            return Err(Self::field("index", "must be pages of the scan"));
+        }
         Ok(HymnalManifest {
             slug,
             title: form.title,
@@ -111,6 +133,7 @@ impl HymnalManifest {
                 pages: form.scan.pages,
                 sha256: form.scan.sha256,
             },
+            index: form.index,
         })
     }
 
@@ -237,6 +260,27 @@ scan:
             Fixture::field_of(&GOOD.replace("d318", "d31")),
             "scan.sha256"
         );
+    }
+
+    #[test]
+    fn index_pages_are_optional_and_must_be_in_the_scan() {
+        assert_eq!(HymnalManifest::from_yaml(GOOD).unwrap().index, None);
+        let with = |index: &str| format!("{GOOD}index: {index}\n");
+        let good = HymnalManifest::from_yaml(&with("{first: 370, last: 374, turn: right}"));
+        let index = good.unwrap().index.unwrap();
+        assert_eq!(
+            (index.first, index.last, index.turn),
+            (370, 374, Turn::Right)
+        );
+        let upright = HymnalManifest::from_yaml(&with("{first: 1, last: 1}")).unwrap();
+        assert_eq!(upright.index.unwrap().turn, Turn::None);
+        for bad in [
+            "{first: 0, last: 3}",
+            "{first: 4, last: 3}",
+            "{first: 4, last: 375}",
+        ] {
+            assert_eq!(Fixture::field_of(&with(bad)), "index", "{bad}");
+        }
     }
 
     #[test]

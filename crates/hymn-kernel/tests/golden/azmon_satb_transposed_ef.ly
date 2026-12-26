@@ -14,6 +14,7 @@
 global = {
   \key ees \major
   \time 4/4
+  \set Score.autoBeaming = ##f
   \set Score.forbidBreakBetweenBarLines = ##f
   \override Score.NonMusicalPaperColumn.line-break-permission = ##f
 }

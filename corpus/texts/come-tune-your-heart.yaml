@@ -44,3 +44,10 @@ origin:
   page: No. V, p. 10
 rights:
   public-domain: pre-1931
+x-reviewed:
+  reviewed-by: Christoph
+  date: 2026-12-26
+  hymnal: christmas-carols-new-and-old
+  number: 5
+  scan-sha256: e954e516a8bba4438c3c57999f36b8272ecef6adf3068ad90da0db8e5821fe79
+  scan-pages: 16-17

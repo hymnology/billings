@@ -15,3 +15,8 @@ scan:
   file: "../../docs/pdfs/Christmas Carols New and Old - Stainer.pdf"
   pages: 196
   sha256: e954e516a8bba4438c3c57999f36b8272ecef6adf3068ad90da0db8e5821fe79
+# The index of first lines. Its pages are printed sideways.
+index:
+  first: 187
+  last: 190
+  turn: right

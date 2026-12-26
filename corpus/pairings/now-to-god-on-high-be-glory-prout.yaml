@@ -1,0 +1,13 @@
+id: now-to-god-on-high-be-glory-prout
+text: now-to-god-on-high-be-glory
+tune: the-christmas-celebration
+arrangement: the-christmas-celebration-prout
+policy: strict
+x-reviewed:
+  reviewed-by: Christoph
+  date: 2026-12-26
+  hymnal: christmas-carols-new-and-old
+  number: 57
+  scan-sha256: e954e516a8bba4438c3c57999f36b8272ecef6adf3068ad90da0db8e5821fe79
+  scan-pages: 138-139
+  read-by: tesseract 5.5.6, homr 1.0.0

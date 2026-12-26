@@ -1,0 +1,198 @@
+id: hamerton-hamerton
+tune: hamerton
+key: G major
+time: 2/2
+voices:
+  soprano:
+  - - pitch: G4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: G4
+      dur: '2'
+    - pitch: G4
+      dur: '2'
+  - - pitch: A4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: B4
+      dur: '1'
+  - - pitch: C5
+      dur: '4'
+    - pitch: C5
+      dur: '4'
+    - pitch: C5
+      dur: '4'
+    - pitch: C5
+      dur: '4'
+    - pitch: B4
+      dur: '2'
+    - pitch: G4
+      dur: '2'
+  - - pitch: A4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: G4
+      dur: '1'
+  alto:
+  - - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '2'
+    - pitch: G4
+      dur: '2'
+  - - pitch: G4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: G4
+      dur: '1'
+  - - pitch: E4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: D#4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: F#4
+      dur: '2'
+    - pitch: G4
+      dur: '2'
+  - - pitch: G4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: G4
+      dur: '1'
+  tenor:
+  - - pitch: B3
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: B3
+      dur: '2'
+    - pitch: B3
+      dur: '2'
+  - - pitch: E4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '1'
+  - - pitch: C4
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+    - pitch: B3
+      dur: '2'
+    - pitch: B3
+      dur: '2'
+  - - pitch: E4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+    - pitch: B3
+      dur: '1'
+  bass:
+  - - pitch: G2
+      dur: '4'
+    - pitch: B2
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: C3
+      dur: '4'
+    - pitch: B2
+      dur: '2'
+    - pitch: E3
+      dur: '2'
+  - - pitch: C3
+      dur: '4'
+    - pitch: C#3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: G3
+      dur: '1'
+  - - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: F#3
+      dur: '4'
+    - pitch: E3
+      dur: '4'
+    - pitch: D#3
+      dur: '2'
+    - pitch: E3
+      dur: '2'
+  - - pitch: C3
+      dur: '4'
+    - pitch: C#3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: G3
+      dur: '1'
+arranger:
+- name: Samuel Collingwood Hamerton
+  years: 1833-1872
+rights:
+  public-domain: pre-1931
+x-reviewed:
+  reviewed-by: Christoph
+  date: 2026-12-24
+  hymnal: christmas-carols-new-and-old
+  number: 16
+  scan-sha256: e954e516a8bba4438c3c57999f36b8272ecef6adf3068ad90da0db8e5821fe79
+  scan-pages: 43-43
+  read-by: homr 1.0.0

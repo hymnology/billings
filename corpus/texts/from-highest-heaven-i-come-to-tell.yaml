@@ -1,0 +1,87 @@
+id: from-highest-heaven-i-come-to-tell
+incipit: From highest Heaven I come to tell
+title: Luther's Carol
+language: en
+meter: LM
+stanzas:
+- - “From high-est Heaven I come to tell
+  - 'The glad-dest news that e''er be-fell:'
+  - These tid-ings true to you I bring,
+  - And of them I will say and sing.
+- - “To you this day is born a Child,
+  - 'Of Ma-ry, cho-sen Vir-gin mild:'
+  - That bless-ed Child, so sweet and kind
+  - Shall give you joy and peace of mind.
+- - “'Tis Christ our Lord and God in-deed,
+  - 'Your help and stay in ev-ery need:'
+  - Him-self your Sa-viour He will be,
+  - From sin and death to set you free.
+- - “All bless-ed-ness to you He bears,
+  - 'Which God the Fa-ther''s love pre-pares:'
+  - The Heaven-ly King-dom ye shall gain,
+  - And now and ev-er with us reign.
+- - “Now hear the sign, and mark with care
+  - The swad-dling clothes and crib so bare;
+  - There shall ye find this In-fant laid
+  - Who all the world up-holds and made.”
+- - Then let us all our glad-ness shew,
+  - And with the joy-ful shep-herds go,
+  - To see what God for us has done,
+  - And giv-en with His glo-rious Son.
+- - A-wake, my soul, my heart be-hold
+  - Who li-eth in that man-ger cold,
+  - Who is that love-ly Ba-by\--Boy?
+  - '''Tis Je-sus Christ, our on-ly joy.'
+- - Now, wel-come, ev-er\--bless-ed Guest,
+  - To sin-ful souls with guilt op-prest;
+  - In mer-cy come to our dis-tress!
+  - How can we thank Thy gen-tle-ness?
+- - Ah! Lord, who all things didst cre-ate,
+  - How cam'st Thou to this poor es-tate,
+  - To make the hay and straw Thy bed,
+  - Where-on the ass and ox are fed?
+- - Nay, were the world ten times so wide,
+  - With gold and gems on ev-ery side,
+  - Yet were it all too small to be
+  - A nar-row cra-dle, Lord, for Thee.
+- - Thy sa-mite and Thy silk ar-ray
+  - Are swath-ing\--bands and coar-est hay,
+  - Where-on Thou shin-est, King most bright,
+  - As though Thou sat'st in heaven-ly light.
+- - And all this woe hath come to Thee,
+  - That Thou might'st shew the truth to me;
+  - For all the goods and gifts of earth
+  - To Thee are vile and noth-ing worth.
+- - Ah! Je-su, my heart's trea-sure blest,
+  - Make Thee a clean, soft cra-dle\--nest;
+  - And rest and dwell with-in my heart,
+  - That I from Thee may nev-er part.
+- - So shall I ev-er-more re-joice,
+  - And bound-ing sing, with heart and voice,
+  - A lul-la-by which Thou wilt own,
+  - The spi-rit's song of sweet-est tone.
+- - To God on high all glo-ry be,
+  - Who gave His on-ly Son for me;
+  - For which the An-gels ca-rol clear,
+  - And sing us such a glad New Year.
+attribution:
+  authors:
+  - name: Martin Luther
+    years: 1483-1546
+  translators:
+  - name: Henry Ramsden Bramley
+    years: 1833-1917
+origin:
+- collection: Christmas Carols New and Old
+  year: 1871
+  page: No. LXVI, p. 170
+rights:
+  public-domain: pre-1931
+x-reviewed:
+  reviewed-by: Christoph
+  date: 2026-12-26
+  hymnal: christmas-carols-new-and-old
+  number: 66
+  scan-sha256: e954e516a8bba4438c3c57999f36b8272ecef6adf3068ad90da0db8e5821fe79
+  scan-pages: 176-177
+  read-by: tesseract 5.5.6

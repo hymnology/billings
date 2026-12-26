@@ -5,6 +5,7 @@
 globala = {
   \key g \major
   \time 4/4
+  \set Score.autoBeaming = ##f
   \set Score.forbidBreakBetweenBarLines = ##f
   \override Score.NonMusicalPaperColumn.line-break-permission = ##f
 }
@@ -46,6 +47,7 @@ verseAa = \lyricmode { A -- maz -- ing grace how sweet the sound That saved a wr
 globalb = {
   \key g \major
   \time 4/4
+  \set Score.autoBeaming = ##f
   \set Score.forbidBreakBetweenBarLines = ##f
   \override Score.NonMusicalPaperColumn.line-break-permission = ##f
 }

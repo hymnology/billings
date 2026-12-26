@@ -1,0 +1,491 @@
+id: the-christmas-celebration-prout
+tune: the-christmas-celebration
+key: G major
+time: 4/4
+pickup: '2'
+voices:
+  soprano:
+  - - pitch: B4
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: B4
+      dur: '8'
+      slur: start
+    - pitch: C5
+      dur: '8'
+      slur: continue
+    - pitch: D5
+      dur: '8'
+      slur: start
+    - pitch: B4
+      dur: '8'
+      slur: continue
+    - pitch: G4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: G4
+      dur: '8'
+      slur: start
+    - pitch: A4
+      dur: '8'
+      slur: continue
+    - pitch: B4
+      dur: '4'
+  - - pitch: C5
+      dur: '4'
+    - pitch: B4
+      dur: '8'
+      slur: start
+    - pitch: A4
+      dur: '8'
+      slur: continue
+    - pitch: B4
+      dur: '8'
+      slur: start
+    - pitch: C5
+      dur: '8'
+      slur: continue
+    - pitch: D5
+      dur: '4'
+    - pitch: D5
+      dur: '4'
+    - pitch: C5
+      dur: '8'
+      slur: start
+    - pitch: B4
+      dur: '8'
+      slur: continue
+    - pitch: A4
+      dur: '2'
+  - - pitch: A4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: A#4
+      dur: '8'
+      slur: start
+    - pitch: B4
+      dur: '8'
+      slur: continue
+    - pitch: C#5
+      dur: '4'
+    - pitch: B4
+      dur: '8'
+      slur: start
+    - pitch: C#5
+      dur: '8'
+      slur: continue
+    - pitch: D5
+      dur: '4'
+    - pitch: C#5
+      dur: '8'
+      slur: start
+    - pitch: D5
+      dur: '8'
+      slur: continue
+  - - pitch: E5
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: F#5
+      dur: '4'
+    - pitch: D5
+      dur: '4'
+    - pitch: E5
+      dur: '4'
+    - pitch: D5
+      dur: '8'
+      slur: start
+    - pitch: C#5
+      dur: '8'
+      slur: continue
+    - pitch: D5
+      dur: '2'
+  - - pitch: D5
+      dur: '4'
+    - pitch: D5
+      dur: '4'
+    - pitch: D5
+      dur: '4'
+    - pitch: C5
+      dur: '8'
+      slur: start
+    - pitch: B4
+      dur: '8'
+      slur: continue
+    - pitch: E5
+      dur: '4'
+    - pitch: D5
+      dur: '4'
+    - pitch: C5
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+  - - pitch: D5
+      dur: '4'
+    - pitch: C5
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: A4
+      dur: '8'
+      slur: start
+    - pitch: B4
+      dur: '8'
+      slur: continue
+    - pitch: C5
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: G4
+      dur: '2'
+  alto:
+  - - pitch: G4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: G4
+      dur: '8'
+      slur: start
+    - pitch: F#4
+      dur: '8'
+      slur: continue
+    - pitch: G4
+      dur: '4'
+  - - pitch: G4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: A4
+      dur: '8'
+      slur: start
+    - pitch: G4
+      dur: '8'
+      slur: continue
+    - pitch: F#4
+      dur: '2'
+  - - pitch: F#4
+      dur: '8'
+      slur: start
+    - pitch: E4
+      dur: '8'
+      slur: continue
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+  - - pitch: A4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: F#4
+      dur: '2'
+  - - pitch: A4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: G#4
+      dur: '4'
+    - pitch: G#4
+      dur: '4'
+    - pitch: B4
+      dur: '4'
+    - pitch: G#4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+  - - pitch: D4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: G4
+      dur: '4'
+    - pitch: E4
+      dur: '8'
+      slur: start
+    - pitch: D4
+      dur: '8'
+      slur: continue
+    - pitch: C4
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+    - pitch: B3
+      dur: '2'
+  tenor:
+  - - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '8'
+      slur: start
+    - pitch: C4
+      dur: '8'
+      slur: continue
+    - pitch: B3
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: D4
+      dur: '8'
+      slur: start
+    - pitch: C4
+      dur: '8'
+      slur: continue
+    - pitch: D4
+      dur: '4'
+  - - pitch: C4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: B3
+      dur: '8'
+      slur: start
+    - pitch: C4
+      dur: '8'
+      slur: continue
+    - pitch: D4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: A3
+      dur: '2'
+  - - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '8'
+      slur: start
+    - pitch: F#3
+      dur: '8'
+      slur: continue
+    - pitch: G3
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+    - pitch: A#3
+      dur: '4'
+    - pitch: G#3
+      dur: '8'
+      slur: start
+    - pitch: A#3
+      dur: '8'
+      slur: continue
+    - pitch: B3
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+  - - pitch: E4
+      dur: '4'
+    - pitch: C#4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: F#4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: D4
+      dur: '2'
+  - - pitch: D4
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: E4
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+  - - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: G3
+      dur: '2'
+  bass:
+  - - pitch: G3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+    - pitch: B3
+      dur: '8'
+      slur: start
+    - pitch: A3
+      dur: '8'
+      slur: continue
+    - pitch: G3
+      dur: '8'
+      slur: start
+    - pitch: F#3
+      dur: '8'
+      slur: continue
+  - - pitch: E3
+      dur: '4'
+    - pitch: F#3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+    - pitch: G2
+      dur: '8'
+      slur: start
+    - pitch: A2
+      dur: '8'
+      slur: continue
+    - pitch: B2
+      dur: '4'
+    - pitch: C3
+      dur: '4'
+    - pitch: D3
+      dur: '2'
+  - - pitch: D3
+      dur: '8'
+      slur: start
+    - pitch: E3
+      dur: '8'
+      slur: continue
+    - pitch: F#3
+      dur: '8'
+      slur: start
+    - pitch: D3
+      dur: '8'
+      slur: continue
+    - pitch: G3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+    - pitch: F#3
+      dur: '4'
+    - pitch: F#3
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+  - - pitch: C#4
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: D4
+      dur: '4'
+    - pitch: B3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: D3
+      dur: '2'
+  - - pitch: F3
+      dur: '4'
+    - pitch: F3
+      dur: '4'
+    - pitch: E3
+      dur: '4'
+    - pitch: E3
+      dur: '4'
+    - pitch: G#3
+      dur: '4'
+    - pitch: E3
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: G3
+      dur: '4'
+  - - pitch: F#3
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: E3
+      dur: '4'
+    - pitch: C3
+      dur: '8'
+      slur: start
+    - pitch: B2
+      dur: '8'
+      slur: continue
+    - pitch: A2
+      dur: '4'
+    - pitch: D3
+      dur: '4'
+    - pitch: G2
+      dur: '2'
+arranger:
+- name: Ebenezer Prout
+  years: 1835-1909
+rights:
+  public-domain: pre-1931
+x-reviewed:
+  reviewed-by: Christoph
+  date: 2026-12-26
+  hymnal: christmas-carols-new-and-old
+  number: 57
+  scan-sha256: e954e516a8bba4438c3c57999f36b8272ecef6adf3068ad90da0db8e5821fe79
+  scan-pages: 138-139
+  read-by: homr 1.0.0

@@ -1,0 +1,13 @@
+id: from-highest-heaven-i-come-to-tell-higgs
+text: from-highest-heaven-i-come-to-tell
+tune: luthers-carol
+arrangement: luthers-carol-higgs
+policy: strict
+x-reviewed:
+  reviewed-by: Christoph
+  date: 2026-12-26
+  hymnal: christmas-carols-new-and-old
+  number: 66
+  scan-sha256: e954e516a8bba4438c3c57999f36b8272ecef6adf3068ad90da0db8e5821fe79
+  scan-pages: 176-177
+  read-by: tesseract 5.5.6, homr 1.0.0

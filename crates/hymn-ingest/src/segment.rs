@@ -36,7 +36,7 @@ pub struct PageLook {
 
 impl PageHead {
     /// How many words of three letters or more a line has.
-    fn real_words(line: &str) -> usize {
+    pub(crate) fn real_words(line: &str) -> usize {
         line.split(|c: char| !c.is_alphabetic())
             .filter(|w| w.chars().count() >= 3)
             .count()

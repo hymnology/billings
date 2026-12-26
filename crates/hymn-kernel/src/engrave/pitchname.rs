@@ -3,8 +3,9 @@
 //! tie/slur/fermata syntax. Pure string building over the domain types.
 
 use super::Lily;
+use super::beams::Marks;
 use crate::tune::duration::{Dur, Key, Mode};
-use crate::tune::melody::{Event, SlurFlag};
+use crate::tune::melody::Event;
 use crate::tune::pitch::{Pitch, PitchClass, Step};
 
 impl Lily {
@@ -60,19 +61,29 @@ impl Lily {
         )
     }
 
-    /// A duration as a LilyPond token: `1`, `2`, `4`, `4.`, or a `4*2/3`-style
-    /// fraction when it is not a dotted power of two (which hymnody never needs).
+    /// A duration as a LilyPond token: `1`, `2`, `4`, `4.`, or the next longer
+    /// note times a fraction (`4*2/3`) when no plain or dotted note is as long.
     pub(crate) fn duration(d: &Dur) -> String {
         let (num, den) = (d.num(), d.den());
         for dots in 0..=4u32 {
             let want_num = (1u32 << (dots + 1)) - 1;
             let pow = 1u32 << dots;
-            if num == want_num && den % pow == 0 {
+            if num == want_num && den % pow == 0 && (den / pow).is_power_of_two() {
                 return format!("{}{}", den / pow, ".".repeat(dots as usize));
             }
         }
-        // Fallback: express as base note times a scaling factor (still valid ly).
-        format!("1*{num}/{den}")
+        // The smallest plain note that is at least as long.
+        let base = (0..=7)
+            .rev()
+            .map(|i| 1u32 << i)
+            .find(|base| u64::from(num) * u64::from(*base) <= u64::from(den));
+        let (name, scaled) = match base {
+            Some(base) => (base.to_string(), Dur::new(num.saturating_mul(base), den)),
+            None => ("\\breve".to_owned(), Dur::new(num, den.saturating_mul(2))),
+        };
+        // `num * base` is at most `den`, so only a giant `den` could not double.
+        let scale = scaled.unwrap_or(*d);
+        format!("{name}*{}/{}", scale.num(), scale.den())
     }
 
     /// A key signature body: `g \major`, `ees \minor`.
@@ -84,26 +95,37 @@ impl Lily {
         format!("{} {}", Self::pitch_class(&k.tonic), mode)
     }
 
-    /// Render one event as a LilyPond token, given whether it ends an open slur.
-    /// `slur_closes_here` is supplied by the caller, which has the lookahead.
-    pub(crate) fn event(e: &Event, slur_closes_here: bool) -> String {
+    /// Whether a note this long prints with a flag or beam: an eighth or shorter.
+    pub(super) fn has_flag(d: &Dur) -> bool {
+        let token = Self::duration(d);
+        let name = token.split(['.', '*']).next().unwrap_or_default();
+        name.parse::<u32>().is_ok_and(|base| base >= 8)
+    }
+
+    /// Render one event as a LilyPond token with the slur and beam signs the
+    /// caller, which sees the notes around it, has settled.
+    pub(super) fn event(e: &Event, marks: Marks) -> String {
         match e {
             Event::Note {
                 pitch: p,
                 dur,
                 tie,
-                slur,
                 fermata,
+                ..
             } => {
                 let mut s = format!("{}{}", Self::pitch(p), Self::duration(dur));
                 if *tie {
                     s.push('~');
                 }
-                if matches!(slur, SlurFlag::Start) {
-                    s.push('(');
-                }
-                if slur_closes_here {
-                    s.push(')');
+                for (is_on, sign) in [
+                    (marks.beam_opens, '['),
+                    (marks.beam_closes, ']'),
+                    (marks.slur_opens, '('),
+                    (marks.slur_closes, ')'),
+                ] {
+                    if is_on {
+                        s.push(sign);
+                    }
                 }
                 if *fermata {
                     s.push_str("\\fermata");
@@ -118,6 +140,7 @@ impl Lily {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tune::melody::SlurFlag;
 
     /// Shared builders for these tests.
     struct Fixture;
@@ -151,6 +174,26 @@ mod tests {
     }
 
     #[test]
+    fn engrave_pitchname_lily_duration_scales_the_next_longer_note() {
+        // A note of a triplet looks like a plain note and is two thirds as long.
+        for ((num, den), expected) in [
+            ((1, 6), "4*2/3"),
+            ((1, 3), "2*2/3"),
+            ((1, 12), "8*2/3"),
+            ((3, 10), "2*3/5"),
+            ((5, 8), "1*5/8"),
+            ((5, 4), "\\breve*5/8"),
+            ((9, 4), "\\breve*9/8"),
+        ] {
+            assert_eq!(
+                Lily::duration(&Dur::new(num, den).unwrap()),
+                expected,
+                "{num}/{den}"
+            );
+        }
+    }
+
+    #[test]
     fn note_carries_tie_slur_and_fermata_syntax() {
         let tied = Event::Note {
             pitch: Fixture::p(Step::C, 0, 4),
@@ -159,7 +202,7 @@ mod tests {
             slur: SlurFlag::None,
             fermata: false,
         };
-        assert_eq!(Lily::event(&tied, false), "c'4~");
+        assert_eq!(Lily::event(&tied, Marks::default()), "c'4~");
 
         let slur_start = Event::Note {
             pitch: Fixture::p(Step::C, 0, 4),
@@ -168,7 +211,11 @@ mod tests {
             slur: SlurFlag::Start,
             fermata: false,
         };
-        assert_eq!(Lily::event(&slur_start, false), "c'4(");
+        let opens = Marks {
+            slur_opens: true,
+            ..Marks::default()
+        };
+        assert_eq!(Lily::event(&slur_start, opens), "c'4(");
 
         let slur_end = Event::Note {
             pitch: Fixture::p(Step::D, 0, 4),
@@ -177,7 +224,11 @@ mod tests {
             slur: SlurFlag::Continue,
             fermata: true,
         };
-        assert_eq!(Lily::event(&slur_end, true), "d'2)\\fermata");
+        let closes = Marks {
+            slur_closes: true,
+            ..Marks::default()
+        };
+        assert_eq!(Lily::event(&slur_end, closes), "d'2)\\fermata");
     }
 
     #[test]
@@ -187,7 +238,7 @@ mod tests {
                 &Event::Rest {
                     dur: Dur::quarter()
                 },
-                false
+                Marks::default()
             ),
             "r4"
         );

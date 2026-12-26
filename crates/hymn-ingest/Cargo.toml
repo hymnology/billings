@@ -10,10 +10,11 @@ repository.workspace = true
 # writes files. The kernel-purity gates bind hymn-kernel only, not this crate.
 
 [dependencies]
-# Pure kernel types (Slug). Phase 3b adds the codec-yaml feature for Emit
-# and the import-musicxml feature for Map; the XML crate stays behind the kernel
-# feature, never a direct dependency here.
-hymn-kernel = { path = "../hymn-kernel", version = "0.0.1" }
+# import-musicxml is for Map, codec-yaml for Emit. The XML crate stays behind the
+# kernel feature, never a direct dependency here.
+hymn-kernel = { path = "../hymn-kernel", version = "0.0.1", features = ["codec-yaml", "import-musicxml"] }
+# Draws the read music for the review page.
+hymn-render = { path = "../hymn-render", version = "0.0.1" }
 serde = { version = "1", features = ["derive"] }
 # The manifest is this adapter's own config file, not a corpus format, so the
 # adapter reads it directly. deny.toml lets hymn-ingest wrap serde_yaml_ng.

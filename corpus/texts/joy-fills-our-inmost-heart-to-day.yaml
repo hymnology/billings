@@ -1,0 +1,50 @@
+id: joy-fills-our-inmost-heart-to-day
+incipit: Joy fills our inmost heart to-day
+title: Emmanuel, God with us
+language: en
+meter: CM
+stanzas:
+- - Joy fills our in-most heart to-day,
+  - The Roy-al Child is born;
+  - The An-gel\--hosts in glad ar-ray
+  - His ad-vent keep this morn.
+- - Low at the cra-dle\--throne we bend,
+  - We won-der and a-dore;
+  - And think no bliss can ours tran-scend,
+  - No rap-ture sweet be-fore.
+- - For us the world must lose its charms
+  - Be-fore the man-ger\--shrine,
+  - Where fold-ed in Thy Mo-ther's arms,
+  - Thou sleep-est, Babe Di-vine!
+- - An-gels are throng-ing round Thy bed,
+  - Thine in-fant grace to see;
+  - The stars are pal-ing o'er Thy head,
+  - The Day\--spring dawns with Thee.
+- - Thou art the ver-y Light of Light,
+  - En-light-en us, sweet Child,
+  - That we may keep Thy Birth-day bright,
+  - With ser-vice un-de-filed.
+refrain:
+- The Ho-ly One is Ma-ry's Son,
+- God comes on earth to dwell,
+- With joy pro-claim His glo-rious Name,
+- Em-ma-nu-el,
+- Em-ma-nu-el.
+attribution:
+  authors:
+  - name: William Chatterton Dix
+    years: 1837-1898
+origin:
+- collection: Christmas Carols New and Old
+  year: 1871
+  page: No. XLVI, p. 98
+rights:
+  public-domain: pre-1931
+x-reviewed:
+  reviewed-by: Christoph
+  date: 2026-12-24
+  hymnal: christmas-carols-new-and-old
+  number: 46
+  scan-sha256: e954e516a8bba4438c3c57999f36b8272ecef6adf3068ad90da0db8e5821fe79
+  scan-pages: 104-105
+  read-by: tesseract 5.5.6

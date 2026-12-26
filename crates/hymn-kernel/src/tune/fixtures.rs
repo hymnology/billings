@@ -328,6 +328,7 @@ impl Arrangement {
             time: TimeSig { beats: 4, unit: 4 },
             pickup: None,
             voices,
+            double_bars: vec![],
             arranger: vec![Credit {
                 name: "Lowell Mason".to_owned(),
                 years: Some(YearRange {
@@ -352,6 +353,7 @@ impl Arrangement {
             time: TimeSig { beats: 4, unit: 4 },
             pickup: None,
             voices: Voicing::new().with(Voice::Soprano, Notes::melody(&WINCHESTER_OLD_SOPRANO)),
+            double_bars: vec![],
             arranger: vec![],
             rights: Rights::PublicDomain {
                 basis: PdBasis::PublishedBefore(1928),

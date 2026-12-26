@@ -5,6 +5,144 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — hear a hymn on its review page (EPIC-07 Phase 5h)
+
+- Every review page has a player: Play, Stop, a switch for each voice, and a
+  slow speed. The notes come from the same data as the drawing.
+- `hymn-ingest review <manifest.yaml>` makes such pages for the hymns of a book
+  that are in `corpus/` already.
+
+### Changed — at most five verses under the notes
+
+- A page prints up to five verses under the notes, with numbers when there are
+  more, and the others as text after the music. Only verse 1 is under the notes
+  when the music does not fit one page otherwise, as before.
+- A hymn that just misses one page prints up to two points smaller (staff size
+  15 or 14, not 16), as *God rest you merry* does. One that needs two pages
+  anyway keeps its size, and so does every hymn in a book.
+
+### Added — double bars inside the music
+
+- An arrangement can say where the book prints a thin double bar: `double-bars`
+  lists after which phrases. No. 66 has one.
+- **Breaking:** `Arrangement` has the new field `double_bars`, and
+  `ArrangementViolation` the new case `DoubleBarOutOfRange`.
+
+### Added — beams show the syllables (EPIC-07 Phase 5g)
+
+- The MusicXML importer reads beams. The notes of one beam are one syllable, as if
+  they had a slur, so drafts mark them (`slur: start` / `continue`).
+- The proof sheet prints the beams that were read. LilyPond adds none.
+- The lines of a tune are cut with less room for lost slurs, because fewer are lost.
+
+### Changed — one line for a composer who is also the arranger
+
+- The page leaves out the "arr." line when it would name the composer again. The
+  corpus files keep both credits.
+
+### Changed — beams and slurs follow the syllables
+
+- A beam joins only notes of one syllable. Short notes with a syllable each print
+  with flags. A lower voice without slurs takes its syllables from the tune.
+- A slur no longer prints where one beam covers all its notes. The corpus files
+  keep their slurs: they still say which notes share a syllable.
+- The proof sheet does not change.
+
+### Added — verses in two columns (EPIC-07 Phase 5f)
+
+- `hymn-ingest run` sees when the verses of a page stand in two columns, and reads
+  the left column before the right one. New: `Columns`.
+- A verse line that the page breaks in two becomes one line again, also when its
+  end stands after a bracket in the line above or below. A small letter before a
+  line (`g`, `q`, `s`, `z`) counts as a misread verse number.
+- The `ocr` stage keeps tesseract's table with the place of each word
+  (`p0043.tsv`), not only the text. The next run reads all pages once more.
+- **Breaking:** `Toolbox::read_words` is gone; use `Toolbox::read_places` and
+  `Columns::text`.
+
+### Added — the book's own index (EPIC-07 Phase 3c)
+
+- `hymn-ingest run` reads the index of first lines when the manifest says where it
+  is (`index:` with `first`, `last`, `turn`). New stage `index`, between `segment`
+  and `omr`. Drafts take their first line, title, printed page, author, composer
+  and arranger from it.
+- `hymnals/<slug>/index.yaml` corrects entries by hand. The run compares the
+  printed pages with the pages where the hymns were found.
+- New: `BookIndex`, `IndexEntry`, `IndexPages`, `Picture`, `Turn`, `Roman`,
+  `Draft::name_from`, `Toolbox::draw_index_page`, `Toolbox::read_places`.
+- **Breaking:** `HymnalManifest` and `RunReport` have the new field `index`, and
+  `Stage` has the new variant `Index`.
+
+### Added — drafts cut into lines and syllables (EPIC-07 Phase 5e)
+
+- `hymn-ingest run` cuts verse 1 and the music into lines and marks the syllables
+  of every verse. A chorus becomes the refrain. The review page shows the lines
+  and marks those that do not fit their notes. New: `Syllables`, `Lyrics`,
+  `PhraseCutter`.
+- `hymn-ingest score` counts the line ends that were found, and the words with the
+  right number of syllables (`Ends`).
+
+### Added — `hymn-ingest promote` (EPIC-07 Phase 5d)
+
+- `hymn-ingest promote <book>-<number>` says what is still to do before a draft
+  can go into `corpus/`. With `--reviewed-by <name>` it writes the text, tune,
+  arrangement and pairing there, each with an `x-reviewed` block. It never
+  overwrites a corpus file.
+
+### Added — repair of misread note lengths (EPIC-07 Phase 5c)
+
+- Kernel: `MusicXml::setting_from_pages` corrects dots and lengths that keep the
+  voices of a bar from fitting together. Every changed bar has the new note
+  `LengthsAssumed`.
+
+### Added — hymns with an accompaniment, ALPHA (EPIC-07 Phase 5b)
+
+- Kernel: `MusicXml::setting_from_pages` leaves out a piano or organ part and the
+  lines in which nobody sings. It puts a solo, a choir on two staves and an open
+  score together on two staves. New notes `AccompanimentLeftOut` and
+  `UnsungLineLeftOut`.
+- Drafts of such hymns are rough and have low priority. `Draft::is_alpha` says so,
+  and so do the draft files (`status: alpha`), the run's output and the review
+  pages.
+
+### Added — homr reads the music (EPIC-07 Phase 5a)
+
+- `hymn-ingest run` and `score` read the music with homr. `--reader audiveris`
+  brings back Audiveris. On the ten golden carols homr gets 93% of the notes
+  right, Audiveris 59%. Install it with
+  `uv tool install --python 3.12 'homr[cpu]' && homr --init`.
+- Kernel: `MusicXml::setting_from_pages` reads a hymn whose pages are a file each,
+  and puts printed lines back in page order. New note `PageLeftOut`.
+- `Pipeline::reader`, `MusicReader` and `Toolbox::homr` are new.
+
+### Added — a measure of how well the machine reads (EPIC-07 Phase 4a)
+
+- `hymn-ingest score <manifest.yaml>` compares what was read with the hymns of
+  the same book in `corpus/`: notes, bars, words and signatures, as Markdown
+  tables. Options: `--pages`, `--work`, `--corpus`. It writes no drafts.
+- `RunReport::drafts` holds the drafts of a run.
+
+### Added — drafts and review pages (EPIC-07 Phase 3b)
+
+- `hymn-ingest run` now goes on to write a draft text, tune and arrangement of
+  every hymn to `corpus-incoming/<hymnal>/` (`--incoming` changes the folder).
+  Each draft says in an `x-draft` block where it comes from and what to check.
+  A draft that is there already is never overwritten.
+- It also makes `review/index.html` in the work folder: one page for each hymn,
+  with the scan beside the music and words that were read. Needs LilyPond.
+- Kernel: `MusicXml::setting_with_missing_clefs` corrects staves whose clef the
+  OMR program did not find. `ImportedSetting::systems` holds the printed lines
+  (`tune::PrintedSystem`), and `engrave::Lily::proof` draws them line for line.
+  `Yaml::pd_basis_from_str` reads a public-domain basis.
+- Import: when the staves disagree about the key signature, the one with the
+  most sharps or flats is used and the notes follow it. New notes `KeyAssumed`,
+  `ClefAssumed` and `ClefUnplaced`.
+
+### Fixed — note lengths that are not plain or dotted notes
+
+- A sixth of a whole note (a triplet quarter) was written as `6`, which LilyPond
+  refuses. It is now `4*2/3` for LilyPond and `1/6` in YAML.
+
 ### Added — the ingestion pipeline up to OMR (EPIC-07 Phase 3a)
 
 - `hymn-ingest run <manifest.yaml>` checks the scan, reads the words of every

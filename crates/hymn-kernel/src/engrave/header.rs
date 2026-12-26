@@ -39,8 +39,14 @@ impl Lily {
             fields.push(("composer", composer));
         }
 
-        let arranger = Self::join_credits(hymn.arrangement().arranger.iter());
-        if !arranger.is_empty() {
+        // A composer who arranged their own tune is named once.
+        let (composers, arrangers) = (&hymn.tune().composer, &hymn.arrangement().arranger);
+        let is_same = composers
+            .iter()
+            .map(|c| &c.name)
+            .eq(arrangers.iter().map(|a| &a.name));
+        let arranger = Self::join_credits(arrangers.iter());
+        if !arranger.is_empty() && !is_same {
             fields.push(("arranger", format!("arr. {arranger}")));
         }
 
@@ -54,5 +60,58 @@ impl Lily {
         }
         out.push_str("  tagline = ##f\n}\n");
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::common::CreditRole;
+    use crate::hymn::{HymnId, PairingPolicy};
+    use crate::text::HymnText;
+    use crate::tune::{Arrangement, Tune};
+
+    struct Fixture;
+
+    impl Fixture {
+        /// The header of Amazing Grace to AZMON, arranged by these people.
+        fn header(arrangers: Vec<Credit>) -> String {
+            let mut arrangement = Arrangement::azmon_satb();
+            arrangement.arranger = arrangers;
+            let hymn = Hymn::pair(
+                HymnId::new("amazing-grace-azmon").unwrap(),
+                HymnText::amazing_grace(),
+                Tune::azmon(),
+                arrangement,
+                PairingPolicy::Strict,
+            );
+            Lily::header(&hymn.unwrap(), &EngraveOptions::default())
+        }
+
+        /// The composer of AZMON, credited as its arranger.
+        fn composer_as_arranger() -> Credit {
+            let mut credit = Tune::azmon().composer[0].clone();
+            credit.role = CreditRole::Arranger;
+            credit
+        }
+    }
+
+    #[test]
+    fn engrave_header_lily_header_names_a_composer_who_arranged_once() {
+        let mut credit = Fixture::composer_as_arranger();
+        for years in [credit.years, None] {
+            credit.years = years;
+            let header = Fixture::header(vec![credit.clone()]);
+            assert!(header.contains("composer = "), "{header}");
+            assert!(!header.contains("arranger"), "{header}");
+        }
+    }
+
+    #[test]
+    fn engrave_header_lily_header_keeps_an_arranger_who_worked_with_the_composer() {
+        let mut other = Fixture::composer_as_arranger();
+        other.name = "Lowell Mason".to_owned();
+        let header = Fixture::header(vec![Fixture::composer_as_arranger(), other]);
+        assert!(header.contains("arranger = \"arr. "), "{header}");
     }
 }

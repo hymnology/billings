@@ -115,12 +115,17 @@ impl Tool {
 
     /// True when the program can be started at all.
     pub fn is_installed(&self) -> bool {
+        self.installed_at().is_some()
+    }
+
+    /// Where the program is.
+    pub(crate) fn installed_at(&self) -> Option<PathBuf> {
         if self.program.components().count() > 1 {
-            return self.program.is_file();
+            return self.program.is_file().then(|| self.program.clone());
         }
-        std::env::var_os("PATH").is_some_and(|path| {
-            std::env::split_paths(&path).any(|dir| dir.join(&self.program).is_file())
-        })
+        std::env::split_paths(&std::env::var_os("PATH")?)
+            .map(|dir| dir.join(&self.program))
+            .find(|path| path.is_file())
     }
 
     /// The first of `candidates` that is installed, else the first one.

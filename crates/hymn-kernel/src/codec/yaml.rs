@@ -7,6 +7,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_yaml_ng::{Mapping, Value};
 
+use crate::common::PdBasis;
 use crate::hymn::PairingRecord;
 use crate::hymnal::HymnalPlan;
 use crate::text::HymnText;
@@ -14,6 +15,7 @@ use crate::tune::{Arrangement, Tune};
 
 use super::CodecError;
 use super::form;
+use super::tokens::Token;
 
 /// Namespace for the YAML document codec: one `<aggregate>_from_str` /
 /// `<aggregate>_to_string` pair per aggregate.
@@ -76,6 +78,12 @@ impl Yaml {
 
     fn emit<T: Serialize>(value: &T) -> Result<String, CodecError> {
         serde_yaml_ng::to_string(value).map_err(Into::into)
+    }
+
+    /// Parse a public-domain basis as the corpus files write it: `pre-1931`,
+    /// `dedicated`, or a stated reason.
+    pub fn pd_basis_from_str(s: &str) -> Result<PdBasis, CodecError> {
+        Token::parse_pd_basis(s).map_err(CodecError::message)
     }
 
     /// Parse a `HymnText` from its YAML form.
@@ -160,6 +168,15 @@ mod tests {
     }
 
     #[test]
+    fn codec_yaml_pd_basis_reads_the_corpus_token() {
+        assert_eq!(
+            Yaml::pd_basis_from_str("pre-1931").unwrap(),
+            PdBasis::PublishedBefore(1931)
+        );
+        assert!(Yaml::pd_basis_from_str("pre-war").is_err());
+    }
+
+    #[test]
     fn tune_round_trips() {
         let original = Tune::azmon();
         let yaml = Yaml::tune_to_string(&original).unwrap();
@@ -182,6 +199,22 @@ mod tests {
         let yaml = Yaml::arrangement_to_string(&original).unwrap();
         assert!(yaml.contains("time: 4/4\npickup: '4'\n"), "got: {yaml}");
         assert_eq!(Yaml::arrangement_from_str(&yaml).unwrap(), original);
+    }
+
+    #[test]
+    fn codec_yaml_arrangement_double_bars_round_trip() {
+        let original = Arrangement {
+            double_bars: vec![2, 3],
+            ..Arrangement::azmon_satb()
+        };
+        let yaml = Yaml::arrangement_to_string(&original).unwrap();
+        assert!(
+            yaml.contains("time: 4/4\ndouble-bars:\n- 2\n- 3\n"),
+            "{yaml}"
+        );
+        assert_eq!(Yaml::arrangement_from_str(&yaml).unwrap(), original);
+        let without = Yaml::arrangement_to_string(&Arrangement::azmon_satb()).unwrap();
+        assert!(!without.contains("double-bars"), "{without}");
     }
 
     #[test]

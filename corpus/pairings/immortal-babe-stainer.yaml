@@ -1,0 +1,13 @@
+id: immortal-babe-stainer
+text: immortal-babe
+tune: immortal-babe
+arrangement: immortal-babe-stainer
+policy: strict
+x-reviewed:
+  reviewed-by: Christoph
+  date: 2026-12-24
+  hymnal: christmas-carols-new-and-old
+  number: 70
+  scan-sha256: e954e516a8bba4438c3c57999f36b8272ecef6adf3068ad90da0db8e5821fe79
+  scan-pages: 186-186
+  read-by: tesseract 5.5.6, homr 1.0.0

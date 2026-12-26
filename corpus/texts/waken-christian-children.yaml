@@ -1,0 +1,59 @@
+id: waken-christian-children
+incipit: Waken! Christian children
+language: en
+meter: 6.5.6.5
+stanzas:
+- - Wa-ken! Chris-tian chil-dren,
+  - Up and let us sing,
+  - With glad voice, the prais-es
+  - Of our new-born King.
+- - Up! 'tis meet to wel-come,
+  - With a joy-ous lay,
+  - Christ, the King of Glo-ry,
+  - Born for us to-day.
+- - Come, nor fear to seek Him,
+  - Chil-dren though we be;
+  - Once He said of chil-dren,
+  - “Let them come to Me.”
+- - In a man-ger low-ly,
+  - Sleeps the Heaven-ly Child;
+  - O'er Him fond-ly bend-eth
+  - Ma-ry, Mo-ther mild.
+- - Far a-bove that sta-ble,
+  - Up in Heaven so high,
+  - One bright star out\--shin-eth,
+  - Watch-ing si-lent-ly.
+- - Fear not then to en-ter,
+  - Though we can-not bring
+  - Gold, or myrrh, or in-cense
+  - Fit-ting for a King.
+- - Gifts He ask-eth rich-er,
+  - Offer-ings cost-lier still,
+  - Yet may Chris-tian chil-dren
+  - Bring them if they will.
+- - Bright-er than all jew-els
+  - Shines the mod-est eye;
+  - Best of gifts He lov-eth
+  - In-fant pu-ri-ty.
+- - Haste we then to wel-come,
+  - With a joy-ous lay,
+  - Christ, the King of Glo-ry,
+  - Born for us to-day.
+attribution:
+  authors:
+  - name: Samuel Collingwood Hamerton
+    years: 1833-1872
+origin:
+- collection: Christmas Carols New and Old
+  year: 1871
+  page: No. XVI, p. 37
+rights:
+  public-domain: pre-1931
+x-reviewed:
+  reviewed-by: Christoph
+  date: 2026-12-24
+  hymnal: christmas-carols-new-and-old
+  number: 16
+  scan-sha256: e954e516a8bba4438c3c57999f36b8272ecef6adf3068ad90da0db8e5821fe79
+  scan-pages: 43-43
+  read-by: tesseract 5.5.6
