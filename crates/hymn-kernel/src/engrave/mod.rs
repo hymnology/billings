@@ -137,7 +137,9 @@ pub struct EngraveOptions {
     /// Paper size.
     pub paper: Paper,
     /// Staff height in points; words and titles scale with it. LilyPond's own
-    /// default is 20, too large for a hymn page.
+    /// default is 20, too large for a hymn page. With
+    /// [`LyricPlacement::OnePage`], [`Lily::engrave`] takes up to two points less
+    /// when that puts the hymn on one page.
     pub staff_size: u8,
     /// Optional spelled transposition, applied to the arrangement before
     /// emission (delegates to [`Arrangement::transpose`](crate::tune::Arrangement::transpose)).
@@ -201,6 +203,10 @@ impl Lily {
             None => hymn.arrangement().clone(),
         };
 
+        let opts = &EngraveOptions {
+            staff_size: Self::staff_size(hymn, opts),
+            ..opts.clone()
+        };
         let mut out = Self::preamble(opts.version, opts.paper, opts.staff_size);
         out.push_str(&Self::header(hymn, opts));
         out.push('\n');
@@ -705,6 +711,39 @@ mod tests {
         assert!(!engrave(&short, LyricPlacement::OnePage).contains("\\markup"));
         assert!(engrave(&short, LyricPlacement::VersesAfter).contains("\\bold \"2.\""));
         assert!(!engrave(&long, LyricPlacement::Interlinear).contains("\\markup"));
+    }
+
+    #[test]
+    fn engrave_lily_engrave_prints_a_little_smaller_when_that_saves_a_page() {
+        let size = |verses: usize, lyrics, staff_size| {
+            let mut text = HymnText::amazing_grace();
+            text.stanzas = vec![text.stanzas[0].clone(); verses];
+            let hymn = Hymn::pair(
+                crate::hymn::HymnId::new("verses").unwrap(),
+                text,
+                Tune::azmon(),
+                Arrangement::azmon_satb(),
+                PairingPolicy::Strict,
+            );
+            let opts = EngraveOptions {
+                lyrics,
+                staff_size,
+                ..Default::default()
+            };
+            let src = Lily::engrave(&hymn.unwrap(), &opts).unwrap().into_string();
+            let (_, size) = src.split_once("#(set-global-staff-size ").unwrap();
+            size.split_once(')').unwrap().0.parse::<u8>().unwrap()
+        };
+        assert_eq!(size(17, LyricPlacement::OnePage, 16), 16);
+        // It just misses the page: as little smaller as it needs.
+        assert_eq!(size(19, LyricPlacement::OnePage, 16), 15);
+        assert_eq!(size(21, LyricPlacement::OnePage, 16), 14);
+        // It needs two pages anyway, so they stay easy to read.
+        assert_eq!(size(23, LyricPlacement::OnePage, 16), 16);
+        // The size is the caller's, and so is a placement that names one.
+        assert_eq!(size(19, LyricPlacement::OnePage, 15), 15);
+        assert_eq!(size(19, LyricPlacement::VersesAfter, 16), 16);
+        assert_eq!(size(200, LyricPlacement::OnePage, 1), 1);
     }
 
     #[test]

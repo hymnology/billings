@@ -163,7 +163,8 @@ an intentional layout change must break a golden.
   `LilyVersion` newtype — the surface stayed minimal.
 - **Page layout** (`layout.rs`) is decided in the kernel: about four bars to a
   printed line, ending with a phrase, and `LyricPlacement::OnePage`, which
-  moves verses 2 and up below the music when they do not fit one page. The page
+  prints at most five verses under the notes and the others below the music. A
+  hymn that just misses one page prints up to two points smaller. The page
   height is an estimate; hymn-render's `one_page` test holds it to LilyPond.
 - **Melisma** emits a `__` extender for any syllable whose alignment span
   covers more than one note; the score emits the matching `( )` slur, and

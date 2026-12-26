@@ -36,6 +36,8 @@ const TEXT_GAP: u32 = 36;
 
 /// More verses than this under the notes are hard to read.
 const MOST_VERSES: usize = 5;
+/// How many points smaller the staff may get to save a page.
+const MOST_SMALLER: u8 = 2;
 
 /// LilyPond's default top and bottom margins together, in micrometers.
 const MARGINS_UM: u32 = 15_000;
@@ -113,6 +115,29 @@ impl Lily {
         alignment.stanzas.first().map(|s| s.phrases.len())
     }
 
+    /// The staff size that puts the hymn on one page: the caller's, or else up
+    /// to [`MOST_SMALLER`] points less. The caller's when that does not help,
+    /// or when the caller chose the placement of the verses.
+    pub(super) fn staff_size(hymn: &Hymn, opts: &EngraveOptions) -> u8 {
+        let wanted = opts.staff_size;
+        if opts.lyrics != LyricPlacement::OnePage {
+            return wanted;
+        }
+        let Some(lines) = Self::printed_lines(hymn.arrangement()) else {
+            return wanted;
+        };
+        let verses = Self::selected(hymn, opts);
+        let mut page = Page::new(hymn, opts, &lines, &verses);
+        let smallest = wanted.saturating_sub(MOST_SMALLER).max(1);
+        (smallest..=wanted)
+            .rev()
+            .find(|&size| {
+                page.height = Page::height(opts.paper, size);
+                page.whole().is_some()
+            })
+            .unwrap_or(wanted)
+    }
+
     /// Settle where the verses print: the placement, never
     /// [`LyricPlacement::OnePage`], and how many verses are under the notes. Any
     /// placement but `OnePage` is the caller's choice and stays.
@@ -124,8 +149,8 @@ impl Lily {
                 .map_or(most, |lines| {
                     let page = Page::new(hymn, opts, &lines, &verses);
                     // All on one page, or else at least the music.
-                    let whole = [most, 1].into_iter().find(|&n| page.holds(n, true));
-                    whole.unwrap_or(if page.holds(most, false) { most } else { 1 })
+                    page.whole()
+                        .unwrap_or(if page.holds(most, false) { most } else { 1 })
                 })
                 .min(verses.len()),
             LyricPlacement::VersesAfter => verses.len().min(1),
@@ -177,6 +202,14 @@ impl Page {
 
     fn times(count: usize, height: u32) -> u32 {
         u32::try_from(count).map_or(u32::MAX, |n| n.saturating_mul(height))
+    }
+
+    /// How many verses are under the notes when the page holds the whole hymn:
+    /// as many as may be, or else one.
+    fn whole(&self) -> Option<usize> {
+        [self.texts.len().min(MOST_VERSES), 1]
+            .into_iter()
+            .find(|&n| self.holds(n, true))
     }
 
     /// Whether the page holds the music with this many verses under the notes,

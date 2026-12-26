@@ -95,16 +95,18 @@ fn hymns_take_one_page_whenever_the_five_verse_limit_allows_it() {
                     let fits = |lyrics| Corpus::is_one_page(ly, hymn, lyrics, out_dir);
                     let id = hymn.id();
                     assert!((1..=5).contains(&under_notes), "{id}: {under_notes}");
+                    let one_page = fits(LyricPlacement::OnePage);
                     if verses <= 5 {
                         let all_fit = fits(LyricPlacement::Interlinear);
-                        assert_eq!(under_notes == verses, all_fit, "{id}");
+                        assert!(under_notes == verses || !all_fit, "{id}");
+                        assert!(under_notes < verses || one_page, "{id}");
                     }
+                    // Smaller notes are worth it only when they save a page.
+                    let usual_size = chosen.as_str().contains("staff-size 16)");
+                    assert!(usual_size || one_page, "{id}");
                     // A second page only when one verse under the notes needs
                     // it too.
-                    assert!(
-                        fits(LyricPlacement::OnePage) || !fits(LyricPlacement::VersesAfter),
-                        "{id}"
-                    );
+                    assert!(one_page || !fits(LyricPlacement::VersesAfter), "{id}");
                 }
             });
         }

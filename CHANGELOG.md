@@ -10,7 +10,9 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 - A page prints up to five verses under the notes, with numbers when there are
   more, and the others as text after the music. Only verse 1 is under the notes
   when the music does not fit one page otherwise, as before.
-- *God rest you merry* has seven verses and now takes two pages.
+- A hymn that just misses one page prints up to two points smaller (staff size
+  15 or 14, not 16), as *God rest you merry* does. One that needs two pages
+  anyway keeps its size, and so does every hymn in a book.
 
 ### Added — double bars inside the music
 
