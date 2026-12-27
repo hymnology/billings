@@ -43,6 +43,11 @@ debt items were spot-checked against the code and look open. Two tracked items
 added. No new deep review was run; the pickup, note-split and line-break code is
 newer than the last one.
 
+**Refreshed 2026-12-26** (at `33d0122`, after EPIC-07 closed): still no source
+markers. The 11 open 🤖 debt items were checked against the code: all still open,
+two of them smaller now (notes below). No new deep review was run.
+`crates/hymn-ingest` is newer than the last one, so no deep review covers it.
+
 ## Tracked debt
 <!-- Human-authored and code-comment-sourced items. -->
 
@@ -89,14 +94,14 @@ LilyPond escaping was checked and is clean (all user text goes through
 
 **Debt**
 
-- [ ] 🤖 **No subprocess timeout** — `cmd.output()` blocks forever if LilyPond hangs; the temp dir leaks. Suggested: spawn with a deadline, `RenderError::Timeout`, drop-guard cleanup. (`crates/hymn-render/src/lib.rs:447`, `:144`)
-- [ ] 🤖 **`pair` does not check the arrangement against the tune** — no `Arrangement::check`, no soprano-vs-melody check; part views reuse the melody alignment for every voice; `Force` stores an empty alignment silently. (`crates/hymn-kernel/src/hymn/mod.rs:231-321`)
+- [ ] 🤖 **No subprocess timeout** — `cmd.output()` blocks forever if LilyPond hangs; the temp dir leaks. Suggested: spawn with a deadline, `RenderError::Timeout`, drop-guard cleanup. (`crates/hymn-render/src/lib.rs:485`, `:147`) *2026-12-26: `hymn-ingest` calls `pdfinfo` the same way (`crates/hymn-ingest/src/inventory.rs:148`).*
+- [ ] 🤖 **`pair` does not check the arrangement against the tune** — no `Arrangement::check`, no soprano-vs-melody check; part views reuse the melody alignment for every voice; `Force` stores an empty alignment silently. (`crates/hymn-kernel/src/hymn/mod.rs:273-331`) *2026-12-26: smaller now — `Hymn::validate` runs `Arrangement::check` (`hymn/validate.rs:67`); `pair` itself still does not.*
 - [ ] 🤖 **Alignment overrides are not validated** — counts, note ranges and stanza refs taken verbatim; bad refs skipped silently later. Suggested: validate → `AlignError`. (`crates/hymn-kernel/src/hymn/alignment.rs:179`)
 - [ ] 🤖 **Syllable-bearing-note rule implemented three times** — copies disagree at >255 notes and on a leading `Continue`. Suggested: one helper on `Phrase`; property test that all agree. (`tune/melody.rs:98`, `hymn/alignment.rs:99`, `classify/identity.rs:23`)
 - [ ] 🤖 **YAML round-trip gaps** — credits regrouped by role (order lost); `PdBasis::Other("dedicated")` re-parses as `Dedicated`; `x-` keys dropped silently. (`codec/form.rs:158`, `codec/tokens.rs:241`, `codec/yaml.rs:39`)
 - [ ] 🤖 **Unvalidated `TimeSig` / `YearRange`** — `0/0`, `4/0`, `5/3` reach `\time`; start > end accepted. Suggested: validate in the codec and in constructors. (`codec/tokens.rs:159`, `:208`; `tune/duration.rs:88`; `common.rs:99`)
 - [ ] 🤖 **`Hymnal::compose` too lenient** — duplicate plan id reads as `UnknownHymn`; duplicate/unused supplied hymns dropped silently; `starts` length mismatch ignored. Suggested: `DuplicateInPlan`, `UnusedHymn`, `StartsLenMismatch`. (`crates/hymn-kernel/src/hymnal/mod.rs:179`)
-- [ ] 🤖 **`Lily::book` ignores per-entry options** — hard-codes `EngraveOptions::default()`; missing syllable refs skipped silently. (`crates/hymn-kernel/src/engrave/book.rs:60`)
+- [ ] 🤖 **`Lily::book` ignores per-entry options** — hard-codes `EngraveOptions::default()`; missing syllable refs skipped silently. (`crates/hymn-kernel/src/engrave/book.rs:51`) *2026-12-26: smaller now — paper and staff size come from `BookOptions`; the other options are still the defaults.*
 - [ ] 🤖 **`HymnClass` code does not round-trip** — empty capacity displays `"CM ⋈ "` but will not parse; capacity >255 saturates; `"05"` accepted. (`crates/hymn-kernel/src/classify/code.rs:155`)
 - [ ] 🤖 **Thin test coverage** — no test for `PairError::RefrainMismatch`, `AlignError::PhraseCountMismatch`, matching tiers `IncipitPrefix`/`ContourOnly`; few `pitch.rs` edge tests; ~~render cache/collect logic untested without LilyPond~~ (stub binary added 2026-12-19); fixed scratch dirs collide in parallel runs; no hostile-string `Lily::book` golden.
 - [ ] 🤖 **Dead/stale surface** — `TuneTexture::refrain_capacity` always `None`, `repeat` always `Once`; `lib.rs` still says "Nothing is implemented yet beyond this scaffold". (`classify/texture.rs:54-70`, `lib.rs:17`)
