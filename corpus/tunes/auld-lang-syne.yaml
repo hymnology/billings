@@ -1,0 +1,143 @@
+id: auld-lang-syne
+name: AULD LANG SYNE
+melody:
+- - pitch: C4
+    dur: '4'
+  - pitch: F4
+    dur: '4.'
+  - pitch: F4
+    dur: '8'
+  - pitch: F4
+    dur: '4'
+  - pitch: A4
+    dur: '4'
+  - pitch: G4
+    dur: '4.'
+  - pitch: F4
+    dur: '8'
+  - pitch: G4
+    dur: '4'
+- - pitch: A4
+    dur: '4'
+  - pitch: F4
+    dur: '4.'
+  - pitch: F4
+    dur: '8'
+  - pitch: A4
+    dur: '4'
+  - pitch: C5
+    dur: '4'
+  - pitch: D5
+    dur: '2.'
+- - pitch: D5
+    dur: '4'
+  - pitch: C5
+    dur: '4.'
+  - pitch: A4
+    dur: '8'
+  - pitch: A4
+    dur: '4'
+  - pitch: F4
+    dur: '4'
+  - pitch: G4
+    dur: '4.'
+  - pitch: F4
+    dur: '8'
+  - pitch: G4
+    dur: '4'
+- - pitch: A4
+    dur: '4'
+  - pitch: F4
+    dur: '4.'
+    slur: start
+  - pitch: D4
+    dur: '8'
+    slur: continue
+  - pitch: D4
+    dur: '4'
+    slur: start
+  - pitch: C4
+    dur: '4'
+    slur: continue
+  - pitch: F4
+    dur: '2.'
+- - pitch: D5
+    dur: '4'
+  - pitch: C5
+    dur: '4.'
+    slur: start
+  - pitch: A4
+    dur: '8'
+    slur: continue
+  - pitch: A4
+    dur: '4'
+    slur: start
+  - pitch: F4
+    dur: '4'
+    slur: continue
+  - pitch: G4
+    dur: '4.'
+  - pitch: F4
+    dur: '8'
+  - pitch: G4
+    dur: '4'
+- - pitch: D5
+    dur: '4'
+  - pitch: C5
+    dur: '4.'
+    slur: start
+  - pitch: A4
+    dur: '8'
+    slur: continue
+  - pitch: A4
+    dur: '4'
+    slur: start
+  - pitch: C5
+    dur: '4'
+    slur: continue
+  - pitch: D5
+    dur: '2.'
+- - pitch: F5
+    dur: '4'
+  - pitch: C5
+    dur: '4.'
+  - pitch: A4
+    dur: '8'
+  - pitch: A4
+    dur: '4'
+  - pitch: F4
+    dur: '4'
+  - pitch: G4
+    dur: '4.'
+  - pitch: F4
+    dur: '8'
+  - pitch: G4
+    dur: '4'
+- - pitch: A4
+    dur: '8'
+    slur: start
+  - pitch: G4
+    dur: '8'
+    slur: continue
+  - pitch: F4
+    dur: '4.'
+    slur: start
+  - pitch: D4
+    dur: '8'
+    slur: continue
+  - pitch: D4
+    dur: '4'
+    slur: start
+  - pitch: C4
+    dur: '4'
+    slur: continue
+  - pitch: F4
+    dur: '2.'
+composer:
+- name: Scottish traditional
+origin:
+- collection: An Online Christmas Songbook
+  year: 1999
+  page: auld_lang_syne.html
+rights:
+  public-domain: pre-1931

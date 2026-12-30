@@ -1,0 +1,43 @@
+id: auld-lang-syne
+incipit: Should auld acquaintance be forgot
+title: Auld Lang Syne
+language: en
+meter: 8.6.8.4
+stanzas:
+- - Should auld ac-quaint-ance be for-got,
+  - And nev-er brought to mind?
+  - Should auld ac-quaint-ance be for-got,
+  - And days of auld lang syne?
+- - We twa hae run a-bout the braes,
+  - An pou'd the go-wans fine;
+  - But we've wan-der'd mony a wear-y fitt,
+  - Sin auld lang syne.
+- - We twa hae paid-l'd in the burn,
+  - Frae morn-ing sun till dine;
+  - But seas be-tween us braid hae roar'd,
+  - Sin auld lang syne.
+- - And there's a hand, my trust-y fiere!
+  - and gie's a hand o' thine!
+  - We'll take a right gude-wil-lie waught,
+  - For auld lang syne.
+- - And sure-ly ye'll be your pint stowp!
+  - And sure-ly I'll be mine!
+  - We'll take a cup o' kind-ness yet,
+  - For auld lang syne.
+refrain:
+- For auld lang syne, my dear,
+- For auld lang syne;
+- We'll tak' a cup o' kind-ness yet
+- For auld lang syne.
+attribution:
+  authors:
+  - name: Robert Burns
+    years: 1759-1796
+origin:
+- collection: An Online Christmas Songbook
+  year: 1999
+  page: auld_lang_syne.html
+topics:
+- New Year
+rights:
+  public-domain: pre-1931

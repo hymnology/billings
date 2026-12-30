@@ -1,0 +1,486 @@
+id: auld-lang-syne-satb
+tune: auld-lang-syne
+key: F major
+time: 4/4
+pickup: '4'
+voices:
+  soprano:
+  - - pitch: C4
+      dur: '4'
+    - pitch: F4
+      dur: '4.'
+    - pitch: F4
+      dur: '8'
+    - pitch: F4
+      dur: '4'
+    - pitch: A4
+      dur: '4'
+    - pitch: G4
+      dur: '4.'
+    - pitch: F4
+      dur: '8'
+    - pitch: G4
+      dur: '4'
+  - - pitch: A4
+      dur: '4'
+    - pitch: F4
+      dur: '4.'
+    - pitch: F4
+      dur: '8'
+    - pitch: A4
+      dur: '4'
+    - pitch: C5
+      dur: '4'
+    - pitch: D5
+      dur: '2.'
+  - - pitch: D5
+      dur: '4'
+    - pitch: C5
+      dur: '4.'
+    - pitch: A4
+      dur: '8'
+    - pitch: A4
+      dur: '4'
+    - pitch: F4
+      dur: '4'
+    - pitch: G4
+      dur: '4.'
+    - pitch: F4
+      dur: '8'
+    - pitch: G4
+      dur: '4'
+  - - pitch: A4
+      dur: '4'
+    - pitch: F4
+      dur: '4.'
+      slur: start
+    - pitch: D4
+      dur: '8'
+      slur: continue
+    - pitch: D4
+      dur: '4'
+      slur: start
+    - pitch: C4
+      dur: '4'
+      slur: continue
+    - pitch: F4
+      dur: '2.'
+  - - pitch: D5
+      dur: '4'
+    - pitch: C5
+      dur: '4.'
+      slur: start
+    - pitch: A4
+      dur: '8'
+      slur: continue
+    - pitch: A4
+      dur: '4'
+      slur: start
+    - pitch: F4
+      dur: '4'
+      slur: continue
+    - pitch: G4
+      dur: '4.'
+    - pitch: F4
+      dur: '8'
+    - pitch: G4
+      dur: '4'
+  - - pitch: D5
+      dur: '4'
+    - pitch: C5
+      dur: '4.'
+      slur: start
+    - pitch: A4
+      dur: '8'
+      slur: continue
+    - pitch: A4
+      dur: '4'
+      slur: start
+    - pitch: C5
+      dur: '4'
+      slur: continue
+    - pitch: D5
+      dur: '2.'
+  - - pitch: F5
+      dur: '4'
+    - pitch: C5
+      dur: '4.'
+    - pitch: A4
+      dur: '8'
+    - pitch: A4
+      dur: '4'
+    - pitch: F4
+      dur: '4'
+    - pitch: G4
+      dur: '4.'
+    - pitch: F4
+      dur: '8'
+    - pitch: G4
+      dur: '4'
+  - - pitch: A4
+      dur: '8'
+      slur: start
+    - pitch: G4
+      dur: '8'
+      slur: continue
+    - pitch: F4
+      dur: '4.'
+      slur: start
+    - pitch: D4
+      dur: '8'
+      slur: continue
+    - pitch: D4
+      dur: '4'
+      slur: start
+    - pitch: C4
+      dur: '4'
+      slur: continue
+    - pitch: F4
+      dur: '2.'
+  alto:
+  - - pitch: C4
+      dur: '4'
+    - pitch: C4
+      dur: '4.'
+    - pitch: C4
+      dur: '8'
+    - pitch: C4
+      dur: '4'
+    - pitch: F4
+      dur: '4'
+    - pitch: E4
+      dur: '4.'
+    - pitch: D4
+      dur: '8'
+    - pitch: E4
+      dur: '4'
+  - - pitch: E4
+      dur: '4'
+    - pitch: F4
+      dur: '4.'
+    - pitch: F4
+      dur: '8'
+    - pitch: F4
+      dur: '4'
+    - pitch: F4
+      dur: '4'
+    - pitch: F4
+      dur: '2.'
+  - - pitch: F4
+      dur: '4'
+    - pitch: F4
+      dur: '4.'
+    - pitch: F4
+      dur: '8'
+    - pitch: F4
+      dur: '4'
+    - pitch: F4
+      dur: '4'
+    - pitch: E4
+      dur: '4.'
+    - pitch: D4
+      dur: '8'
+    - pitch: E4
+      dur: '4'
+  - - pitch: E4
+      dur: '4'
+    - pitch: D4
+      dur: '4.'
+      slur: start
+    - pitch: A3
+      dur: '8'
+      slur: continue
+    - pitch: Bb3
+      dur: '4'
+      tie: true
+    - pitch: Bb3
+      dur: '4'
+    - pitch: A3
+      dur: '2.'
+  - - pitch: F4
+      dur: '4'
+    - pitch: F4
+      dur: '2'
+    - pitch: F4
+      dur: '2'
+    - pitch: E4
+      dur: '4.'
+    - pitch: D4
+      dur: '8'
+    - pitch: E4
+      dur: '4'
+  - - pitch: E4
+      dur: '4'
+    - pitch: F4
+      dur: '2'
+    - pitch: F4
+      dur: '2'
+    - pitch: F4
+      dur: '2.'
+  - - pitch: F4
+      dur: '4'
+    - pitch: F4
+      dur: '4.'
+    - pitch: F4
+      dur: '8'
+    - pitch: F4
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+    - pitch: E4
+      dur: '4.'
+    - pitch: D4
+      dur: '8'
+    - pitch: E4
+      dur: '4'
+  - - pitch: E4
+      dur: '4'
+    - pitch: D4
+      dur: '4.'
+      slur: start
+    - pitch: A3
+      dur: '8'
+      slur: continue
+    - pitch: Bb3
+      dur: '2'
+    - pitch: A3
+      dur: '2.'
+  tenor:
+  - - pitch: C4
+      dur: '4'
+    - pitch: A3
+      dur: '4.'
+    - pitch: Bb3
+      dur: '8'
+    - pitch: A3
+      dur: '4'
+    - pitch: C4
+      dur: '4'
+    - pitch: C4
+      dur: '4.'
+    - pitch: A3
+      dur: '8'
+    - pitch: Bb3
+      dur: '4'
+  - - pitch: C4
+      dur: '4'
+    - pitch: A3
+      dur: '4.'
+    - pitch: A3
+      dur: '8'
+    - pitch: C4
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: Bb3
+      dur: '2.'
+  - - pitch: Bb3
+      dur: '4'
+    - pitch: C4
+      dur: '4.'
+    - pitch: C4
+      dur: '8'
+    - pitch: C4
+      dur: '4'
+    - pitch: A3
+      dur: '4'
+    - pitch: C4
+      dur: '4.'
+    - pitch: A3
+      dur: '8'
+    - pitch: Bb3
+      dur: '4'
+  - - pitch: C4
+      dur: '4'
+    - pitch: A3
+      dur: '4.'
+      slur: start
+    - pitch: F3
+      dur: '8'
+      slur: continue
+    - pitch: F3
+      dur: '4'
+      slur: start
+    - pitch: E3
+      dur: '4'
+      slur: continue
+    - pitch: F3
+      dur: '2.'
+  - - pitch: Bb3
+      dur: '4'
+    - pitch: A3
+      dur: '4.'
+      slur: start
+    - pitch: C4
+      dur: '8'
+      slur: continue
+    - pitch: C4
+      dur: '2'
+    - pitch: C4
+      dur: '4.'
+    - pitch: A3
+      dur: '8'
+    - pitch: Bb3
+      dur: '4'
+  - - pitch: Bb3
+      dur: '4'
+    - pitch: A3
+      dur: '4.'
+      slur: start
+    - pitch: C4
+      dur: '8'
+      slur: continue
+    - pitch: C4
+      dur: '4'
+      slur: start
+    - pitch: A3
+      dur: '4'
+      slur: continue
+    - pitch: Bb3
+      dur: '2.'
+  - - pitch: D4
+      dur: '4'
+    - pitch: C4
+      dur: '4.'
+    - pitch: C4
+      dur: '8'
+    - pitch: C4
+      dur: '4'
+    - pitch: F3
+      dur: '4'
+    - pitch: C4
+      dur: '4.'
+    - pitch: C4
+      dur: '8'
+    - pitch: C4
+      dur: '4'
+  - - pitch: A3
+      dur: '4'
+    - pitch: A3
+      dur: '4.'
+      slur: start
+    - pitch: F3
+      dur: '8'
+      slur: continue
+    - pitch: F3
+      dur: '4'
+      slur: start
+    - pitch: E3
+      dur: '4'
+      slur: continue
+    - pitch: F3
+      dur: '2.'
+  bass:
+  - - pitch: C4
+      dur: '4'
+    - pitch: F3
+      dur: '4.'
+    - pitch: G3
+      dur: '8'
+    - pitch: A3
+      dur: '4'
+    - pitch: F3
+      dur: '4'
+    - pitch: C3
+      dur: '4.'
+    - pitch: C3
+      dur: '8'
+    - pitch: C3
+      dur: '4'
+  - - pitch: C3
+      dur: '4'
+    - pitch: F3
+      dur: '4.'
+    - pitch: F3
+      dur: '8'
+    - pitch: F3
+      dur: '4'
+    - pitch: F3
+      dur: '4'
+    - pitch: Bb3
+      dur: '2.'
+  - - pitch: Bb3
+      dur: '4'
+    - pitch: A3
+      dur: '4.'
+    - pitch: F3
+      dur: '8'
+    - pitch: F3
+      dur: '4'
+    - pitch: F3
+      dur: '4'
+    - pitch: C3
+      dur: '4.'
+    - pitch: C3
+      dur: '8'
+    - pitch: C3
+      dur: '4'
+  - - pitch: C3
+      dur: '4'
+    - pitch: D3
+      dur: '4.'
+      tie: true
+    - pitch: D3
+      dur: '8'
+    - pitch: Bb2
+      dur: '4'
+      slur: start
+    - pitch: C3
+      dur: '4'
+      slur: continue
+    - pitch: F2
+      dur: '2.'
+  - - pitch: F3
+      dur: '4'
+    - pitch: F3
+      dur: '2'
+    - pitch: F3
+      dur: '4'
+      slur: start
+    - pitch: A2
+      dur: '4'
+      slur: continue
+    - pitch: C3
+      dur: '4.'
+    - pitch: C3
+      dur: '8'
+    - pitch: C3
+      dur: '4'
+  - - pitch: C3
+      dur: '4'
+    - pitch: F3
+      dur: '2'
+    - pitch: F3
+      dur: '2'
+    - pitch: Bb3
+      dur: '2.'
+  - - pitch: Bb3
+      dur: '4'
+    - pitch: A3
+      dur: '4.'
+    - pitch: F3
+      dur: '8'
+    - pitch: F3
+      dur: '4'
+    - pitch: A2
+      dur: '4'
+    - pitch: C3
+      dur: '4.'
+    - pitch: C3
+      dur: '8'
+    - pitch: C3
+      dur: '4'
+  - - pitch: C#3
+      dur: '4'
+    - pitch: D3
+      dur: '2'
+    - pitch: Bb2
+      dur: '4'
+      slur: start
+    - pitch: C3
+      dur: '4'
+      slur: continue
+    - pitch: F2
+      dur: '2.'
+rights:
+  public-domain: traditional
