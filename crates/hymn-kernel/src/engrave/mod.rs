@@ -779,6 +779,32 @@ mod tests {
     }
 
     #[test]
+    fn engrave_lily_engrave_prints_every_second_of_five_verses_bold() {
+        let bold = |verses: usize| -> Vec<bool> {
+            let mut text = HymnText::amazing_grace();
+            text.stanzas = vec![text.stanzas[0].clone(); verses];
+            let hymn = Hymn::pair(
+                crate::hymn::HymnId::new("verses").unwrap(),
+                text,
+                Tune::azmon(),
+                Arrangement::azmon_satb(),
+                PairingPolicy::Strict,
+            );
+            let src = Lily::engrave(&hymn.unwrap(), &EngraveOptions::default()).unwrap();
+            src.as_str()
+                .lines()
+                .filter(|line| line.contains("\\lyricmode"))
+                .map(|line| line.contains("LyricText.font-series = #'bold"))
+                .collect()
+        };
+        assert_eq!(bold(5), [false, true, false, true, false]);
+        // The other verses are text after the music; these five are as above.
+        assert_eq!(bold(6), [false, true, false, true, false]);
+        // Four are easy to tell apart.
+        assert_eq!(bold(4), [false; 4]);
+    }
+
+    #[test]
     fn stanza_selection_limits_verses() {
         // Amazing Grace fixture has one stanza; selecting only stanza 5 yields
         // no verse blocks but still a valid score.

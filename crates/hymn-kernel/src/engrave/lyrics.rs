@@ -31,6 +31,10 @@ pub(super) struct Verses {
 }
 
 impl Lily {
+    /// From this many verses under the notes on, every second one is bold, so
+    /// that the eye keeps to its line.
+    const MANY_VERSES: usize = 5;
+
     /// Spreadsheet-column letters for `i`, starting at `first` (`b'A'` or
     /// `b'a'`): 0 → `A`, 25 → `Z`, 26 → `AA`, 27 → `AB`, … Every index gets a
     /// distinct, all-letter name, as LilyPond variable names require.
@@ -205,6 +209,9 @@ impl Lily {
             }
             if !verses.after.is_empty() {
                 line.insert_str(0, &format!("\\set stanza = \"{}.\" ", stanza + 1));
+            }
+            if verses.under_notes.len() >= Self::MANY_VERSES && nth % 2 == 1 {
+                line.insert_str(0, "\\override LyricText.font-series = #'bold ");
             }
             defs.push_str(&format!("{name} = \\lyricmode {{ {line} }}\n"));
             names.push(name);

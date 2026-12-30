@@ -5,6 +5,11 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Changed — bold even verses when five are under the notes
+
+- With five or more verses under the notes, verses 2 and 4 (every second line)
+  print bold, so that each line is easy to follow. The chorus stays plain.
+
 ### Added — hear a hymn on its review page (EPIC-07 Phase 5h)
 
 - Every review page has a player: Play, Stop, a switch for each voice, and a
