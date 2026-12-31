@@ -24,6 +24,7 @@ mod lyrics;
 mod pitchname;
 mod proof;
 mod score;
+mod width;
 
 pub use book::BookOptions;
 
@@ -228,6 +229,7 @@ impl Lily {
             &lyric_vars,
             "",
             verses.placement,
+            Self::word_gap(hymn, opts, &verses),
             midi,
         ));
         out.push_str(&Self::verses_after(hymn, &verses));

@@ -84,7 +84,10 @@ verseAb = \lyricmode { While shep -- herds watched their flocks by night All sea
           \new Voice = "bass" { \voiceTwo \bassa }
         >>
       >>
-      \layout { indent = 0 }
+      \layout {
+        indent = 0
+        \context { \Lyrics \override LyricSpace.minimum-distance = #1.0 }
+      }
     }
   }
   \bookpart {
@@ -97,7 +100,10 @@ verseAb = \lyricmode { While shep -- herds watched their flocks by night All sea
         >>
         \new Lyrics \with { ignoreMelismata = ##t } \lyricsto "soprano" \verseAb
       >>
-      \layout { indent = 0 }
+      \layout {
+        indent = 0
+        \context { \Lyrics \override LyricSpace.minimum-distance = #1.0 }
+      }
     }
   }
   \bookpart {

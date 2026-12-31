@@ -61,6 +61,7 @@ impl Lily {
             &[],
             "",
             LyricPlacement::Interlinear,
+            "",
             None,
         ));
         Some(LilySource::from_raw(out))

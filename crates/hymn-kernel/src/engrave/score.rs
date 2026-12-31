@@ -156,12 +156,14 @@ impl Lily {
     /// the highest voice present (soprano in a full setting); with no voice at
     /// all, no lyric lines are emitted. Each lyric line sets
     /// `ignoreMelismata`, so the lyric tokens alone (one per note, from the
-    /// alignment) place the syllables; slurs and ties do not.
+    /// alignment) place the syllables; slurs and ties do not. `word_gap` is the
+    /// `\layout` line from [`Lily::word_gap`].
     pub(crate) fn score_block(
         arr: &Arrangement,
         lyric_vars: &[String],
         suffix: &str,
         lyrics: LyricPlacement,
+        word_gap: &str,
         midi: Option<u16>,
     ) -> String {
         let has = |v: Voice| arr.part(v).is_some();
@@ -226,7 +228,9 @@ impl Lily {
         }
 
         // The first line is as wide as the others.
-        s.push_str("  >>\n  \\layout { indent = 0 }\n");
+        s.push_str(&format!(
+            "  >>\n  \\layout {{\n    indent = 0\n{word_gap}  }}\n"
+        ));
         if let Some(tempo) = midi {
             s.push_str(&format!("  \\midi {{ \\tempo 4 = {tempo} }}\n"));
         }
@@ -263,6 +267,7 @@ mod tests {
                 &["verseA".to_owned()],
                 "",
                 LyricPlacement::Interlinear,
+                "",
                 None,
             )
         }
@@ -333,7 +338,7 @@ mod tests {
                 pickup,
                 ..Arrangement::azmon_satb()
             };
-            assert!(Fixture::score(&arr).contains("\n  \\layout { indent = 0 }\n"));
+            assert!(Fixture::score(&arr).contains("\n  \\layout {\n    indent = 0\n"));
         }
     }
 

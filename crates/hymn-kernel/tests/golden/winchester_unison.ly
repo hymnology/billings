@@ -35,5 +35,8 @@ verseA = \lyricmode { While shep -- herds watched their flocks by night All seat
     >>
     \new Lyrics \with { ignoreMelismata = ##t } \lyricsto "soprano" \verseA
   >>
-  \layout { indent = 0 }
+  \layout {
+    indent = 0
+    \context { \Lyrics \override LyricSpace.minimum-distance = #1.0 }
+  }
 }

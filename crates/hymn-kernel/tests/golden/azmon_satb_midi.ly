@@ -68,6 +68,9 @@ verseA = \lyricmode { A -- maz -- ing grace how sweet the sound That saved a wre
       \new Voice = "bass" { \voiceTwo \bass }
     >>
   >>
-  \layout { indent = 0 }
+  \layout {
+    indent = 0
+    \context { \Lyrics \override LyricSpace.minimum-distance = #1.0 }
+  }
   \midi { \tempo 4 = 90 }
 }

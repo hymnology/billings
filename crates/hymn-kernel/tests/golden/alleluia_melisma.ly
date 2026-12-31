@@ -32,5 +32,8 @@ verseA = \lyricmode { Al -- le -- lu -- ia __ _ }
     >>
     \new Lyrics \with { ignoreMelismata = ##t } \lyricsto "soprano" \verseA
   >>
-  \layout { indent = 0 }
+  \layout {
+    indent = 0
+    \context { \Lyrics \override LyricSpace.minimum-distance = #1.0 }
+  }
 }

@@ -11,6 +11,12 @@ pre-1.0 and unpublished, so a minor change may still break the API.
   refrain and sources. A wrong name gives the list of good ones.
 - `HymnText::plain_text` lays out that page.
 
+### Changed — more space between the words
+
+- The gap between two words under the notes is at least one staff space, about
+  twice as wide as before. A hymn with a line that has no room for it keeps the
+  old gap, so that no line runs past the right margin: *The Manger Throne* does.
+
 ### Changed — bold even verses when five are under the notes
 
 - With five or more verses under the notes, verses 2 and 4 (every second line)

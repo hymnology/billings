@@ -53,7 +53,7 @@ impl Lily {
             staff_size: opts.staff_size,
             ..Default::default()
         };
-        let mut parts: Vec<(usize, Verses, Vec<String>)> = Vec::new();
+        let mut parts: Vec<(usize, Verses, Vec<String>, &str)> = Vec::new();
         for (i, entry) in hymnal.entries().enumerate() {
             let suffix = Self::entry_suffix(i);
             let arr = entry.hymn.arrangement();
@@ -66,7 +66,8 @@ impl Lily {
             let verses = Self::verses(&entry.hymn, &entry_opts);
             let (lyric_defs, lyric_vars) = Self::lyric_definitions(&entry.hymn, &verses, &suffix);
             out.push_str(&lyric_defs);
-            parts.push((i, verses, lyric_vars));
+            let word_gap = Self::word_gap(&entry.hymn, &entry_opts, &verses);
+            parts.push((i, verses, lyric_vars, word_gap));
         }
 
         // The book: title, one bookpart per entry, then the index back matter.
@@ -77,7 +78,7 @@ impl Lily {
         ));
 
         let midi = opts.midi.then_some(opts.midi_tempo);
-        for (entry, (i, verses, lyric_vars)) in hymnal.entries().zip(&parts) {
+        for (entry, (i, verses, lyric_vars, word_gap)) in hymnal.entries().zip(&parts) {
             let suffix = Self::entry_suffix(*i);
             out.push_str("  \\bookpart {\n");
             out.push_str(&format!(
@@ -90,6 +91,7 @@ impl Lily {
                 lyric_vars,
                 &suffix,
                 verses.placement,
+                word_gap,
                 midi,
             );
             score.push_str(&Self::verses_after(&entry.hymn, verses));

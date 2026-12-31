@@ -30,6 +30,18 @@ pub(super) struct Verses {
     after: Vec<usize>,
 }
 
+impl Verses {
+    /// The stanzas under the notes, from the top.
+    pub(super) fn under_notes(&self) -> &[usize] {
+        &self.under_notes
+    }
+
+    /// Whether the `nth` verse under the notes prints bold.
+    pub(super) fn is_bold(&self, nth: usize) -> bool {
+        self.under_notes.len() >= Lily::MANY_VERSES && nth % 2 == 1
+    }
+}
+
 impl Lily {
     /// From this many verses under the notes on, every second one is bold, so
     /// that the eye keeps to its line.
@@ -148,6 +160,40 @@ impl Lily {
         }
     }
 
+    /// The syllables a verse sings on one phrase of the tune, each with its notes.
+    /// `chorus` is the phrase that opens the chorus, which only the first verse
+    /// has under the notes.
+    pub(super) fn sung(
+        hymn: &Hymn,
+        stanza: usize,
+        first: bool,
+        chorus: Option<usize>,
+        phrase: usize,
+    ) -> Vec<(&Syllable, Range<u16>)> {
+        let text = hymn.text();
+        if let Some(line) = chorus.and_then(|chorus| phrase.checked_sub(chorus)) {
+            let words = text.refrain.as_ref().and_then(|r| r.lines.get(line));
+            let notes = hymn.alignment().refrain.as_ref();
+            return match (words, notes.and_then(|r| r.phrases.get(line))) {
+                (Some(words), Some(notes)) if first => {
+                    words.syllables.iter().zip(notes.iter().cloned()).collect()
+                }
+                _ => Vec::new(),
+            };
+        }
+        let spans = hymn.alignment().stanzas.get(stanza);
+        spans
+            .and_then(|s| s.phrases.get(phrase))
+            .into_iter()
+            .flatten()
+            .filter_map(|span| {
+                let r = span.syllable;
+                let line = text.stanzas.get(r.stanza)?.lines.get(r.line)?;
+                Some((line.syllables.get(r.index)?, span.notes.clone()))
+            })
+            .collect()
+    }
+
     /// One stanza's lyric line, built by walking its alignment spans in order and
     /// resolving each to its authored syllable.
     fn stanza_lyrics(hymn: &Hymn, stanza: usize) -> String {
@@ -210,7 +256,7 @@ impl Lily {
             if !verses.after.is_empty() {
                 line.insert_str(0, &format!("\\set stanza = \"{}.\" ", stanza + 1));
             }
-            if verses.under_notes.len() >= Self::MANY_VERSES && nth % 2 == 1 {
+            if verses.is_bold(nth) {
                 line.insert_str(0, "\\override LyricText.font-series = #'bold ");
             }
             defs.push_str(&format!("{name} = \\lyricmode {{ {line} }}\n"));
