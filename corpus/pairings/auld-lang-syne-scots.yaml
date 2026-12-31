@@ -1,0 +1,42 @@
+id: auld-lang-syne-scots
+text: auld-lang-syne-scots
+tune: auld-lang-syne
+arrangement: auld-lang-syne-satb
+policy: strict
+splits:
+- stanza: 2
+  line: 3
+  notes:
+  - 1
+  - 0
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+- stanza: 3
+  line: 3
+  notes:
+  - 1
+  - 0
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+- stanza: 5
+  line: 3
+  notes:
+  - 1
+  - 0
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1

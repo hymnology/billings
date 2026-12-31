@@ -3,25 +3,3 @@ text: auld-lang-syne
 tune: auld-lang-syne
 arrangement: auld-lang-syne-satb
 policy: strict
-splits:
-- stanza: 1
-  line: 4
-  notes:
-  - 1
-  - 1
-  - 1
-  - 1
-  - 1
-  - 1
-- stanza: 2
-  line: 3
-  notes:
-  - 1
-  - 0
-  - 1
-  - 1
-  - 1
-  - 1
-  - 1
-  - 1
-  - 1

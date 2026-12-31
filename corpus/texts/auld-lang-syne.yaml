@@ -1,43 +1,42 @@
 id: auld-lang-syne
-incipit: Should auld acquaintance be forgot
+incipit: Should old acquaintance be forgot
 title: Auld Lang Syne
 language: en
 meter: 8.6.8.4
 stanzas:
-- - Should auld ac-quaint-ance be for-got,
+- - Should old ac-quaint-ance be for-got,
   - And nev-er brought to mind?
-  - Should auld ac-quaint-ance be for-got,
-  - And days of auld lang syne?
-- - We twa hae run a-bout the braes,
-  - An pou'd the go-wans fine;
-  - But we've wan-der'd mony a wear-y fitt,
-  - Sin auld lang syne.
-- - We twa hae paid-l'd in the burn,
-  - Frae morn-ing sun till dine;
-  - But seas be-tween us braid hae roar'd,
-  - Sin auld lang syne.
-- - And there's a hand, my trust-y fiere!
-  - and gie's a hand o' thine!
-  - We'll take a right gude-wil-lie waught,
+  - Should old ac-quaint-ance be for-got,
+  - And auld lang syne!
+- - And sure-ly you will buy your pint,
+  - And sure-ly I'll buy mine!
+  - We'll take a cup of kind-ness yet,
   - For auld lang syne.
-- - And sure-ly ye'll be your pint stowp!
-  - And sure-ly I'll be mine!
-  - We'll take a cup o' kind-ness yet,
+- - We two have run a-bout the hills,
+  - And picked the dai-sies fine;
+  - We've wan-dered man-y wear-y miles
+  - Since auld lang syne.
+- - We two have pad-dled in the stream
+  - From dawn till din-ner time;
+  - But seas be-tween us broad have roared
+  - Since auld lang syne.
+- - And there's a hand, my trust-y friend!
+  - And put your hand in mine!
+  - We'll take a heart-y good\--will drink,
   - For auld lang syne.
 refrain:
 - For auld lang syne, my dear,
-- For auld lang syne;
-- We'll tak' a cup o' kind-ness yet
+- For auld lang syne,
+- We'll take a cup of kind-ness yet,
 - For auld lang syne.
 attribution:
   authors:
   - name: Robert Burns
     years: 1759-1796
 origin:
-- collection: An Online Christmas Songbook
-  year: 1999
-  page: auld_lang_syne.html
+- collection: Modern English wording made for this corpus
+  year: 2026
 topics:
 - New Year
 rights:
-  public-domain: pre-1931
+  public-domain: Burns's words are pre-1931; the modern English wording is from 2026
