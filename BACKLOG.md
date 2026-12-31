@@ -47,6 +47,7 @@ Legend: ✅ done · ▶ unblocked, ready · ⏳ blocked on a prerequisite · �
 | 11 | [Web Hymnal Delivery](docs/EPIC-11_Web_Hymnal_Delivery.md) | hymn-web | 🔒 Gated (design only) | 6 | 10 |
 | 12 | [Classification & Identity](docs/EPIC-12_Classification_And_Identity.md) | hymn-kernel | ✅ Kernel done; ripples open | 2 (4a, 4b) + backlog 5a–5r | 4a → 08, 4b → 07 |
 | 13 | [Associated-Function Convention](docs/EPIC-13_Associated_Function_Convention.md) | hymn-kernel, hymn-render | ✅ Done (2026-11-30) | — | — |
+| 14 | [Corpus Files (PDF, SVG, PNG, MIDI)](docs/EPIC-14_Corpus_Files.md) | hymn-render | ▶ Ready | 12; Phase 0 fixes lost pages | — (06 done) |
 | 66 | [*Sidequest:* kernel error traits](docs/EPIC-66_Kernel_Error_Traits.md) | hymn-kernel | ✅ Done | — | — |
 
 **Dependency spine** (from [ROADMAP](docs/ROADMAP.md)):
