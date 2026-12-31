@@ -5,6 +5,12 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — read a hymn's words in the terminal
+
+- `make text the-first-nowell` prints the title, credits, numbered verses,
+  refrain and sources. A wrong name gives the list of good ones.
+- `HymnText::plain_text` lays out that page.
+
 ### Changed — bold even verses when five are under the notes
 
 - With five or more verses under the notes, verses 2 and 4 (every second line)

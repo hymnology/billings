@@ -6,6 +6,7 @@
 //! scannable entirely on its own. Pairing to tunes is EPIC-03's job.
 
 pub mod meter;
+mod plain;
 pub mod scan;
 
 #[cfg(test)]

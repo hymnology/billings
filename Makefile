@@ -1,5 +1,5 @@
 .PHONY: help build check test fmt clippy clean deny purity ci songbook docs default \
-	ayce actionlint build_test nextest test-kernel check-features check-purity no-free-fns render-corpus create_docs
+	ayce actionlint build_test nextest test-kernel check-features check-purity no-free-fns render-corpus create_docs text
 
 # Default target
 default: help
@@ -22,6 +22,7 @@ help:
 	@echo "  make check-purity    - Assert no banned crate in the pure dependency tree"
 	@echo "  make no-free-fns     - Assert no module-level functions (EPIC-13 guard)"
 	@echo "  make render-corpus   - Render the seed corpus through LilyPond"
+	@echo "  make text HYMN       - Print a hymn's words, e.g. make text the-first-nowell"
 	@echo "  make actionlint      - Lint GitHub Actions workflows"
 	@echo "  make docs            - Build and open rustdoc"
 	@echo "  make clean           - Clean build artifacts"
@@ -161,6 +162,19 @@ render-corpus:
 	else \
 		echo "WARNING: lilypond not installed — skipping corpus render. Install with 'brew install lilypond'."; \
 	fi
+
+# Print the words of one hymn: `make text the-first-nowell`. The name is a file
+# in corpus/texts/ without `.yaml`; with no name, or a wrong one, it lists them.
+# make reads the name as a second target, so give that target nothing to do.
+ifeq (text,$(firstword $(MAKECMDGOALS)))
+HYMN := $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
+ifneq (,$(HYMN))
+.PHONY: $(HYMN)
+$(eval $(HYMN):;@:)
+endif
+endif
+text:
+	@cargo run -q -p hymn-render --example print_text -- "$(HYMN)"
 
 # Lint GitHub Actions workflow files (auto-discovers .github/workflows/).
 # Install with `brew install actionlint`. Missing tool = skip with a warning.
