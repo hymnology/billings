@@ -81,6 +81,28 @@ fn midi_variant_yields_a_midi_artifact() {
 }
 
 #[test]
+fn a_piece_of_two_pages_gives_two_svg_and_two_png_files() {
+    let ly = lilypond_or_skip!();
+    let src = LilySource::from_raw("\\version \"2.24.0\"\n{ c'1 \\pageBreak c'1 }\n");
+    let out = Fixture::scratch("two-pages");
+    let req = RenderRequest {
+        formats: Formats::SVG | Formats::PNG,
+        out_dir: out.clone(),
+        basename: "two".into(),
+        cache: None,
+        resolution_dpi: None,
+    };
+    let rendered = ly.render(&src, &req).expect("render two pages");
+    let names: Vec<_> = rendered
+        .artifacts
+        .iter()
+        .map(|a| a.path.file_name().unwrap().to_str().unwrap())
+        .collect();
+    assert_eq!(names, ["two-1.svg", "two-2.svg", "two-1.png", "two-2.png"]);
+    let _ = std::fs::remove_dir_all(&out);
+}
+
+#[test]
 fn second_render_is_a_cache_hit() {
     let ly = lilypond_or_skip!();
     let src = Fixture::amazing_grace_source(false);

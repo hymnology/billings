@@ -252,7 +252,8 @@ pub struct RenderRequest {
     pub formats: Formats,
     /// Directory the artifacts are written to (created if absent).
     pub out_dir: PathBuf,
-    /// Artifacts are named `<basename>.<ext>`.
+    /// Artifacts are named `<basename>.<ext>`, or `<basename>-<page>.<ext>` when
+    /// a format has one file for each of several pages.
     pub basename: String,
     /// Optional on-disk cache directory keyed by content hash.
     pub cache: Option<PathBuf>,
@@ -267,6 +268,9 @@ pub struct Artifact {
     pub path: PathBuf,
     /// Its format.
     pub format: Format,
+    /// Which page this file shows, from 1. `None` when it holds the whole piece
+    /// (PDF, MIDI, or a piece of one page).
+    pub page: Option<u32>,
     /// A content hash (FNV-1a) of the file bytes.
     pub hash: String,
 }
@@ -274,7 +278,8 @@ pub struct Artifact {
 /// The result of a successful render.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Rendered {
-    /// The produced artifacts, in request order.
+    /// The produced artifacts, in request order, the pages of a format in page
+    /// order.
     pub artifacts: Vec<Artifact>,
     /// Whether the result was served from the cache (no LilyPond run).
     pub from_cache: bool,
@@ -370,7 +375,8 @@ impl RenderRequest {
         source: &hymn_kernel::engrave::LilySource,
         version: &LilyVersionFound,
     ) -> String {
-        let mut buf = Vec::new();
+        // The layout of a cache entry: 2 since it holds every page.
+        let mut buf = vec![2];
         buf.extend_from_slice(source.as_str().as_bytes());
         buf.push(0);
         buf.push(self.formats.0);
@@ -496,11 +502,7 @@ impl Lilypond {
         let produced = Artifact::collect(&work.0, &req.basename, formats)?;
         let mut artifacts = Vec::with_capacity(produced.len());
         for artifact in produced {
-            let name = artifact
-                .path
-                .file_name()
-                .ok_or_else(|| std::io::Error::other("lilypond output path has no file name"))?;
-            let dest = req.out_dir.join(name);
+            let dest = req.out_dir.join(artifact.file_name(&req.basename));
             Artifact::place(&artifact.path, &dest)?;
             artifacts.push(Artifact {
                 path: dest,
@@ -509,6 +511,9 @@ impl Lilypond {
         }
         Ok(artifacts)
     }
+
+    /// The basename of the files in a cache entry.
+    const CACHED: &str = "output";
 
     fn try_cache_hit(
         &self,
@@ -521,21 +526,18 @@ impl Lilypond {
         if !entry.is_dir() {
             return Ok(None);
         }
-        let mut artifacts = Vec::new();
-        for &format in formats {
-            let cached = entry.join(format!("output.{}", format.extension()));
-            if !cached.exists() {
-                return Ok(None); // incomplete cache entry — treat as a miss
-            }
-            let dest = req
-                .out_dir
-                .join(format!("{}.{}", req.basename, format.extension()));
-            Artifact::place(&cached, &dest)?;
-            let bytes = std::fs::read(&dest)?;
+        let cached = match Artifact::collect(&entry, Self::CACHED, formats) {
+            // Incomplete cache entry: treat as a miss.
+            Err(RenderError::MissingOutput(_)) => return Ok(None),
+            cached => cached?,
+        };
+        let mut artifacts = Vec::with_capacity(cached.len());
+        for artifact in cached {
+            let dest = req.out_dir.join(artifact.file_name(&req.basename));
+            Artifact::place(&artifact.path, &dest)?;
             artifacts.push(Artifact {
                 path: dest,
-                format,
-                hash: Fnv1a::hex(&bytes),
+                ..artifact
             });
         }
         Ok(Some(artifacts))
@@ -549,8 +551,10 @@ impl Lilypond {
     ) -> Result<(), RenderError> {
         let entry = cache_dir.join(key);
         std::fs::create_dir_all(&entry)?;
-        for artifact in artifacts {
-            let dest = entry.join(format!("output.{}", artifact.format.extension()));
+        // Page 1 goes last: without it the entry is a miss, so a run that stops
+        // halfway never leaves an entry that lacks a later page.
+        for artifact in artifacts.iter().rev() {
+            let dest = entry.join(artifact.file_name(Self::CACHED));
             Artifact::place(&artifact.path, &dest)?;
         }
         Ok(())
@@ -614,9 +618,18 @@ impl Artifact {
         Ok(())
     }
 
-    /// Collect the artifact files LilyPond wrote for `basename`, hashing each.
-    /// A missing single-page vector file falls back to the `-1` page suffix.
-    /// A requested format with no file is [`RenderError::MissingOutput`].
+    /// This artifact's file name under `basename`, with its page number if any.
+    fn file_name(&self, basename: &str) -> String {
+        let ext = self.format.extension();
+        match self.page {
+            Some(page) => format!("{basename}-{page}.{ext}"),
+            None => format!("{basename}.{ext}"),
+        }
+    }
+
+    /// Collect the artifact files LilyPond wrote for `basename`, hashing each:
+    /// one file, or else every page in order. A requested format with no file,
+    /// or with a page missing, is [`RenderError::MissingOutput`].
     fn collect(
         out_dir: &Path,
         basename: &str,
@@ -624,27 +637,52 @@ impl Artifact {
     ) -> Result<Vec<Artifact>, RenderError> {
         let mut artifacts = Vec::new();
         for &format in formats {
-            let ext = format.extension();
-            let primary = out_dir.join(format!("{basename}.{ext}"));
-            let path = if primary.exists() {
-                primary
+            let single = out_dir.join(format!("{basename}.{}", format.extension()));
+            let files = if single.exists() {
+                vec![(None, single)]
             } else {
-                // LilyPond writes <base>-1.svg/png for the first page in some setups.
-                let paged = out_dir.join(format!("{basename}-1.{ext}"));
-                if paged.exists() {
-                    paged
-                } else {
-                    return Err(RenderError::MissingOutput(format));
-                }
+                Self::pages(out_dir, basename, format)?
             };
-            let bytes = std::fs::read(&path)?;
-            artifacts.push(Artifact {
-                path,
-                format,
-                hash: Fnv1a::hex(&bytes),
-            });
+            for (page, path) in files {
+                let bytes = std::fs::read(&path)?;
+                artifacts.push(Artifact {
+                    path,
+                    format,
+                    page,
+                    hash: Fnv1a::hex(&bytes),
+                });
+            }
         }
         Ok(artifacts)
+    }
+
+    /// The numbered page files of one format, in page order. LilyPond names them
+    /// `<basename>-1.svg` but `<basename>-page1.png`.
+    fn pages(
+        out_dir: &Path,
+        basename: &str,
+        format: Format,
+    ) -> Result<Vec<(Option<u32>, PathBuf)>, RenderError> {
+        let mut pages: Vec<(u32, PathBuf)> = Vec::new();
+        for entry in std::fs::read_dir(out_dir)? {
+            let path = entry?.path();
+            let number = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .and_then(|name| name.strip_prefix(basename)?.strip_prefix('-'))
+                .and_then(|name| name.strip_suffix(format.extension())?.strip_suffix('.'))
+                .map(|page| page.strip_prefix("page").unwrap_or(page))
+                .and_then(|page| page.parse().ok());
+            if let Some(number) = number {
+                pages.push((number, path));
+            }
+        }
+        pages.sort();
+        let complete = !pages.is_empty() && (1..).zip(&pages).all(|(n, (page, _))| n == *page);
+        if !complete {
+            return Err(RenderError::MissingOutput(format));
+        }
+        Ok(pages.into_iter().map(|(n, path)| (Some(n), path)).collect())
     }
 }
 
@@ -706,7 +744,9 @@ mod tests {
 
         /// A fake `lilypond`: answers `--version`, and for a render writes
         /// `<-o base>.<fmt>` (PDF when no `--formats`), plus `<base>.midi` when
-        /// the input has a `\midi` block — as the real binary does.
+        /// the input has a `\midi` block — as the real binary does. Input with
+        /// `pageBreak` gives two SVG and PNG pages, under LilyPond's names; with
+        /// `gap` too, page 1 is missing.
         #[cfg(unix)]
         fn stub(name: &str) -> Lilypond {
             use std::os::unix::fs::PermissionsExt;
@@ -723,7 +763,13 @@ while [ $# -gt 1 ]; do
   esac
   shift
 done
-echo "fake $fmt" > "$out.$fmt"
+case "$fmt" in png) p=page ;; *) p= ;; esac
+if [ "$fmt" != pdf ] && grep -q 'pageBreak' "$1"; then
+  echo "$fmt two" > "$out-${p}2.$fmt"
+  if ! grep -q 'gap' "$1"; then echo "$fmt one" > "$out-${p}1.$fmt"; fi
+else
+  echo "fake $fmt" > "$out.$fmt"
+fi
 if grep -q 'midi' "$1"; then echo "fake midi" > "$out.midi"; fi
 "#,
             )
@@ -912,6 +958,71 @@ if grep -q 'midi' "$1"; then echo "fake midi" > "$out.midi"; fi
         assert_eq!(Fixture::names(&out), ["hymn.pdf", "hymn.svg"]);
         let entry = cache.join(req.cache_key(&src, ly.version()));
         assert_eq!(Fixture::names(&entry), ["output.pdf", "output.svg"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn lilypond_render_gives_every_page_also_from_the_cache() {
+        let ly = Fixture::stub("pages");
+        let cache = Fixture::scratch("pages-store");
+        let src = hymn_kernel::engrave::LilySource::from_raw("{ c \\pageBreak c }");
+        for from_cache in [false, true] {
+            let out = Fixture::scratch("pages-out");
+            let req = RenderRequest {
+                formats: Formats::PDF | Formats::SVG | Formats::PNG,
+                out_dir: out.clone(),
+                cache: Some(cache.clone()),
+                ..Fixture::request_named("hymn")
+            };
+            let rendered = ly.render(&src, &req).unwrap();
+            assert_eq!(rendered.from_cache, from_cache);
+            let pages: Vec<_> = rendered
+                .artifacts
+                .iter()
+                .map(|a| (a.format, a.page))
+                .collect();
+            assert_eq!(
+                pages,
+                [
+                    (Format::Pdf, None),
+                    (Format::Svg, Some(1)),
+                    (Format::Svg, Some(2)),
+                    (Format::Png, Some(1)),
+                    (Format::Png, Some(2)),
+                ]
+            );
+            assert_eq!(
+                Fixture::names(&out),
+                [
+                    "hymn-1.png",
+                    "hymn-1.svg",
+                    "hymn-2.png",
+                    "hymn-2.svg",
+                    "hymn.pdf"
+                ]
+            );
+            assert_eq!(
+                std::fs::read_to_string(out.join("hymn-2.png")).unwrap(),
+                "png two\n"
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn lilypond_render_reports_a_missing_page() {
+        let ly = Fixture::stub("gap");
+        let req = RenderRequest {
+            formats: Formats::PNG,
+            out_dir: Fixture::scratch("gap-out"),
+            ..Fixture::request_named("hymn")
+        };
+        let src = hymn_kernel::engrave::LilySource::from_raw("{ \\pageBreak gap }");
+        let err = ly.render(&src, &req).unwrap_err();
+        assert!(
+            matches!(err, RenderError::MissingOutput(Format::Png)),
+            "got {err:?}"
+        );
     }
 
     #[test]

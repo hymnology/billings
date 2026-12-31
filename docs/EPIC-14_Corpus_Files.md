@@ -54,7 +54,7 @@ in `corpus-incoming/`. It does not change how a hymn looks.
 
 | Component | Status |
 |---|---|
-| Every page from `render`, also from the cache | Planned |
+| Every page from `render`, also from the cache | Done |
 | `CorpusFolder`: read all hymns of a folder | Planned |
 | `SmallPng`: crop, four grays, write | Planned (decided: PNG, not GIF) |
 | SVG that looks the same on every computer | Planned (decided: letters as shapes) |
@@ -239,12 +239,12 @@ that belongs to a slug is replaced; nothing else under `--out` is touched.
 
 ### Phase 0 — No lost pages (a bug fix, useful alone)
 
-- [ ] **0a.** `Artifact::page`, and `collect` returns every page
+- [x] **0a.** `Artifact::page`, and `collect` returns every page
       (`crates/hymn-render/src/lib.rs:620`), with both spellings. Tests with the
       stub `lilypond` (`:711`), so they run without the real one.
-- [ ] **0b.** The cache keeps and gives back every page (`:513`, `:544`).
-- [ ] **0c.** Integration test: *The First Nowell* gives as many SVG and PNG
-      files as its PDF has pages.
+- [x] **0b.** The cache keeps and gives back every page (`:513`, `:544`).
+- [x] **0c.** Integration test: a piece of two pages gives two SVG and two PNG
+      files.
 
 ### Phase 1 — Read the corpus
 

@@ -5,6 +5,17 @@ pre-1.0 and unpublished, so a minor change may still break the API.
 
 ## [Unreleased]
 
+### Added — every format of one hymn
+
+- `make render auld-lang-syne` makes the PDF, SVG, PNG and MIDI files of one hymn
+  in `corpus-render/`. A wrong name gives the list of good ones.
+
+### Fixed — no lost pages (EPIC-14 Phase 0)
+
+- A hymn of two pages gives an SVG and a PNG for each page, `<name>-1.<ext>` and
+  `<name>-2.<ext>`. Before, the SVG had only page 1 and the PNG failed.
+- **Breaking:** `Artifact` has the new field `page`.
+
 ### Added — read a hymn's words in the terminal
 
 - `make text the-first-nowell` prints the title, credits, numbered verses,
