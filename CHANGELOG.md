@@ -561,3 +561,5 @@ crates yet.
   LilyPond that failed to compile.
 - Lyric variable names no longer wrap after 26 stanzas: stanza 27 is
   `verseAA`, not a second `verseA` that overwrote stanza 1's lyrics.
+- Writing a pitch with an alteration of `i8::MIN` no longer overflows, in both
+  the YAML tokens and the LilyPond note names.

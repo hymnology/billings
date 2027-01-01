@@ -24,10 +24,12 @@ impl Lily {
     /// Dutch accidental suffix: `is` per sharp, `es` per flat (so `fis`, `bes`,
     /// `eeses`).
     fn accidental_suffix(alter: i8) -> String {
+        // `unsigned_abs` (not `-alter`): `i8::MIN` must not overflow.
+        let n = usize::from(alter.unsigned_abs());
         if alter >= 0 {
-            "is".repeat(alter as usize)
+            "is".repeat(n)
         } else {
-            "es".repeat((-alter) as usize)
+            "es".repeat(n)
         }
     }
 
@@ -141,6 +143,14 @@ impl Lily {
 mod tests {
     use super::*;
     use crate::tune::melody::SlurFlag;
+
+    #[test]
+    fn engrave_pitchname_accidental_suffix_handles_extreme_alterations() {
+        assert_eq!(Lily::accidental_suffix(-2), "eses");
+        assert_eq!(Lily::accidental_suffix(2), "isis");
+        // `-i8::MIN` overflowed; must not panic.
+        assert_eq!(Lily::accidental_suffix(i8::MIN), "es".repeat(128));
+    }
 
     /// Shared builders for these tests.
     struct Fixture;

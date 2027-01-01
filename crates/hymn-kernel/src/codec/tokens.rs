@@ -47,10 +47,12 @@ impl Token {
     }
 
     fn accidentals(alter: i8) -> String {
+        // `unsigned_abs` (not `-alter`): `i8::MIN` must not overflow.
+        let n = usize::from(alter.unsigned_abs());
         if alter >= 0 {
-            "#".repeat(alter as usize)
+            "#".repeat(n)
         } else {
-            "b".repeat((-alter) as usize)
+            "b".repeat(n)
         }
     }
 
@@ -328,6 +330,14 @@ impl Token {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn codec_tokens_accidentals_handles_extreme_alterations() {
+        assert_eq!(Token::accidentals(-2), "bb");
+        assert_eq!(Token::accidentals(2), "##");
+        // `-i8::MIN` overflowed; must not panic.
+        assert_eq!(Token::accidentals(i8::MIN), "b".repeat(128));
+    }
 
     #[test]
     fn codec_tokens_display_dur_writes_a_triplet_note_as_a_fraction() {
